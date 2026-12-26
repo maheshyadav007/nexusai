@@ -55,10 +55,16 @@ export const waitsForSend = (message: TaskMessage) => WAITING.includes(message.s
 
 /** The step being worked on: the one Posty is at, else the first that's left. None before it starts. */
 export function currentStep(task: Task): WorkStep | undefined {
-  if (!task.started || task.done_by !== "posty" || task.status === "done") return undefined;
+  if (!task.started || task.start_at || task.done_by !== "posty" || task.status === "done") return undefined;
   const left = (task.steps ?? []).filter((step) => step.state !== "done");
   return left.find((step) => step.state === "in_progress") ?? left[0];
 }
+
+/** The step that's the person's own yes, once it's the one they're asked for. */
+export const yesStep = (task: Task): WorkStep | undefined => {
+  const step = (task.steps ?? []).find((one) => one.state !== "done");
+  return task.needs && step?.waits_for?.on === "you" ? step : undefined;
+};
 
 /** What's shown under each step: messages not sent yet, and those sent while it's still open. One
  *  whose step is gone goes under the step being worked on, so none is ever out of sight. */

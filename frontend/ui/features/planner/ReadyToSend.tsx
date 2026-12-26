@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { PreparedMessage } from "@/ui/client/contracts.generated";
 import { usePrepared } from "@/ui/client/work";
 import { t } from "@/ui/strings";
-import { taskHref } from "./TaskCards";
+import { taskHref } from "./useTaskMenu";
 
 /** Messages waiting for a Send, a line for each task or chat they're from, where they're read. */
 export function ReadyToSend() {

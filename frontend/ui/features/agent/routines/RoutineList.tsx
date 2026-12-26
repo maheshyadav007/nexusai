@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import type { RoutineRow, RoutineRunRow, ScheduleList, ScheduleRow, WakeUp } from "@/ui/client/contracts.generated";
 import { isoDay } from "@/ui/client/clock";
@@ -20,7 +19,7 @@ import { TIME_CHECK, useBuiltIns, useBuiltInSwitch, type BuiltIn } from "./built
 import { MINUTES, partOfDay, type DayItem } from "./dayView";
 import { nightWord } from "./nightWord";
 import { useCadence, useStarts } from "./useCadence";
-import { pageOf, type Work } from "./useRoutineActions";
+import { useOpenWork, type Work } from "./useRoutineActions";
 
 const FIRST = 12;
 // Fewer than this are found by looking.
@@ -60,8 +59,7 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
   const runTime = useRunTime();
   const clock = useTimeOnly();
   const day = useDateOnly();
-  const router = useRouter();
-  const open = (of: Work) => router.push(pageOf(of));
+  const open = useOpenWork();
   const enable = useSetRoutineEnabled();
   const savePrep = useSaveSchedule();
   const builtIns = useBuiltIns().rows;
@@ -108,7 +106,7 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
     return {
       key: `wakeup-${wakeup.id}`,
       testid: "wakeup",
-      name: wakeup.purpose,
+      name: wakeup.task_title || wakeup.purpose,
       ...(wakeup.chat ? { starts: wakeup.chat } : {}),
       place: when ? at(partOfDay(when), runTime(when), over ? "past" : nextKey === `wakeup-${wakeup.id}` ? "next" : "ahead") : { all: wakeup.waits_text ?? "" },
       done: over,

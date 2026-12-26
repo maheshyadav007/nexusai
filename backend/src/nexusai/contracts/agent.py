@@ -1164,8 +1164,8 @@ class WaitFor(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # A file only for a step of a task.
-    on: Literal["mail", "message", "file"]
+    # A file, or the person's own yes ("you"), only for a step of a task.
+    on: Literal["mail", "message", "file", "you"]
     # An address, a domain or a name; in a room, who wrote it.
     sender: str = Field(default="", max_length=200)
     # Any of these words, anywhere in it.
@@ -1210,8 +1210,9 @@ class WakeUp(BaseModel):
     ran: str | None = None
     # Its chat's title, for a list across chats.
     chat: str = ""
-    # The task it's part of.
+    # The task it's part of, and that task's name.
     task: int | None = None
+    task_title: str = ""
 
 
 class WakeUpList(BaseModel):
@@ -1431,6 +1432,8 @@ class DayMark(BaseModel):
     name: str
     routine: int | None = None
     wakeup: int | None = None
+    # The task it's part of: all its wake-ups are one mark.
+    task: int | None = None
     # The run itself, once there is one: its chat, checked result and what it said.
     run: int | None = None
     session: str | None = None

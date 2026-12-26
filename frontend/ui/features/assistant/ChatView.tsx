@@ -4,7 +4,8 @@ import { inlineMentions } from "@/ui/client/messageIdentity";
 import { useRouter } from "next/navigation";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { RoomPostyReply } from "./RoomPostyReply";
-import { TaskCards } from "@/ui/features/planner/TaskCards";
+import { TaskCards, useChatTasks } from "@/ui/features/planner/TaskCards";
+import { placeTasks } from "@/ui/features/planner/placeTasks";
 import { PreparedMessageCard } from "@/ui/features/planner/TaskParts";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
@@ -667,7 +668,11 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   };
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
   const placed = useMemo(() => placeRoomMessages(room ? roomLines.messages : [], messages), [room, roomLines.messages, messages]);
-  const wakeups = useWakeUps(id).data?.wakeups;
+  const allWakeUps = useWakeUps(id).data?.wakeups;
+  // A task's card says when it goes on, so the wake-up it waits with isn't shown as well.
+  const wakeups = useMemo(() => allWakeUps?.filter((one) => one.task == null || !isWaiting(one)), [allWakeUps]);
+  const chatTasks = useChatTasks(id);
+  const tasks = placeTasks(chatTasks, messages, id);
   const markers = useMemo(() => placeWakeUps(wakeups ?? [], messages), [wakeups, messages]);
   const waitingWakeUps = (wakeups ?? []).filter(isWaiting);
   // The waiting ones whose marker is scrolled out of view.
@@ -721,6 +726,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       {room ? roomBubbles(placed.before.get(index)) : null}
       {room && startedInRoom(message) ? null : chatRow(message, index)}
       {markers.after.get(index)?.map((wakeup) => marker(wakeup))}
+      <TaskCards tasks={tasks.after.get(index)} session={id} full={full} />
     </Fragment>
   );
   const chatRow = (message: UIMessage, index: number) =>
@@ -793,7 +799,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
-              <TaskCards session={id} />
+              <TaskCards tasks={tasks.end} session={id} full={full} />
             </div>
           ) : (
             <>
@@ -802,7 +808,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
-              <TaskCards session={id} />
+              <TaskCards tasks={tasks.end} session={id} full={full} />
             </>
           )}
         </div>

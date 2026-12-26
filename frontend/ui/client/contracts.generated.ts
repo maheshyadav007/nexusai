@@ -2782,7 +2782,7 @@ export type LastRun1 = string | null;
 export type LastSession = string | null;
 export type Created3 = string | null;
 export type Updated5 = string | null;
-export type On = "mail" | "message" | "file";
+export type On = "mail" | "message" | "file" | "you";
 export type Sender18 = string;
 export type Words2 = string;
 export type Subject13 = string;
@@ -2805,6 +2805,7 @@ export type Error6 = string | null;
 export type Turn5 = number | null;
 export type Ran = string | null;
 export type Chat = string;
+export type TaskTitle = string;
 export type Wakeups = WakeUp[];
 export type Session10 = string | null;
 export type Finished = boolean;
@@ -3594,10 +3595,11 @@ export type Sending = "prepare" | "ask" | "auto";
 export type Chat1 = string | null;
 export type SetUpIn = string | null;
 export type Started2 = string | null;
+export type StartAt = string | null;
 export type NudgeAt = string | null;
 export type Result3 = string;
 export type Needs2 = string;
-export type Stage1 = ("working" | "waiting_you" | "waiting_others") | null;
+export type Stage1 = ("planned" | "working" | "waiting_you" | "waiting_others") | null;
 export type Ready = number;
 export type Waiting5 = number;
 export type Steps1 = WorkStep[];
@@ -3676,6 +3678,7 @@ export type Due6 = string | null;
 export type DoneWhen1 = string | null;
 export type Sending1 = ("prepare" | "ask" | "auto") | null;
 export type NudgeAt1 = string | null;
+export type StartAt1 = string | null;
 export type Steps2 =
   | []
   | [WorkStepInput]
@@ -9308,6 +9311,7 @@ export interface WakeUp {
   ran?: Ran;
   chat?: Chat;
   task?: number | null;
+  task_title?: TaskTitle;
   [k: string]: unknown;
 }
 /**
@@ -9576,6 +9580,7 @@ export interface DayMark {
   name: Name36;
   routine?: Routine;
   wakeup?: Wakeup;
+  task?: number | null;
   run?: Run1;
   session?: Session12;
   result?: Result1;
@@ -11574,6 +11579,7 @@ export interface Task {
   chat?: Chat1;
   set_up_in?: SetUpIn;
   started?: Started2;
+  start_at?: StartAt;
   nudge_at?: NudgeAt;
   result?: Result3;
   needs?: Needs2;
@@ -11752,6 +11758,7 @@ export interface PlanTask {
   done_when?: DoneWhen1;
   sending?: Sending1;
   nudge_at?: NudgeAt1;
+  start_at?: StartAt1;
   steps?: Steps2;
   people?: People6;
   files?: Files4;

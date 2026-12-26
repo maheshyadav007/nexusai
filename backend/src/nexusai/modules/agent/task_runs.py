@@ -53,6 +53,7 @@ EDITED = "The person changed the task"
 SENT = "Its messages went out"
 HELD = "Someone answered before a message went out"
 CARRY_ON = "Go on with the next step"
+OKAYED = "The person gave their OK"
 
 ASKS = "It has a question for you."
 STUCK = "It stopped with a step still open."
@@ -122,8 +123,9 @@ def paused(ctx: Context, session: str, waiting: bool) -> None:
     if task is None or not going(task):
         return
     if waiting:
-        need(ctx, task, ASKS)
-    elif task.needs == ASKS:
+        asked = channel.open_ask(ctx.bus.db, session)
+        need(ctx, task, str(asked["text"])[:300] if asked is not None else ASKS)
+    elif task.needs:
         work.note(_actor(ctx), task.id, needs="")
 
 
@@ -192,8 +194,11 @@ def _chat(ctx: Context, runtime: Any, task: Task) -> str:
 
 def pulse(ctx: Context, runtime: Any, task: Task, why: str) -> None:
     """One run as soon as its chat is free. One that's already waiting to start covers this too,
-    since it reads the task as it is by then."""
+    since it reads the task as it is by then. One that starts at a time of its own waits for that,
+    whatever comes before."""
     db = ctx.bus.db
+    if task.start_at:
+        return
     with db.serialized():
         if any(row["run"] == "pending" for row in _live(db, task.id)):
             return
@@ -253,6 +258,11 @@ def sync(ctx: Context, runtime: Any) -> None:
 def _look(ctx: Context, runtime: Any, task: Task) -> None:
     db = ctx.bus.db
     _set_nudge(ctx, runtime, task)
+    if not task.start_at:
+        # Told to start now, it doesn't start again at the time it had.
+        for row in _live(db, task.id):
+            if row["set_by"] == "app" and not _is_nudge(row) and row["run"] is None and row["next_run"]:  # fmt: skip
+                _drop(ctx, row)
     live = _live(db, task.id)
     if any(row["run"] in {"pending", "running"} for row in live):
         return
@@ -261,13 +271,25 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
     if task.steps and all(step.state == "done" for step in task.steps):
         finish(ctx, task)
         return
+    if task.start_at:
+        _set_start(ctx, runtime, task, live)
+        return
     if _unseen(db, task.id):
         # After a run that failed it waits for the person or for news. Starting by itself, it would
         # fail again at once, until the day's runs are used up.
         if not (task.needs and _failed(db, task)):
             pulse(ctx, runtime, task, ANSWER)
         return
-    if task.ready or task.needs or task.waiting:
+    if task.ready or task.needs:
+        return
+    if waits_for_you(task):
+        # What Posty found is what they say yes to, so it stands with the question.
+        said = _last_said(db, task.chat or "")
+        if said:
+            work.note(_actor(ctx), task.id, result=said)
+        need(ctx, task, task.steps[_current(task)].text)
+        return
+    if task.waiting:
         return
     if any(step.waits_for and step.state != "done" for step in task.steps[: _current(task) + 1]):
         return
@@ -292,6 +314,52 @@ def _failed(db: Database, task: Task) -> bool:
         "SELECT failure FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (task.chat,)
     )
     return bool(last and last[0]["failure"])
+
+
+def waits_for_you(task: Task) -> bool:
+    """Whether the next open step is the person's own yes."""
+    step = next((s for s in task.steps if s.state != "done"), None)
+    return step is not None and step.waits_for is not None and step.waits_for.on == "you"
+
+
+def _set_start(ctx: Context, runtime: Any, task: Task, live: list[Any]) -> None:
+    """The one wake-up a task begins with, at the time it has."""
+    due = utc(task.start_at or "")
+    held = [row for row in live if not _is_nudge(row)]
+    same = [r for r in held if r["next_run"] and datetime.fromisoformat(r["next_run"]) == due]
+    for row in held:
+        # One that has come due is about to run.
+        if row not in same[:1] and row["next_run"] is not None:
+            _drop(ctx, row)
+    if not same and all(row["next_run"] is not None for row in held):
+        wakeups.add_for_task(ctx, _chat(ctx, runtime, task), task.id, START, due)
+
+
+def utc(local: str) -> datetime:
+    zone = ZoneInfo(scheduler.system_timezone())
+    return datetime.fromisoformat(local).replace(tzinfo=zone).astimezone(UTC)
+
+
+def starts(ctx: Context, runtime: Any, task: int) -> str | None:
+    """When its wake-up really is, set now if it isn't yet, so nobody is told a time that isn't."""
+    sync(ctx, runtime)
+    due = [row["next_run"] for row in _live(ctx.bus.db, task) if not _is_nudge(row)]
+    return next((when for when in due if when), None)
+
+
+def begin(ctx: Context, task: Task) -> bool:
+    """Its start has come: what they said yes to with Start goes out. False when that asked everyone
+    who has to answer, so there's nothing to do until they have."""
+    if not task.start_at:
+        return True
+    from nexusai.modules.agent import prepared
+
+    for message in task.messages:
+        approved = task.started is not None and message.created <= task.started
+        if message.state in WAITING and (approved or task.sending == "auto"):
+            prepared.deliver(replace(ctx, actor="person"), message.id)
+    work.note(_actor(ctx), task.id, start_at=None)
+    return bool(_unseen(ctx.bus.db, task.id)) or not _asked_all(work.get(ctx, task.id))
 
 
 def _current(task: Task) -> int:
@@ -327,11 +395,26 @@ def edited(ctx: Context, runtime: Any, identifier: int, by: str) -> None:
     # What Posty changes from the task's own chat, it's already working from.
     own = task is not None and task.chat and runtime.active_turn(task.chat) is not None
     if (by == "person" or not own) and task is not None and going(task):
+        okayed = any(s.waits_for and s.waits_for.on == "you" and s.state == "done" for s in task.steps)  # fmt: skip
+        left = not all(step.state == "done" for step in task.steps)
         if task.needs:
-            work.note(_actor(ctx), task.id, needs="")
-        if not all(step.state == "done" for step in task.steps):
-            pulse(ctx, runtime, task, EDITED)
+            # What they said yes to is in the steps and the chat; what comes of the rest is new.
+            again = {"result": ""} if okayed and left else {}
+            work.note(_actor(ctx), task.id, needs="", **again)
+        if left:
+            pulse(ctx, runtime, task, OKAYED if task.needs and okayed else EDITED if _began(ctx, task) else START)  # fmt: skip
     sync(ctx, runtime)
+
+
+def _began(ctx: Context, task: Task) -> bool:
+    """Whether it was ever worked on. A start that's only set isn't that."""
+    return bool(
+        ctx.bus.db.fetch_all(
+            "SELECT 1 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref"
+            " JOIN trigger_runs t ON t.schedule = s.id WHERE r.task = ? AND r.outcome != ? LIMIT 1",
+            (task.id, NUDGE),
+        )
+    )
 
 
 def should_end(db: Database, session: str) -> bool:
@@ -371,6 +454,27 @@ def finish(ctx: Context, task: Task, result: str = "") -> None:
     _tell(ctx, task, f"Done: {task.title}", "")
 
 
+def _last_said(db: Database, session: str) -> str:
+    """The words Posty ended its last run in this chat with."""
+    return _closing(
+        db,
+        "SELECT part FROM agent_parts WHERE turn ="
+        " (SELECT MAX(id) FROM agent_turns WHERE session = ? AND closed = 1) ORDER BY id",
+        session,
+    )
+
+
+def _closing(db: Database, parts: str, session: str) -> str:
+    text = ""
+    for row in db.fetch_all(parts, (session,)):
+        part = json.loads(row["part"])
+        if part.get("type") == "text-start":
+            text = ""
+        elif part.get("type") == "text-delta":
+            text += str(part.get("delta", ""))
+    return text.strip()
+
+
 def _last_words(db: Database, task: int, session: str) -> str:
     """What Posty said as it finished the last step, also when the person was the one to write. When
     the person ticked it off themselves, what it said before isn't what came of it."""
@@ -379,20 +483,13 @@ def _last_words(db: Database, task: int, session: str) -> str:
     )
     if not last or last[0]["by"] != "posty":
         return ""
-    rows = db.fetch_all(
+    return _closing(
+        db,
         "SELECT part FROM agent_parts WHERE turn = (SELECT MAX(p.turn) FROM agent_parts p"
         " JOIN agent_turns t ON t.id = p.turn WHERE t.session = ?"
         " AND json_extract(p.part, '$.toolName') = 'update_plan') ORDER BY id",
-        (session,),
+        session,
     )
-    text = ""
-    for row in rows:
-        part = json.loads(row["part"])
-        if part.get("type") == "text-start":
-            text = ""
-        elif part.get("type") == "text-delta":
-            text += str(part.get("delta", ""))
-    return text.strip()
 
 
 # Reminding whoever is quiet
@@ -485,8 +582,7 @@ def _set_nudge(ctx: Context, runtime: Any, task: Task) -> None:
     db = ctx.bus.db
     due: datetime | None = None
     if task.nudge_at and task.people and task.steps:
-        zone = ZoneInfo(scheduler.system_timezone())
-        due = datetime.fromisoformat(task.nudge_at).replace(tzinfo=zone).astimezone(UTC)
+        due = utc(task.nudge_at)
     held = [row for row in _live(db, task.id) if _is_nudge(row)]
     same = [
         row
@@ -754,6 +850,8 @@ def brief(ctx: Context, task: Task) -> str:
         waiting = (
             f" (waits for: {step.waits_text})" if step.waits_text and step.state != "done" else ""
         )
+        if step.waits_for is not None and step.waits_for.on == "you" and step.state != "done":
+            waiting = " (the person's yes: end with what they need to see, and the app asks them)"
         came_of = f": {step.result}" if step.result else ""
         lines.append(f"{number}. {mark[step.state]} {step.text}{needs}{waiting}{came_of}")
     ready = [m for m in task.messages if m.state in WAITING]
@@ -841,7 +939,14 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
         if step is not None and state == "done" and step.state != "done" and not asked:
             waiting = [m for m in task.messages if m.step == step.id and m.state in WAITING]
             person = owing.get(step.person or 0)
-            if waiting and all(answered_since(ctx.bus.db, task.id, m.people, m.created) for m in waiting):  # fmt: skip
+            if (
+                step.waits_for is not None
+                and step.waits_for.on == "you"
+                and not _told(ctx.bus.db, task)
+            ):
+                refused.append(f"\"{step.text}\" isn't done: it needs the person's yes")
+                state = "in_progress"
+            elif waiting and all(answered_since(ctx.bus.db, task.id, m.people, m.created) for m in waiting):  # fmt: skip
                 # It asks for what has come since, so it isn't sent any more.
                 unneeded += [m.id for m in waiting]
             elif waiting:
@@ -866,11 +971,23 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
     done = sum(step.state == "done" for step in after.steps)
     said = f"Saved: {done} of {len(after.steps)} steps done."
     if refused:
-        said += " " + ". ".join(refused) + ". You're woken when it comes."
+        said += " " + ". ".join(refused) + ". End with what you have. You're woken when it comes."
     if done == len(after.steps):
         said += "\n" + "\n".join(f"- {s.text}: {s.result or 'done'}" for s in after.steps) + "\n"
         said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the outcome as summary, any table first. That finishes the task.'
     return said
+
+
+def _told(db: Database, task: Task) -> bool:
+    """Whether the person answered a question in the run going on."""
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM channel_messages c JOIN agent_turns a ON a.session = c.session"
+            " WHERE c.session = ? AND a.closed = 0 AND c.kind = 'ask' AND c.status = 'answered'"
+            " AND c.time >= a.created",
+            (task.chat,),
+        )
+    )
 
 
 def by_hand(db: Database, task: Task) -> bool:

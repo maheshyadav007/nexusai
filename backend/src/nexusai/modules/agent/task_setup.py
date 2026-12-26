@@ -2,8 +2,10 @@
 it filled in, above all who the people are: an address counts only when the person gave it, or when
 just one person fits. Everything that's missing comes back in one answer, so Posty asks once."""
 
+import re
 from dataclasses import replace
 from typing import Annotated, Any, Literal, cast
+from zoneinfo import ZoneInfo
 
 from langchain_core.tools import InjectedToolCallId
 from pydantic import BaseModel, Field, ValidationError
@@ -21,7 +23,17 @@ from nexusai.contracts.planner import (
 )
 from nexusai.kernel import textmatch
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import policy, prepared, results, task_runs, tools, waits
+from nexusai.modules.agent import (
+    clock,
+    policy,
+    prepared,
+    results,
+    scheduler,
+    task_runs,
+    tools,
+    waits,
+    wakeups,
+)
 from nexusai.modules.documents import module as documents
 from nexusai.modules.mail import module as mail
 from nexusai.modules.messages import store as messages_store
@@ -29,10 +41,11 @@ from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import work
 
 DESCRIPTION = (
-    "Set up a task you'll do for the person, or change one: work that waits for someone or"
-    " something, or takes several steps over time. It's shown as a card with Start; nothing"
-    " starts before that. Fill in what you can find first. Not for what you can finish now, nor"
-    " for what the person does themselves (create_tasks)."
+    "Plan longer work you'll do for the person, or change it: work that waits for someone or"
+    " something, or takes several steps. The steps keep you from missing any. Work for later"
+    " starts at start_at. The person sees it as a card. Fill in what you can find first. One"
+    " short thing at a time needs only wake_me. Not for what you can finish now, nor for what the"
+    " person does themselves (create_tasks)."
 )
 NOT_STARTED = (
     "The person sees it as a card with Start and Change, and nothing starts before that. Don't"
@@ -49,7 +62,9 @@ class _Person(BaseModel):
 
 
 class _WaitsFor(BaseModel):
-    on: Literal["mail", "message", "file"]
+    on: Literal["mail", "message", "file", "you"] = Field(
+        description="you: the person has to look and say yes before you go on."
+    )
     sender: str = Field(default="", description="Who it comes from.")
     words: str = Field(default="", description="Words in it, or in the file's name.")
     subject: str = Field(default="", description="Mail only.")
@@ -85,6 +100,11 @@ class TaskSetup(BaseModel):
     )
     people: list[_Person] = Field(default_factory=list, description="Who you'll write to.")
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
+    start_at: str | None = Field(
+        default=None,
+        description="YYYY-MM-DDTHH:MM in their time, when you begin, if they gave a time ('at 11"
+        " tonight', 'tomorrow morning'). Leave out to begin as soon as they say so.",
+    )
     remind_at: str | None = Field(
         default=None,
         description="YYYY-MM-DDTHH:MM, when quiet people are reminded. Leave out for the usual.",
@@ -264,6 +284,11 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     """The propose_task tool in a chat with the person."""
     try:
         planner.due_of(asked.due)
+        if asked.start_at:
+            due = wakeups.due_at(asked.start_at, None).astimezone(
+                ZoneInfo(scheduler.system_timezone())
+            )
+            asked.start_at = f"{due:%Y-%m-%dT%H:%M}"
         target, reminder = _target(ctx, session, asked)
     except CommandError as error:
         return results.refused(error)
@@ -292,9 +317,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     if asked.start and _seen_before(ctx, session, before):
         assert before is not None  # noqa: S101
         start(ctx, before.id)
-        return (
-            "Started. It works in its own chat and tells the person when it's done or needs them."
-        )
+        return _started(ctx, before.id)
     if before is None and not asked.steps and _only_suggests(ctx, session):
         # Where nothing may change, a plain to-do for the person is suggested the same way.
         done = work.plan_task(
@@ -371,8 +394,70 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     if written:
         said += f" {written} messages ready."
     if task.started:
-        return f"{said} It goes on with the change. Tell the person in one line what changed."
+        when = _begins(ctx, task.id) if task.start_at else None
+        moved = f" It begins {when}." if when else ""
+        return (
+            f"{said}{moved} It goes on with the change. Tell the person in one line what changed."
+        )
+    if by_person and _starts_itself(ctx, session, task, words):
+        start(ctx, task.id)
+        return f"{said} {_started(ctx, task.id)}"
+    if task.start_at:
+        said += f" Once they press Start, it begins {clock.local(task_runs.utc(task.start_at).isoformat())}; until then nothing is set."
     return f"{said} {NOT_STARTED}"
+
+
+def _begins(ctx: Context, task: int) -> str | None:
+    """Its start as it's really set, in the person's time."""
+    from nexusai.modules.agent import module
+
+    when = task_runs.starts(ctx, module.current(), task)
+    return clock.local(when) if when else None
+
+
+def _started(ctx: Context, task: int) -> str:
+    if work.get(ctx, task).start_at is None:
+        return (
+            "Started. It works in its own chat and tells the person when it's done or needs them."
+        )
+    when = _begins(ctx, task)
+    if when is None:
+        return "Not done: its start couldn't be set. Say so."
+    return (
+        f"It's set and begins by itself {when}, in its own chat. The person sees that here and can"
+        " change it. Say in one short line when it begins."
+    )
+
+
+# How a time is said. What's in a mail never counts: only the person's own words are looked at.
+_TIMES = re.compile(
+    r"\d|\b(noon|midnight|tonight|tomorrow|morning|afternoon|evening|night|later|hours?|minutes?"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|weekend)\b"
+)
+
+
+def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
+    """The time they gave is their yes, when nobody else hears of it. In a mode that asks first, or
+    with someone to write to, Start is theirs to press."""
+    if not task.start_at or task.people or task.messages or not _TIMES.search(words):
+        return False
+    context, _ = tools.run_context_of(ctx, session)
+    mode = policy.mode_for_context(ctx.bus.db, context)
+    return not (mode.read_only or mode.confirm_actions)
+
+
+# A step such as "Get your confirmation", when the model didn't say whose yes it is.
+_THEM = r"(?:you|me|the person|the user|user)"
+_YES = re.compile(
+    rf"\b(?:confirm|approve|check|agree)\b.*\bwith {_THEM}\b"
+    rf"|\b(?:your|my|the person's|the user's|user) (?:confirmation|approval|ok|go-ahead|yes)\b"
+    rf"|\b(?:ask|wait for) {_THEM}\b|\b{_THEM} (?:to )?(?:confirms?|approves?|oks?)\b",
+    re.IGNORECASE,
+)
+
+
+def _needs_their_yes(step: _Step) -> bool:
+    return not step.person and step.waits_for is None and bool(_YES.search(step.text))
 
 
 def _only_suggests(ctx: Context, session: str) -> bool:
@@ -386,7 +471,7 @@ def _save(
 ) -> int:  # fmt: skip
     steps = []
     for step in asked.steps:
-        wait = None
+        wait = WaitFor(on="you") if _needs_their_yes(step) else None
         if step.waits_for is not None:
             wait = waits.check(
                 ctx.bus.db, WaitFor.model_validate(step.waits_for.model_dump(exclude_defaults=True))
@@ -420,6 +505,9 @@ def _save(
     if asked.matter is not None:
         given["matter"] = asked.matter
     due = given.get("due", before.due if before else None)
+    # One that has begun has no start left to move.
+    if asked.start_at and (before is None or not before.started or before.start_at):
+        given["start_at"] = asked.start_at
     if asked.remind_at:
         given["nudge_at"] = asked.remind_at
     elif not people:
@@ -492,9 +580,10 @@ def _write(
 
 
 def start(ctx: Context, identifier: int) -> None:
-    """The person's one yes: what's ready goes out, and Posty begins. Pressed twice it's once."""
+    """The person's one yes: what's ready goes out, and Posty begins. Pressed twice it's once.
+    With a time of its own, both wait for that (task_runs.begin)."""
     task = work.get(ctx, identifier)
-    if task.started is None:
+    if task.started is None and not task.start_at:
         for message in task.messages:
             if message.state in task_runs.WAITING:
                 prepared.deliver(replace(ctx, actor="person"), message.id, checked=False)

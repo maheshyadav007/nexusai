@@ -780,7 +780,7 @@ def test_every_task_from_before_reads_the_same_after_the_update(
         before = read(client)
         with db().transaction() as tx:
             # Back to how the database was.
-            for migration in ("task_parts_001", "agent_task_wakeups_001"):
+            for migration in ("task_parts_001", "task_start_001", "agent_task_wakeups_001"):
                 assert tx.execute("DELETE FROM migrations WHERE id = ?", (migration,)).rowcount == 1
             for table in (
                 "task_people", "task_steps", "task_files", "task_messages", "task_answers",
@@ -791,7 +791,7 @@ def test_every_task_from_before_reads_the_same_after_the_update(
                 tx.execute(f"DROP INDEX {index}")
             for column in (
                 "done_by", "done_when", "sending", "chat", "set_up_in", "started", "nudge_at",
-                "result", "needs",
+                "result", "needs", "start_at",
             ):  # fmt: skip
                 tx.execute(f"ALTER TABLE tasks DROP COLUMN {column}")
             tx.execute("ALTER TABLE routines DROP COLUMN task")

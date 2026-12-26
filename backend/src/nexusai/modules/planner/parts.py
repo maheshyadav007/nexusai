@@ -56,6 +56,11 @@ CREATE TABLE task_answers (
 CREATE TABLE removed_tasks (id INTEGER PRIMARY KEY, body TEXT NOT NULL, removed TEXT NOT NULL);
 """,
 )
+START_MIGRATION = Migration(
+    "task_start_001",
+    # When Posty begins. Every task from before has none: it began with Start.
+    "ALTER TABLE tasks ADD COLUMN start_at TEXT;",
+)
 CLOSED = ("done", "stopped")
 OPEN = "status NOT IN ('done', 'stopped')"
 # The tables that hold a task's parts, each row by its task.
@@ -190,6 +195,8 @@ def details(db: Database, tasks: list[Any]) -> dict[int, dict[str, Any]]:
 def _stage(row: Any, ready: int, waiting: int, steps: list[Any]) -> TaskStage | None:
     if row["done_by"] != "posty" or not is_open(row["status"]):
         return None
+    if row["start_at"]:
+        return "planned"
     if ready or row["needs"]:
         return "waiting_you"
     current = next((s for s in steps if s["state"] != "done"), None)

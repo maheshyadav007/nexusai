@@ -47,11 +47,12 @@ LOOKED_BACK = 50
 TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, r.set_by, r.set_in_turn, r.created, r.status AS state,
-  r.updated, r.waits_for, r.arrived, r.task, s.id AS schedule,
+  r.updated, r.waits_for, r.arrived, r.task, k.title AS task_title, s.id AS schedule,
   CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
   t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref
 LEFT JOIN agent_sessions c ON c.id = r.session
+LEFT JOIN tasks k ON k.id = r.task
 LEFT JOIN trigger_runs t ON t.id = (SELECT MAX(id) FROM trigger_runs WHERE schedule = s.id)
 WHERE r.use = 'wakeup' AND r.kind = 'time'"""
 _ORDER = "due IS NULL, due, r.id"
@@ -80,7 +81,25 @@ def _view(db: Database, row: Any) -> WakeUp:
         ran=row["started"],
         chat=row["chat"] or "",
         task=row["task"],
+        task_title=row["task_title"] or "",
     )
+
+
+# Which of a task's wake-ups stands for it: what's going on, what went wrong, what's next, what was.
+_STANDS = ("running", "queued", "failed", "missed", "waiting", "done", "cancelled")
+
+
+def one_each(found: list[WakeUp]) -> list[WakeUp]:
+    """A task works in several wake-ups, and a list of what Posty does has it once."""
+    stands: dict[int, WakeUp] = {}
+    for one in found:
+        held = stands.get(one.task) if one.task is not None else None
+        if one.task is not None and (
+            held is None or _STANDS.index(one.status) < _STANDS.index(held.status)
+            or (one.status == held.status == "done" and (one.ran or "") > (held.ran or ""))
+        ):  # fmt: skip
+            stands[one.task] = one
+    return [one for one in found if one.task is None or stands[one.task] is one]
 
 
 def _wait(row: Any) -> WaitFor | None:
@@ -337,11 +356,20 @@ def drop(ctx: Context, identifier: int) -> None:
         _changed(ctx, work, identifier, row["session"])
 
 
+def _own(found: WakeUp) -> None:
+    """One the app set for a task follows the task, which would only set it again."""
+    if found.task is not None and found.set_by == "app":
+        raise CommandError(
+            "wakeup.task", f"It belongs to the task {found.task_title}. Change that instead.", 409
+        )
+
+
 def cancel(ctx: Context, identifier: int) -> None:
     with ctx.bus.unit_of_work() as work:
         found = get(ctx.bus.db, identifier)
         if found.status == "cancelled":
             return
+        _own(found)
         if found.status == "running":
             raise CommandError(
                 "wakeup.running", "It's already running. Stop the chat to stop it.", 409
@@ -414,6 +442,7 @@ def change(
                 }.get(found.status, "It has already run."),
                 409,
             )
+        _own(found)
         moves = due is not None or wait is not None
         if found.status == "missed" and moves:
             check_waiting(ctx, found.session)
@@ -584,6 +613,9 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
     db = ctx.bus.db
     able = ready()
     with waking.starting:
+        # Outside the lock on the database: what goes out with a task's start is sent here.
+        if able and not _begin_task(ctx, runtime, schedule):
+            return False
         # Read and answered together, so a chat deleted meanwhile isn't opened again for this.
         with db.serialized():
             rows = db.fetch_all(f"{_ROWS} AND s.id = ? AND t.status = 'pending'", (schedule,))
@@ -688,6 +720,24 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                     _settle_waiting(work.tx, schedule, "failed", why)
                 _changed(ctx, work, identifier, session)
         return started
+
+
+def _begin_task(ctx: Context, runtime: Any, schedule: int) -> bool:
+    """A task whose start this is begins now. False when that left nothing for a run to do."""
+    from nexusai.modules.agent import task_runs
+    from nexusai.modules.planner import work as tasks
+
+    rows = ctx.bus.db.fetch_all(f"{_ROWS} AND s.id = ? AND t.status = 'pending'", (schedule,))
+    row = rows[0] if rows else None
+    if row is None or row["task"] is None or row["purpose"] == task_runs.NUDGE:
+        return True
+    task = tasks.find(ctx, row["task"])
+    if task is None or not task_runs.going(task) or runtime.active_turn(row["session"]) is not None:
+        return True
+    if task_runs.begin(ctx, task):
+        return True
+    drop(ctx, row["id"])
+    return False
 
 
 def _settle_waiting(tx: Any, schedule: int, status: str, error: str) -> None:

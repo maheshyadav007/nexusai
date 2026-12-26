@@ -36,11 +36,12 @@ export function useRemembered(id: string, initial: boolean): [boolean, (value: b
 /** A titled group on a page. The title stays on the page's left edge and what's under it starts a
  *  step in, so the two read apart (2026-12-25). With `fold` its name folds it away, remembered by
  *  that id; folded, it says how many there are. `heading` wraps the title, such as in a right-click
- *  menu; `mark` is shown beside a folded one, for news inside it. */
-export function Section({ title, count, end, heading, fold, folded = false, mark, indent = true, children }: { title: string; count?: number | undefined; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; fold?: string; folded?: boolean; mark?: ReactNode; indent?: boolean; children: ReactNode }) {
+ *  menu; `mark` is shown beside a folded one, for news inside it. `counted`
+ *  keeps the number while it's open too. */
+export function Section({ title, count, end, heading, fold, folded = false, mark, indent = true, counted = false, children }: { title: string; count?: number | undefined; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; fold?: string; folded?: boolean; mark?: ReactNode; indent?: boolean; counted?: boolean; children: ReactNode }) {
   const [open, setOpen] = useRemembered(fold ?? "", !folded);
   const shown = !fold || open;
-  const number = count === undefined || (fold && open) ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>;
+  const number = count === undefined || (fold && open && !counted) ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>;
   const name = (
     <h2 className="font-serif text-xl text-ink-primary">
       {fold ? (
