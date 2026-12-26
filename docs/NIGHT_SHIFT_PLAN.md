@@ -247,7 +247,7 @@ Each ships alone on its own branch, passes `make check` with the fake model, and
 **Built 2026-12-22. What was settled while building:**
 
 - **Cursors are one for each chat** (`chat:<session>`), since a batch is one chat's; `since` holds how far back the first run looked.
-- **A project or person counts as fitting the request** when it's named, or when its meaning stands out, not merely when it's nearest.
+- **A project or person counts as fitting the request** when it's named, or when its meaning stands out, not merely when it's nearest. Since 2026-12-26 also when the request uses a word of its own that few other notes have; a project needs two, so one common word still doesn't bring it.
 - **`memory_versions.author`** says who wrote each version. That's how a row the person edited is told from Night shift's own.
 - **Own words:** code, quoted lines, pasted emails and chats, letters and long blocks are cut before the model sees a message, and what's left of such a message only proposes.
 - **Active needs more than a quote:** every name and number in the note must be in the sentence, most of its words too, with no maybe, no "today", no opposite. Otherwise it's proposed.
