@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway, policy, tools
+from nexusai.modules.agent import gateway, mail_agent, policy, tools
 from nexusai.modules.agent.providers import (
     ModelRequest,
     ModelResponseInvalid,
@@ -1222,3 +1222,22 @@ def test_starting_again_stops_what_the_last_start_left_running(app_config: Confi
         with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
             assert agent_module._triggers is not first
             assert not first.thread.is_alive()
+
+
+def test_a_chats_prompt_starts_the_same_in_every_run(
+    client: TestClient, script: Script, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """So the server can reuse what it read. What's new in a run goes beside the question."""
+    days = iter(["Nothing yet.", "Call Meera."])
+    monkeypatch.setattr(mail_agent, "your_day", lambda ctx: next(days))
+    script.replies = [[TextChunk("One.")], [TextChunk("Two.")]]
+    session = new_session(client)
+    stream_parts(client, session, "Where is the Falcon report?")
+    wait(lambda: status(client, session) == "done", "done")
+    stream_parts(client, session, "Who is Meera?")
+    first, second = script.requests[0], script.requests[-1]
+    assert first is not second and first.lasting == second.lasting
+    assert "Now: " in second.fresh and "Now: " not in second.lasting
+    assert "Call Meera" in second.fresh and "Call Meera" not in first.fresh
+    # A provider that takes one text still gets everything.
+    assert "Call Meera" in second.instructions and "Now: " in second.instructions

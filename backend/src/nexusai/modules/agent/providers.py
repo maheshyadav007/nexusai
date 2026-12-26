@@ -147,6 +147,10 @@ class ModelRequest:
     tools: list[ToolSpec] = field(default_factory=list)
     # "low", "medium" or "high". None leaves it to the model's own default.
     effort: str | None = None
+    # The same instructions in two parts, for a server that keeps the start of a prompt it has read:
+    # what stays from run to run, and what's new in this one (the time, the day, the task).
+    lasting: str = ""
+    fresh: str = ""
     # Which chat and agent this is, so a CLI keeps one session for it (cli_runs). None is a one-off.
     thread: str | None = None
     # The one tool it has to call. A server that can't be told still has only that tool.
@@ -235,10 +239,18 @@ class ChatGptProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
+        items = _responses_input(request.messages)
+        if request.fresh:
+            # Just before what was asked, with the instructions' own authority.
+            asked = max(
+                (i for i, item in enumerate(items) if item.get("role") == "user"), default=0
+            )
+            fresh = {"type": "input_text", "text": request.fresh}
+            items.insert(asked, {"role": "developer", "content": [fresh]})
         body: dict[str, Any] = {
             "model": request.model,
-            "instructions": request.instructions,
-            "input": _responses_input(request.messages),
+            "instructions": request.lasting if request.fresh else request.instructions,
+            "input": items,
             "store": False,
             "stream": True,
         }
