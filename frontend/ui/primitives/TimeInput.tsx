@@ -1,71 +1,84 @@
 "use client";
 
 import * as RadixPopover from "@radix-ui/react-popover";
-import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
 import { controlClass } from "./Input";
-import { halfHours, timesFor } from "./timeText";
+import { hoursOf, minutesOf, stepped, timesFor, withHalf } from "./timeText";
 
-// Where the list opens when no time is chosen yet.
+// Where the columns open when no time is chosen yet.
 const START = "09:00";
 
-/** Scrolls the list so the row the keys are on is in its middle. */
-function centre(rows: HTMLUListElement | null) {
-  const row = rows?.querySelector<HTMLElement>("[data-on]");
-  if (rows && row) rows.scrollTop = row.offsetTop - (rows.clientHeight - row.offsetHeight) / 2;
+interface Choice { time: string; label: string; picked: boolean }
+
+/** One column: what's picked in it is in its middle as it opens. */
+function Column({ label, near, choices, onPick }: { label: string; near: number; choices: readonly Choice[]; onPick: (time: string) => void }) {
+  const appear = useCallback((rows: HTMLUListElement | null) => {
+    const row = rows?.children[near] as HTMLElement | undefined;
+    if (rows && row) rows.scrollTop = row.offsetTop - (rows.clientHeight - row.offsetHeight) / 2;
+  }, [near]);
+  return (
+    <ul ref={appear} role="listbox" aria-label={label} className="time-rows relative min-w-0 flex-1 overflow-y-auto overscroll-contain p-1">
+      {choices.map(({ time, label: words, picked }) => (
+        <li
+          key={words} role="option" aria-selected={picked} onClick={() => onPick(time)}
+          className={`flex h-control cursor-default items-center justify-center rounded-md text-md tabular-nums transition-colors duration-fast ${picked ? "bg-accent-fill font-medium text-accent-fillOn" : "hover:bg-hover"}`}
+        >{words}</li>
+      ))}
+    </ul>
+  );
 }
 
-/** A time to pick from a list or type in any way ("11:20", "3pm"), in place of the browser's own
- *  picker (2026-12-26). `value` is "HH:MM" or empty; `format` writes one the person's way. A click,
- *  typing or the down arrow opens the list; Enter or leaving the field takes what's typed. */
+/** A time to pick as an hour, minutes and AM or PM, or to type in any way ("11:20", "3pm"), in place
+ *  of the browser's own picker (2026-12-26). `value` is "HH:MM" or empty; `format` writes one the
+ *  person's way. The columns follow what's typed. Enter or leaving the field takes it. */
 export function TimeInput({ id, label, value, format, invalid = false, describedBy, onChange }: { id?: string | undefined; label?: string | undefined; value: string; format: (time: string) => string; invalid?: boolean; describedBy?: string | undefined; onChange: (time: string) => void }) {
   const list = useId();
   const field = useRef<HTMLInputElement>(null);
-  const box = useRef<HTMLUListElement>(null);
   const [typed, setTyped] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [on, setOn] = useState(0);
   const twelve = !format("13:00").includes("13");
-  const optionsOf = (text: string | null) => (text === null ? halfHours(value) : timesFor(text, twelve));
-  const options = optionsOf(typed);
-  const shown = open && options.length > 0;
-  const show = () => { if (!open) { setOn(Math.max(0, optionsOf(typed).indexOf(typed === null ? value || START : ""))); setOpen(true); } };
-  const take = (time: string | undefined) => {
+  const now = typed === null ? draft ?? value : timesFor(typed, twelve)[0] ?? "";
+  const from = now || START;
+  const pick = (time: string) => { setTyped(null); setDraft(time); setOpen(true); };
+  const finish = (time: string) => {
     setTyped(null);
+    setDraft(null);
     setOpen(false);
     if (time && time !== value) onChange(time);
   };
-  // The one the keys are on stays in view, in the middle: as the list appears, and as they move.
-  useLayoutEffect(() => centre(box.current), [on]);
-  const appear = useCallback((rows: HTMLUListElement | null) => { box.current = rows; centre(rows); }, []);
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (!shown) return show();
-      setOn((on + (event.key === "ArrowDown" ? 1 : options.length - 1)) % options.length);
-    } else if (event.key === "Enter" && (shown || typed !== null)) {
+      if (open) pick(now ? stepped(now, event.key === "ArrowDown" ? 1 : -1) : START);
+      else setOpen(true);
+    } else if (event.key === "Enter" && (open || typed !== null)) {
       event.preventDefault();
-      take(options[on]);
-    } else if (event.key === "Escape" && (shown || typed !== null)) {
-      // Only the list, not what it's in.
+      finish(now);
+    } else if (event.key === "Escape" && (open || typed !== null)) {
+      // Only the columns, not what they're in.
       event.preventDefault();
       event.stopPropagation();
-      take(undefined);
+      finish("");
     }
   };
+  const hours = hoursOf(from, twelve, !now).map((time) => ({ time, label: twelve ? String(Number(time.slice(0, 2)) % 12 || 12) : time.slice(0, 2), picked: Boolean(now) && time === now }));
+  const minutes = minutesOf(from).map((time) => ({ time, label: time.slice(3), picked: time === now }));
+  const halves = (["am", "pm"] as const).map((half) => ({ time: withHalf(from, half), label: t(`time.${half}`), picked: withHalf(from, half) === now }));
   return (
-    <RadixPopover.Root open={shown} onOpenChange={(next) => { if (!next) setOpen(false); }}>
+    <RadixPopover.Root open={open} onOpenChange={(next) => { if (!next) finish(now); }}>
       <RadixPopover.Anchor asChild>
         <span className="relative block w-full">
           <input
             ref={field} id={id} type="text" role="combobox" autoComplete="off" spellCheck={false}
-            aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} aria-expanded={shown} aria-controls={shown ? list : undefined} aria-autocomplete="list" aria-activedescendant={shown ? `${list}-${on}` : undefined}
-            value={typed ?? (value ? format(value) : "")} placeholder={t("time.none")}
-            onClick={() => { field.current?.select(); show(); }}
-            onChange={(event) => { setTyped(event.target.value); setOn(0); setOpen(true); }}
+            aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} aria-expanded={open} aria-controls={open ? list : undefined} aria-haspopup="dialog"
+            value={typed ?? (now ? format(now) : "")} placeholder={open ? t("time.type") : t("time.none")}
+            onClick={() => { field.current?.select(); setOpen(true); }}
+            onChange={(event) => { setTyped(event.target.value); setOpen(true); }}
             onKeyDown={onKey}
-            onBlur={() => take(typed === null ? undefined : options[0])}
+            onBlur={() => finish(now)}
             className={`${controlClass(invalid)} pr-6 tabular-nums`}
           />
           <Icon name="chevronDown" className="pointer-events-none absolute inset-y-0 right-3 my-auto h-4 w-4" />
@@ -73,21 +86,16 @@ export function TimeInput({ id, label, value, format, invalid = false, described
       </RadixPopover.Anchor>
       <RadixPopover.Portal>
         <RadixPopover.Content
-          align="start" sideOffset={4} collisionPadding={16}
+          id={list} aria-label={t("time.list")} align="start" sideOffset={4} collisionPadding={16}
           onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}
           onInteractOutside={(event) => { if (field.current?.parentElement?.contains(event.target as Node)) event.preventDefault(); }}
-          // A press in the list leaves the focus, and what's typed, in the field.
+          // A press in the columns leaves the focus, and what's typed, in the field.
           onMouseDown={(event) => event.preventDefault()}
-          className="time-list from-trigger z-float animate-pop-in overflow-hidden rounded-md border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay data-[state=closed]:animate-pop-out"
+          className="time-list from-trigger z-float flex animate-pop-in divide-x divide-line-subtle overflow-hidden rounded-md border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay data-[state=closed]:animate-pop-out"
         >
-          <ul ref={appear} id={list} role="listbox" aria-label={t("time.list")} className="time-rows relative overflow-y-auto overscroll-contain p-1">
-            {options.map((time, index) => (
-              <li
-                key={time} id={`${list}-${index}`} role="option" data-on={index === on || undefined} aria-selected={time === value} onClick={() => take(time)}
-                className={`flex h-control cursor-default items-center rounded-md px-2 text-md tabular-nums transition-colors duration-fast ${time === value ? "bg-accent-fill font-medium text-accent-fillOn" : `hover:bg-hover ${index === on ? "bg-hover" : ""}`}`}
-              >{format(time)}</li>
-            ))}
-          </ul>
+          <Column label={t("time.hour")} near={hours.findIndex(({ time }) => time.slice(0, 2) === from.slice(0, 2))} choices={hours} onPick={pick} />
+          <Column label={t("time.minute")} near={Math.max(0, minutes.findIndex(({ time }) => time === from))} choices={minutes} onPick={pick} />
+          {twelve ? <Column label={t("time.half")} near={0} choices={halves} onPick={pick} /> : null}
         </RadixPopover.Content>
       </RadixPopover.Portal>
     </RadixPopover.Root>

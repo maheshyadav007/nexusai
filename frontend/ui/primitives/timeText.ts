@@ -5,6 +5,7 @@ const HALF_DAY = 12;
 const MORNING = 7;
 const LAST_MINUTE = 59;
 const STEP = 30;
+const MINUTES = 5;
 
 const clock = (hour: number, minute: number) => `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 
@@ -22,8 +23,29 @@ export function timesFor(text: string, twelve: boolean): string[] {
   return hour >= MORNING && hour < HALF_DAY ? [early, late] : [late, early];
 }
 
-/** Every half hour of the day, with the one it has when that's another. */
-export function halfHours(own: string): string[] {
-  const all = Array.from({ length: (2 * HALF_DAY * 60) / STEP }, (_, n) => clock(Math.floor((n * STEP) / 60), (n * STEP) % 60));
-  return !own || all.includes(own) ? all : [...all, own].sort();
+const hourOf = (time: string) => Number(time.slice(0, 2));
+const minuteOf = (time: string) => Number(time.slice(3));
+
+/** The hours to pick from, each with the time it gives: from 12 in the same half of the day, or, with
+ *  no time yet (`fresh`), in the half people mean by it. */
+export function hoursOf(time: string, twelve: boolean, fresh: boolean): string[] {
+  if (!twelve) return Array.from({ length: 2 * HALF_DAY }, (_, hour) => clock(hour, minuteOf(time)));
+  const late = hourOf(time) >= HALF_DAY;
+  return Array.from({ length: HALF_DAY }, (_, hour) => clock(hour + ((fresh ? hour < MORNING : late) ? HALF_DAY : 0), minuteOf(time)));
+}
+
+/** Every five minutes of its hour, with its own when that's another. */
+export function minutesOf(time: string): string[] {
+  const all = Array.from({ length: 60 / MINUTES }, (_, n) => clock(hourOf(time), n * MINUTES));
+  return all.includes(time) ? all : [...all, time].sort();
+}
+
+export const withHalf = (time: string, half: "am" | "pm") => clock((hourOf(time) % HALF_DAY) + (half === "pm" ? HALF_DAY : 0), minuteOf(time));
+
+/** The next half hour after it, or the one before, around the clock. */
+export function stepped(time: string, by: 1 | -1): string {
+  const day = 2 * HALF_DAY * 60;
+  const at = hourOf(time) * 60 + minuteOf(time);
+  const next = ((by > 0 ? Math.floor(at / STEP) + 1 : Math.ceil(at / STEP) - 1) * STEP + day) % day;
+  return clock(Math.floor(next / 60), next % 60);
 }
