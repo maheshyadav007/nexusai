@@ -242,7 +242,7 @@ test("PC-27 the night shift is among the built-in ones, with its switch and what
   await expect(night).toContainText("AM");
   await night.getByRole("button", { name: "Night shift" }).click();
   const sheet = page.getByRole("dialog", { name: "Night shift" });
-  await expect(sheet).toContainText(/Learns about you|Not run yet/);
+  await expect(sheet).toContainText("Learns about you");
   // How often, and at what time.
   await sheet.getByRole("combobox", { name: "How often" }).click();
   await expect(page.getByRole("option")).toHaveText(["Off", "Daily", "Every 2 days", "Every 3 days", "Every 4 days", "Every 5 days", "Every 6 days", "Every 7 days"]);
@@ -277,7 +277,9 @@ test("IL-55 each night lists what it learned, and Undo takes one back", async ({
     const response = await route.fetch();
     const body = await response.json();
     const rows = ((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).filter((row) => row.id === kept.id);
-    body.nights = [{ id: 1, time: new Date().toISOString(), state: "done", notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
+    const [chat] = (await post(request, "/api/queries/sessions.list", {})).sessions;
+    const at = Date.now();
+    body.nights = [{ id: 1, time: new Date(at - 95_000).toISOString(), finished: new Date(at).toISOString(), state: "done", read: 14, tidied: 2, chats: [{ session: chat.id, title: "Orion report" }], notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
     await route.fulfill({ response, json: body });
   });
   await open(page);
@@ -290,8 +292,32 @@ test("IL-55 each night lists what it learned, and Undo takes one back", async ({
   await shot(page, "IL-55");
   await undo.click();
   await expect(line).toHaveCount(0);
-  await expect(page.getByTestId("night")).toContainText("Nothing new");
+  const run = page.getByTestId("night");
+  await expect(run).toContainText("Nothing new");
+  // The run itself, like any routine's: what it read, tidied and how long it took.
+  for (const said of ["14 items", "2 notes", "2 min"]) await expect(run).toContainText(said);
+  await run.getByRole("button", { name: /Nothing new/ }).click();
+  await expect(run.getByText("14 items")).toHaveCount(0);
+  await run.getByRole("button", { name: /Nothing new/ }).click();
+  await run.getByRole("button", { name: "Orion report" }).click();
+  await expect(page.getByTestId("night")).toHaveCount(0);
   expect(((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).some((row) => row.id === kept.id)).toBe(false);
+});
+
+test("PC-30 the night shift runs now, and its run opens on what it did", async ({ page, request }) => {
+  await open(page);
+  const night = section(page, "Built in").getByTestId("night-shift");
+  await night.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Run now" }).click();
+  await night.getByRole("button", { name: "Night shift" }).click();
+  const sheet = page.getByRole("dialog", { name: "Night shift" });
+  test.setTimeout(220_000);
+  // It keeps out of the way for two minutes after the person writes in a chat.
+  await expect(sheet).toContainText(/Waiting to run|Running|Today/);
+  await expect.poll(async () => (await post(request, "/api/queries/schedules.list", {})).nights[0]?.finished ?? "", { timeout: 170_000, intervals: [2000] }).not.toBe("");
+  const run = sheet.getByTestId("night").first();
+  await expect(run).toContainText(/Took/);
+  await shot(page, "PC-30");
 });
 
 test("PC-21 A routine's page shows when, what and how its runs went, and its rows turn into fields in place", async ({ page, request }) => {

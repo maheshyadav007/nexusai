@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-26
+
+**New**
+- Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now, from its window or its right-click menu.
+
 ## 2026-12-25
 
 **New**

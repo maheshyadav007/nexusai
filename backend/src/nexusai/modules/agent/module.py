@@ -488,6 +488,7 @@ agent_module = Module(
         night_shift.MIGRATION,
         night_shift.READ_AGAIN_MIGRATION,
         night_shift.CHECKED_MIGRATION,
+        night_shift.CHATS_MIGRATION,
         wakeups.MIGRATION,
         routines.OUTCOME_MIGRATION,
         wakeups.WAITS_MIGRATION,
@@ -1785,7 +1786,7 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         "SELECT enabled, time, next_run FROM schedules WHERE kind = ?", (scheduler.BRIEF_KIND,)
     )
     night = ctx.bus.db.fetch_all(
-        "SELECT time FROM schedules WHERE kind = ?", (scheduler.NIGHT_KIND,)
+        "SELECT id, time FROM schedules WHERE kind = ?", (scheduler.NIGHT_KIND,)
     )
     return ScheduleList(
         schedules=[scheduler.row_to_schedule(row) for row in rows],
@@ -1797,6 +1798,8 @@ def _schedule_list(ctx: Context) -> ScheduleList:
         morning_brief_next=brief[0]["next_run"] if brief and brief[0]["enabled"] else None,
         night_shift_enabled=scheduler.built_in_on(ctx, scheduler.NIGHT_KIND),
         night_shift_name=cards.name(ctx.bus.db, night_shift.AGENT),
+        night_shift_id=night[0]["id"] if night else None,
+        night_shift_waiting=night_shift.waiting(ctx.bus.db),
         night_shift_time=night[0]["time"] if night else None,
         night_shift_every=night_shift.every(ctx.bus.db),
         night_shift_next=night_shift.next_run(ctx.bus.db),

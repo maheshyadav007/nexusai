@@ -1676,6 +1676,15 @@ class NightNote(BaseModel):
     before: int | None = None
     # False once something newer stands in its place, or the person has answered it.
     can_undo: bool = True
+    # Only suggested: it isn't used until the person says so.
+    suggested: bool = False
+
+
+class NightChat(BaseModel):
+    """A chat a night read."""
+
+    session: str
+    title: str
 
 
 class NightRun(BaseModel):
@@ -1687,6 +1696,14 @@ class NightRun(BaseModel):
     # What was learned that night, newest first. Not what they declined, undid or wrote over.
     notes: list[NightNote] = Field(default_factory=list)
     error: str | None = None
+    finished: str | None = None
+    # How much it went through: messages, changes to mail and edited drafts.
+    read: int = 0
+    # The chats among them that are still there. Nights before 2026-12-26 know only those a note
+    # came from.
+    chats: list[NightChat] = Field(default_factory=list)
+    # Its own notes it joined, replaced or let go.
+    tidied: int = 0
 
 
 class ScheduleList(BaseModel):
@@ -1702,6 +1719,9 @@ class ScheduleList(BaseModel):
     night_shift_enabled: bool = False
     # Its agent's name, and HH:MM in this computer's time.
     night_shift_name: str = ""
+    # Its schedule, to run it now; whether a run waits to start, for a quiet moment or the model.
+    night_shift_id: int | None = None
+    night_shift_waiting: bool = False
     night_shift_time: str | None = None
     # How many days from one run to the next, and when that is.
     night_shift_every: int = 1

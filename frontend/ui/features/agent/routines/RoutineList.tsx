@@ -6,7 +6,7 @@ import type { BuiltInRoutine, RoutineRow, RoutineRunRow, ScheduleList, ScheduleR
 import { isoDay } from "@/ui/client/clock";
 import { useDateOnly, useRunTime, useTimeOnly } from "@/ui/client/format";
 import { useUnreadAnswers } from "@/ui/client/sessions";
-import { usePausePipeline, usePipelines, useSaveSchedule, useSaveTrigger, useSetBuiltIn, useSetDefaults, useSetRoutineEnabled } from "@/ui/client/work";
+import { usePausePipeline, usePipelines, useRunSchedule, useSaveSchedule, useSaveTrigger, useSetBuiltIn, useSetDefaults, useSetRoutineEnabled } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { DayLine, DayLineRow, type DayPlace, type DayTone } from "@/ui/primitives/DayLine";
@@ -15,12 +15,14 @@ import { NewMark } from "@/ui/primitives/NewMark";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Folded, Section } from "@/ui/primitives/Section";
 import { Switch } from "@/ui/primitives/Switch";
+import { useToast } from "@/ui/primitives/Toast";
 import { t, type StringKey } from "@/ui/strings";
 import { runWord } from "../RoutineParts";
 import { scheduleSaved } from "../ScheduleForm";
 import { triggerSaved } from "../TriggerForm";
 import { MINUTES, partOfDay, type DayItem } from "./dayView";
 import { nightGap } from "./nightGap";
+import { nightWord } from "./nightWord";
 import { useOpenItem } from "./useOpenItem";
 import { useCadence, useStarts } from "./useCadence";
 import { pageOf, type Work } from "./useRoutineActions";
@@ -73,6 +75,8 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
   const saveTrigger = useSaveTrigger();
   const builtIn = useSetBuiltIn();
   const defaults = useSetDefaults();
+  const runNow = useRunSchedule();
+  const toast = useToast();
   const pipelines = usePipelines().data?.pipelines ?? [];
   const pause = usePausePipeline();
   const unread = useUnreadAnswers().data?.items ?? [];
@@ -154,14 +158,20 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
     ...(!routine.time && mailTrigger ? { onOpen: () => onOpenTrigger(NEW_MAIL) } : {}),
   });
   const night = schedules.nights?.[0];
-  const nightWord = !night ? "" : night.state === "failed" ? t("routines.state.failed") : night.state === "running" ? t("routines.state.running") : night.notes?.length ? t("routines.night.learned", { count: night.notes.length }) : t("routine.result.nothing_new");
   const nightAt = schedules.night_shift_time ? clock(`2000-01-01T${schedules.night_shift_time}`) : "";
   const nightWhen = (schedules.night_shift_every ?? 1) > 1 ? `${nightGap(schedules.night_shift_every ?? 1)}, ${nightAt}` : nightAt;
+  const nightId = schedules.night_shift_id;
+  const nightOn = schedules.night_shift_enabled ?? false;
+  const told = { onError: (error: Error) => toast({ title: error.message, tone: "danger" as const }) };
+  const nightItems: MenuItem[] = [
+    ...(nightId != null ? [{ id: "run", label: t("routine.runNow"), icon: "play" as const, onSelect: () => runNow.mutate(nightId, told) }] : []),
+    { id: "pause", label: t(nightOn ? "routines.menu.pause" : "routines.menu.resume"), icon: nightOn ? "pause" : "play", onSelect: () => defaults.mutate({ night_shift_enabled: !nightOn }, told) },
+  ];
   const lines: Line[] = [
     ...(schedules.night_shift_time ? [{
       key: "night", testid: "night-shift", name: schedules.night_shift_name ?? "", starts: t("routines.night.about"), place: at(ofClock(schedules.night_shift_time), nightWhen, schedules.night_shift_enabled ? undefined : "paused"), off: !schedules.night_shift_enabled,
-      end: night ? <span className={night.state === "failed" ? "font-medium text-status-warning" : "text-ink-muted"}>{t("routines.last", { result: nightWord, when: ranOn(night.time) })}</span> : <span className="text-ink-muted">{t("routine.never")}</span>,
-      toggle: (on: boolean) => defaults.mutate({ night_shift_enabled: on }), onOpen: onOpenNights,
+      end: night ? <span className={night.state === "failed" ? "font-medium text-status-warning" : "text-ink-muted"}>{t("routines.last", { result: schedules.night_shift_waiting ? t("routines.run.pending") : nightWord(night), when: ranOn(night.time) })}</span> : <span className="text-ink-muted">{t("routine.never")}</span>,
+      toggle: (on: boolean) => defaults.mutate({ night_shift_enabled: on }), onOpen: onOpenNights, items: nightItems,
     }] : []),
     ...(schedules.built_in ?? []).map(ofBuiltIn),
     ...triggers.filter((one) => one.id !== NEW_MAIL || !(schedules.built_in ?? []).some((routine) => !routine.time)).map((one): Line => { const on = one.enabled ?? true; return { key: `trigger-${one.id}`, testid: "trigger", name: one.title, place: { all: t("routines.wait.mail"), ...(on ? {} : { tone: "paused" as const }) }, off: !on, toggle: (enabled) => saveTrigger.mutate(triggerSaved(one, enabled)), onOpen: () => onOpenTrigger(one.id as string) }; }),
