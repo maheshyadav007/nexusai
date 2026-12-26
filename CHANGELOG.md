@@ -40,6 +40,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- When the model's server fails for a moment, Posty tries again after a few seconds, up to three times. Before, the chat stopped with an error.
+- Tell Posty that something moved, such as a call from Thursday to Monday, and it's told to note that before it asks you for more. Before, it could ask for the date and then forget the change.
 - A task is one row on Routines, Today and Tasks, by its name. Before, each time Posty went back to it was a row of its own.
 - When a task stops to ask you something, it says what. Before, it only said that it needed you.
 - A task that was finished except for your OK no longer runs again and says it stopped with a step still open.
