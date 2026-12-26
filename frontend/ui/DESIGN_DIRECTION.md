@@ -124,3 +124,12 @@ Agreed with the person on two pictures. Every card in a chat is `ui/primitives/C
 - **Buttons** (`ChatCardActions`) stand at the left, the main one first, the quiet one last.
 - **No boxes in the box.** Options are rows, parts are set apart by space.
 - Tables, code and other people's messages in a room take the same tone. Posty's answer in a room has no box, only its name. What was saved or handed over stays a line, errors keep their red tint, and the person's own words their fill.
+
+## Agents' work in a chat (2026-12-26)
+
+Agreed with the person on picture 7 of the agent runs round, after six others. Built in `ui/features/assistant/Work.tsx`.
+
+- **A soft curve for each piece of work.** A short, grey quarter curve with round ends, then one light line: title, whose, the latest step, three dots while it runs, a tick when done. No line joins the branches, and there are no faces, cards or folds. A result or question comes back under the same curve turned round.
+- **Amber only when it needs the person** ("Vendor lead asks", "Needs your answer").
+- **One level at a time.** A lead's own agents show in its chat, never in the chat above. The header says whose chat it is (face, name, work) and its arrow goes up one level.
+- **A chat belongs to the agent given the work.** The box says "Message Vendor lead". The owner's words carry no name; those of whoever gave the work do.

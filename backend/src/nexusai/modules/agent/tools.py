@@ -1956,6 +1956,12 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
     return allowed - {"record_triage", "record_groups"}
 
 
+def for_task_chat(agent: str) -> frozenset[str] | None:
+    """The person writing to an agent about its task: what the task may use, and it may ask."""
+    typed, task = allowed_for(agent, "person", False), allowed_for(agent, team.TASK_ORIGIN, False)
+    return None if typed is None or task is None else typed | task
+
+
 def _plain_words(text: str) -> str:
     """Words alone, without a "User:" label, quote marks, case or punctuation."""
     text = re.sub(r"^\s*(user|person|they said)\s*:\s*", "", text, flags=re.I)

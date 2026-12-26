@@ -99,17 +99,6 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
   );
 }
 
-/** The agents' own chats, on the Agents page's tab (2026-12-14): the person rarely needs them, so
- *  they left the person's own Sessions. */
-export function AgentChatsList() {
-  const sessions = useSessions("");
-  const groups = groupSessions(sessions.data?.sessions ?? []);
-  if (sessions.isPending) return <Skeleton className="h-6 w-full" />;
-  if (sessions.isError) return <ErrorState title={t("sessions.error")} onRetry={() => void sessions.refetch()} />;
-  if (!groups.agents.length) return <EmptyState icon="sessions" title={t("sessions.agentChats.empty")} />;
-  return <ul data-testid="agent-chats" className="flex flex-col">{groups.agents.map((row) => <Session key={row.id} row={row} groups={groups} />)}</ul>;
-}
-
 export function SessionsScreen() {
   const assistant = useAssistant();
   const [search, setSearch] = useState("");

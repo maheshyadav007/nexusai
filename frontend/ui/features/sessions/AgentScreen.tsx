@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { isManagedSession, useSession } from "@/ui/client/sessions";
+import { useChatTask, WorkHeader } from "@/ui/features/assistant/Work";
 import { ConversationSwitcher } from "@/ui/features/assistant/ConversationSwitcher";
 import { ChatViewActions } from "@/ui/features/assistant/ChatViewActions";
 import { SessionChat } from "@/ui/features/assistant/SessionChat";
@@ -31,6 +32,7 @@ export function AgentScreen({ id }: { id: string }) {
 export function FullAgentScreen({ id, onLeave }: { id: string; onLeave?: () => void }) {
   const session = useSession(id);
   const row = session.data?.session;
+  const work = useChatTask(id)?.task;
   const state = row ? SESSION_STATES[row.status] : undefined;
   const waiting = row?.status === "waiting";
   return (
@@ -40,7 +42,7 @@ export function FullAgentScreen({ id, onLeave }: { id: string; onLeave?: () => v
         {/* The same switcher as the panel's, so any chat or a new one is one click away (2026-12-02). */}
         <div className="flex min-w-0 items-center gap-1">
           <h1 className="sr-only">{row?.title ?? t("chat.new")}</h1>
-          <ConversationSwitcher full session={id} />
+          {work ? <WorkHeader task={work} full /> : <ConversationSwitcher full session={id} />}
           {state ? (
             <p role="status" data-testid="session-status" className={`ml-2 flex shrink-0 items-center gap-1 text-sm ${waiting ? "font-medium text-accent-default" : "text-ink-muted"}`}>
               <StatusDot tone={state.tone} />

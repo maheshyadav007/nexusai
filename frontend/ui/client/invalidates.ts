@@ -38,7 +38,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   "pst.progress": ["pst", "mail-status", "jobs"],
   "panels.changed": ["panels"],
   "session.queueChanged": ["session-queue"],
-  "session.changed": ["routine-day", "unread-answers", "sessions", "room-sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
+  "session.changed": ["team-task", "routine-day", "unread-answers", "sessions", "room-sessions", "session", "session-context", "jobs", "usage", "cockpit", "agent-queue", "agent-cards", "agent-map", "runs", "run-tree", "routine-runs"],
   // What stays loses its link to the chat: Activity, notifications and memory.
   "session.deleted": ["unread-answers", "sessions", "session", "jobs", "usage", "cockpit", "agent-map", "runs", "run-tree", "routines", "team-tasks", "approvals", "activity", "notifications", "memory", "memory-history", "home-folder"],
   "agent.triggered": ["sessions", "room-sessions", "jobs", "cockpit"],

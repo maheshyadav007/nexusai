@@ -163,6 +163,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-30 ☑️ Night shift's runs open on what they did, and Run now
 - PC-31 ☑️ Every routine opens the same page, built-in and paused ones too
 - PC-32 ☑️ One look for every card in a chat
+- PC-33 ❌ Agents' work in a chat: a soft curve and one line each, in and back, every result once
+- PC-34 ❌ An agent's chat is its own: what you write there goes to it, and the giver is told
+- PC-35 ❌ Agents › Work: Waiting on you, Working, Done
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email
@@ -275,7 +278,7 @@ Plan: `INTELLIGENCE_LAYER.md`. Modules (§5): M1 Rules · M2 Inputs · M3 Memory
 - IL-37 ❌ Replies owed found by themselves, with a draft ready · M7 Mail agent
 - IL-38 ❌ New brief lines in the day only from the Brief agent, batched; code only updates or removes · M8 Brief agent
 - IL-39 ☑️ Back office › Feedback: the one feedback log, filters only when there is a choice, Undo, what it led to · M4 Feedback
-- IL-40 ☑️ Posty › Agents full-window, a chart left to right, routines fold into Routines, running links flow; click for its prompt beside it; tabs Team · Tasks · How they think · M6 Context
+- IL-40 ☑️ Posty › Agents full-window, a chart left to right, routines fold into Routines, running links flow; click for its prompt beside it; tabs Work · Team · How they think · M6 Context
 - IL-41 ❌ Team room per team: lead as admin, every hand-over and report as an @ message · Team rooms (later)
 - IL-42 ❌ Writing in a room goes to the lead; @ reaches anyone; each hand-over is a task · Team rooms (later)
 - IL-43 ❌ Teammates @ each other; each agent reads only what's meant for it · Team rooms (later)

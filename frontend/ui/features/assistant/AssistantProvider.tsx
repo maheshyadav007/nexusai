@@ -23,9 +23,9 @@ interface Start {
 // it, so it never fights the person opening the chat again. Leaving restores their open/closed
 // preference. Everything else, an open email included (2026-12-25), has its room beside the chat.
 // Integrations is a wide list with its own pages, so the chat steps aside there (2026-12-02),
-// and Messages, whose rooms are chats of their own (2026-12-08). Agents and Back office are wide
-// charts and prompts to read (2026-12-13).
-const NEEDS_ROOM: readonly RegExp[] = [/^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/agents(\/|$)/, /^\/backoffice(\/|$)/];
+// and Messages, whose rooms are chats of their own (2026-12-08). Back office is prompts to read
+// (2026-12-13). Agents keeps it: a click on a piece of work opens that agent's chat here (2026-12-26).
+const NEEDS_ROOM: readonly RegExp[] = [/^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/backoffice(\/|$)/];
 const needsRoom = (path: string) => NEEDS_ROOM.some((rule) => rule.test(path));
 
 interface Assistant {

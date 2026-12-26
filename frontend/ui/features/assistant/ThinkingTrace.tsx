@@ -114,6 +114,14 @@ function toolStep(name: string, input?: Readonly<Record<string, unknown>> | null
   };
 }
 
+/** What an agent is doing, while it does it: "Searching mail". A connector's tool has no words of
+ *  its own, so it's simply working. */
+export function stepNow(name: string): string {
+  if (name === "team_assign") return t("toolNow.team_assign");
+  const label = TOOL_SHOWN[name]?.label;
+  return label ? t(label.replace(/^tool\./, "toolNow.") as StringKey) : t("work.working");
+}
+
 const stepLabel = (part: ToolPart) => toolStep(toolName(part)).label;
 
 /** Seconds since it started, ticking while it runs. */

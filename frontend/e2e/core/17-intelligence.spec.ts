@@ -149,6 +149,7 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   // Old links to Back office › Agents still land on it; the sidebar has it under Posty.
   await page.goto("/backoffice?section=agents");
   await expect(page).toHaveURL(/\/agents$/);
+  await page.getByRole("tab", { name: "Team" }).click();
   await expect(page.getByRole("navigation").getByRole("link", { name: "Agents" })).toHaveAttribute("aria-current", "page");
   const chart = page.getByTestId("agents-chart");
   await expect(chart).toBeVisible();
@@ -221,8 +222,8 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   await shot(page, "IL-40-open");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await page.getByRole("tab", { name: "Tasks" }).click();
-  await expect(page.getByRole("list", { name: "Tasks" })).toBeAttached();
+  await page.getByRole("tab", { name: "Work" }).click();
+  await expect(page.getByTestId("work-list")).toBeAttached();
   await page.getByRole("tab", { name: "How they think" }).click();
   await expect(page.getByRole("heading", { name: /Conversation memory/ })).toBeVisible();
 });

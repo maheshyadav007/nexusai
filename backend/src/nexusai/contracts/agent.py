@@ -295,6 +295,8 @@ class SessionView(BaseModel):
     messages: list[dict[str, Any]]
     active: bool
     compactions: list[SessionCompaction] = Field(default_factory=list)
+    # The task this chat is for, when an agent was given one: whose chat it is, and the way back.
+    task: int | None = None
 
 
 class ApprovalPreview(BaseModel):
@@ -2001,6 +2003,8 @@ class TeamTask(BaseModel):
     attempts: int = 0
     owner_session: str | None = None
     assigner_session: str | None = None
+    # The call that gave it, so a chat finds the task while that call still waits for its result.
+    tool_call: str | None = None
     created: str
     updated: str
     # A subagent: the agent gave this to itself, run as a new instance in a child session.
