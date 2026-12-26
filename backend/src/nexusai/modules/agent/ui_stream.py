@@ -14,6 +14,7 @@ from nexusai.modules.agent.citations import (
     MARKER,
     PARTIAL,
     RAW_PARTIAL,
+    ROOM_PARTIAL,
     held_from,
 )
 
@@ -242,7 +243,9 @@ class UiTranslator:
             return text
         text = block.pop("cite_held", "") + text
         starts = [
-            found.start() for found in (PARTIAL.search(text), RAW_PARTIAL.search(text)) if found
+            found.start()
+            for found in (p.search(text) for p in (PARTIAL, RAW_PARTIAL, ROOM_PARTIAL))
+            if found
         ]
         tagged = held_from(text)
         if tagged is not None:

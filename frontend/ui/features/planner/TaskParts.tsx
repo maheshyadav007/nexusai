@@ -7,7 +7,7 @@ import type { Task, TaskMessage, WorkStep } from "@/ui/client/contracts.generate
 import { useRunTime, useWhen } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { currentStep, goalWords, messagesOf, names, nextIs, owing, quietOnes, useChangeMessage, useChangeStep, useDontSend, useHandTask, usePlanTask, useSendMessages, useStartTask, waitsForSend, yesStep } from "@/ui/client/tasks";
-import { useMatter } from "@/ui/client/work";
+import { useMatter, useSessionLines } from "@/ui/client/work";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { Markdown } from "@/ui/features/assistant/Markdown";
 import { useWaitingChats } from "@/ui/features/assistant/Work";
@@ -249,7 +249,9 @@ export function TaskSteps({ task, live, bare = false }: { task: Task; live: bool
 
 /** What came of it, first once it's done. */
 export function TaskResult({ task }: { task: Task }) {
-  return task.result ? <div data-testid="task-result"><Markdown text={task.result} /></div> : null;
+  // As it came back to the chat it's from, with what it cites.
+  const back = useSessionLines(task.set_up_in ?? "").data?.lines.findLast((line) => line.work === "task" && line.ref === task.id && line.kind === "finished");
+  return task.result ? <div data-testid="task-result"><Markdown text={back?.text || task.result} sources={back?.sources ?? []} /></div> : null;
 }
 
 /** What the person is asked: their yes to what's above it, an answer, or to let it go on. */

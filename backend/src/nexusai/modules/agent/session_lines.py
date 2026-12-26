@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from nexusai.contracts.agent import FileMade, FilesMade, SessionLine, SessionLines
-from nexusai.kernel.database import Database, Migration
+from nexusai.kernel.database import Migration
 from nexusai.kernel.module import Context
 
 # Where a line stands. `turn` is the chat's turn it belongs to, none while the chat hasn't heard yet;
@@ -188,13 +188,14 @@ END;
 )
 
 
-def lines(db: Database, chat: str) -> SessionLines:
+def lines(ctx: Context, chat: str) -> SessionLines:
     """What this chat shows, in the order it happened, each at a turn that's on the screen."""
-    from nexusai.modules.agent import team
+    from nexusai.modules.agent import citations, team
 
+    db = ctx.bus.db
     rows = db.fetch_all(
         "SELECT l.*, COALESCE(w.owner_session, t.chat, l.session) AS now_in, w.state,"
-        " COALESCE(t.title, l.title) AS called, c.status AS doing, q.answer"
+        " COALESCE(t.title, NULLIF(w.title, ''), l.title) AS called, c.status AS doing, q.answer"
         " FROM session_lines l LEFT JOIN team_tasks w ON l.work = 'agent' AND w.id = l.ref"
         " LEFT JOIN tasks t ON l.work = 'task' AND t.id = l.ref"
         " LEFT JOIN agent_sessions c ON c.id = COALESCE(w.owner_session, t.chat, l.session)"
@@ -223,6 +224,9 @@ def lines(db: Database, chat: str) -> SessionLines:
             else:
                 turn = instead
             place = place if place == START else END
+        text = team.FAILURES.get(row["text"], row["text"])
+        cited = citations.Citations(ctx, session=row["now_in"] or "")
+        text = cited.rewrite(text)
         found.append(
             SessionLine(
                 id=row["id"],
@@ -232,7 +236,7 @@ def lines(db: Database, chat: str) -> SessionLines:
                 agent=row["agent"],
                 session=row["now_in"] if row["doing"] is not None else None,
                 title=row["called"].strip(),
-                text=team.FAILURES.get(row["text"], row["text"]),
+                text=text,
                 time=row["time"],
                 turn=turn,
                 place=place,
@@ -241,6 +245,7 @@ def lines(db: Database, chat: str) -> SessionLines:
                 waiting=row["doing"] == "waiting",
                 question=row["question"],
                 answer=row["answer"],
+                sources=cited.cited(),
             )
         )
     return SessionLines(lines=found)

@@ -27,7 +27,7 @@ export function SessionHeader({ session, full = false }: { session: string | nul
   const workMenu = useWorkMenu(work);
   const taskMenu = useTaskMenu();
   if (!work && !task) return <ConversationSwitcher full={full} {...(full ? { session } : {})} />;
-  const title = work ? work.objective : task!.title;
+  const title = work ? work.title : task!.title;
   const state = work ? workState(work, waiting) : taskState(task!);
   const steps = (work ? work.plan : task!.steps) ?? [];
   const done = steps.filter((step) => step.state === "done").length;

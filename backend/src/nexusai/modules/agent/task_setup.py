@@ -352,6 +352,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 " for the person's yes. Leave out waits_for, or make their yes a step of its own"
                 " before it."
             )
+    asked = _without_agents(ctx, asked)
     unnamed = _asks_someone(ctx, asked, before)
     if unnamed:
         return unnamed
@@ -513,6 +514,36 @@ _ASKS = re.compile(
     rf"\b(?P<verb>[Aa]sk|[Rr]emind|[Mm]essage|[Ee]-?mail|[Ww]rite to)"
     rf" (?P<names>{_NAME}(?:(?:, and |, | and ){_NAME})*)"
 )
+
+
+def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
+    """An agent isn't someone to write to: a small model names it, and the person was then asked
+    for the Mail agent's address (2026-12-27). Its step stays, as work to do."""
+    agents = {
+        work.key_of(name)
+        for one in cards.all_cards(ctx.bus.db).values()
+        for name in (one.name, one.at, one.handle)
+    }
+    people = [
+        p
+        for p in asked.people
+        if p.address or p.room is not None or work.key_of(p.name) not in agents
+    ]
+    kept = {work.key_of(p.name) for p in people}
+
+    def is_agent(name: str) -> bool:
+        return work.key_of(name) in agents - kept
+
+    return asked.model_copy(
+        update={
+            "people": people,
+            "steps": [
+                step.model_copy(update={"person": ""}) if is_agent(step.person) else step
+                for step in asked.steps
+            ],
+            "messages": [one for one in asked.messages if not is_agent(one.person)],
+        }
+    )
 
 
 def _asks_someone(ctx: Context, asked: TaskSetup, before: Task | None) -> str | None:

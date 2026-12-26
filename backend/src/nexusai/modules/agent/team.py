@@ -90,6 +90,10 @@ INSERT OR IGNORE INTO team_task_sessions (task, session)
 ALTER TABLE team_tasks ADD COLUMN held_since TEXT;
 """,
 )
+# What a piece of work is called wherever the person sees it; the objective is for whoever does it.
+TITLE_MIGRATION = Migration(
+    "agent_team_004", "ALTER TABLE team_tasks ADD COLUMN title TEXT NOT NULL DEFAULT '';"
+)
 PERSON = cards.PERSON
 # Notes the harness itself adds to a task (budget news), never shown as the person's words.
 HARNESS = "harness"
@@ -140,6 +144,7 @@ def _iso(value: datetime) -> str:
 def _task(row: Any) -> TeamTask:
     return TeamTask(
         id=row["id"],
+        title=title_of(row),
         objective=row["objective"],
         expected_output=row["expected_output"],
         done_criteria=row["done_criteria"],
@@ -373,6 +378,7 @@ def _assign(
     tool_call: str,
     long_running: bool = False,
     daily_budget_tokens: int | None = None,
+    title: str = "",
 ) -> str:
     db = ctx.bus.db
     me = cards.card(db, sender)
@@ -406,6 +412,7 @@ def _assign(
             tool_call=tool_call,
             long_running=long_running,
             daily_budget_tokens=daily_budget_tokens,
+            title=title,
         )
     if not target.enabled:
         return f"Not done: {target.at} is switched off. Do it yourself or tell the person."
@@ -491,6 +498,7 @@ def _assign(
         subagent=False,
         long_running=long_running,
         daily_budget_tokens=daily_budget_tokens,
+        title=title,
     )
     return (
         f"Task {task} given to {target.name} ({target.at}). They start on their own. You'll get a "
@@ -501,8 +509,12 @@ def _assign(
 TITLE_MOST = 80
 
 
+def title_of(row: Any) -> str:
+    return row["title"] or short_title(row["objective"])
+
+
 def short_title(objective: str) -> str:
-    """A subagent's chat title: the objective's first line, cut at a word."""
+    """For work given without a title: the objective's first line, cut at a word."""
     line = objective.strip().splitlines()[0] if objective.strip() else "Subagent"
     if len(line) <= TITLE_MOST:
         return line
@@ -587,6 +599,7 @@ def _insert(
     subagent: bool,
     long_running: bool,
     daily_budget_tokens: int | None,
+    title: str,
 ) -> int:
     db = ctx.bus.db
     now = _now()
@@ -604,8 +617,8 @@ def _insert(
             "INSERT INTO team_tasks (objective, expected_output, done_criteria, refs, assigner,"
             " assigner_session, assigner_turn, owner, parent, chain, state, untrusted, due,"
             " budget_tokens, wake, tool_call, created, updated, subagent, long_running,"
-            " daily_budget_tokens)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " daily_budget_tokens, title)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 objective.strip(),
                 expected_output.strip(),
@@ -627,6 +640,7 @@ def _insert(
                 int(subagent),
                 int(long_running),
                 daily_budget_tokens if daily_budget_tokens and daily_budget_tokens > 0 else None,
+                short_title(title) if title.strip() else "",
             ),
         )
         task = int(cursor.lastrowid or 0)
@@ -649,6 +663,7 @@ def _assign_self(
     tool_call: str,
     long_running: bool,
     daily_budget_tokens: int | None,
+    title: str,
 ) -> str:
     """Work an agent gives itself: a subagent, a new instance of it in a child session with its own
     context, whose report comes back to the giver (Claude Code's subagents). A long task given to
@@ -711,6 +726,7 @@ def _assign_self(
         subagent=not long_running,
         long_running=long_running,
         daily_budget_tokens=daily_budget_tokens,
+        title=title,
     )
     if long_running:
         return (
@@ -1966,7 +1982,7 @@ def _given_together(db: Database, row: Any) -> str:
     """The other work given in the same answer and where each piece is, so an answer about several
     can say which is which."""
     rows = db.fetch_all(
-        "SELECT objective, owner_session, state FROM team_tasks WHERE assigner_session = ?"
+        "SELECT title, objective, owner_session, state FROM team_tasks WHERE assigner_session = ?"
         " AND assigner_turn = ? AND owner_session IS NOT NULL AND state != 'canceled' ORDER BY id",
         (row["assigner_session"], row["assigner_turn"]),
     )
@@ -1981,7 +1997,7 @@ def _given_together(db: Database, row: Any) -> str:
             if one["state"] in {"blocked", "failed", "rejected"}
             else "Still working"
         )
-        title = re.sub(r"[\[\]\s]+", " ", one["objective"]).strip()[:80]
+        title = re.sub(r"[\[\]\s]+", " ", title_of(one)).strip()
         groups.setdefault(where, []).append(f"[{title}](/agent/sessions/{one['owner_session']})")
     listed = "\n".join(f"{where}: {', '.join(links)}" for where, links in groups.items())
     return (

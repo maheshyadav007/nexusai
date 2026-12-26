@@ -267,6 +267,26 @@ def test_new_mail_arrives_live_and_asks_for_triage(client: TestClient, fake: Fak
     assert "Fresh" not in json.dumps(events(client, "mail.received"))
 
 
+def test_mail_that_comes_just_after_a_look_doesnt_wait_for_the_next_check(fake: FakeMail) -> None:
+    """Two emails close together: the second came once the inbox had been looked at and before the
+    wait for more began, so it showed a minute late (2026-12-27)."""
+    from nexusai.contracts.mail import MailProfile
+
+    session = ImapSession(MailProfile.model_validate(fake.profile()), PASSWORD, 3)
+    try:
+        session.select("INBOX")
+        seen = session.uids_after(0)
+        fake.state.deliver(make_mail(subject="Second"))
+        session.select("INBOX")
+        assert session.wait_for_change(2, lambda: False)
+        # Looked at, there's nothing more to hurry for.
+        assert len(session.uids_after(max(seen, default=0))) == 1
+        session.select("INBOX")
+        assert not session.wait_for_change(1, lambda: False)
+    finally:
+        session.close()
+
+
 def test_rule_matched_mail_skips_triage_and_says_why(client: TestClient, fake: FakeMail) -> None:
     connect(client, fake)
     fake.state.deliver(make_mail(subject="Build passed", sender="no-reply@ci.example"))

@@ -38,7 +38,7 @@ function OpenQuestion({ session, input, question }: { session: string; input: Re
   return (
     <QuestionCard
       questions={askedQuestions(input, question, Array.isArray(input.options) ? input.options.map(String) : [])}
-      about={question}
+      {...(input.question ? { about: question } : {})}
       pending={answer.isPending}
       error={refused}
       onAnswer={(text) => answer.mutate({ id: session, answer: text }, { onSuccess: () => setSaid(text) })}

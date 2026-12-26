@@ -12,8 +12,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Agents › Work shows the files a session made under it, and a click opens them.
 - Sessions, the chat list and a routine's runs use the same small ring for working, waiting on you and done.
 - A wake-up has a small clock, since it only starts work.
+- A question asked inside a session comes back to the chat you started from, with its choices. Answer it in either place.
+- Work given to an agent has a short title, and a result links the mail and files it's from.
 
 **Fixed**
+- When two emails arrive close together, the second no longer shows up to a minute late.
+- Posty no longer asks you for an agent's email address.
 - Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.
 - When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message, or when Posty is set to ask first.
 - A task is only done when it has something to show. If its last try failed, it says so instead of ending without an answer.

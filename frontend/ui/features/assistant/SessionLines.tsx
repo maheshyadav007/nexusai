@@ -125,7 +125,7 @@ function Back({ line, task, onOpen, words }: LineProps & { words: boolean }) {
           {asks && answered ? <Tick /> : null}
         </Side>
       </Arc>
-      {shown && line.text ? <div data-testid="work-words" className={told ? "pl-6 text-ink-secondary" : ""}><Markdown text={line.text} /></div> : null}
+      {shown && line.text ? <div data-testid="work-words" className={told ? "pl-6 text-ink-secondary" : ""}><Markdown text={line.text} sources={line.sources ?? []} /></div> : null}
       {line.question ? <QuestionBack id={line.question} session={line.waiting ? line.session ?? null : null} text={line.text ?? ""} answered={line.answered ?? false} answer={line.answer ?? null} /> : null}
       {open ? <TaskFoot task={open} bare {...(onOpen ? { onOpen } : {})} /> : null}
     </div>
@@ -172,7 +172,7 @@ export function SessionLines({ lines, chat, full, words = false }: { lines: read
 export function HandingOver({ part }: { part: ToolPart }) {
   const output = typeof part.output === "string" ? part.output : null;
   const refused = part.state === "output-denied" || part.state === "output-error" || saidNotDone(output);
-  const title = String(part.input?.objective ?? "");
+  const title = String(part.input?.title || part.input?.objective || "");
   if (!title && !refused) return null;
   return (
     <div data-testid="work" data-state={refused ? "stopped" : "working"} className="-mt-1">

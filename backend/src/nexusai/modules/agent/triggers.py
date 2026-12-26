@@ -697,9 +697,7 @@ class Triggers:
             # subagent's, or a long task an agent gave itself, sits under the chat that gave it.
             mine = row["owner"] == row["assigner"]
             title = (
-                team.short_title(row["objective"])
-                if row["subagent"]
-                else f"Task {row['id']}: {row['objective'][:50]}"
+                team.title_of(row) if row["subagent"] else f"Task {row['id']}: {team.title_of(row)}"
             )
             session = str(
                 self.runtime.create(
@@ -776,7 +774,7 @@ class Triggers:
             return
 
     def _reopen_giver(self, row: Any) -> str:
-        title = f"Task {row['id']}: {row['objective'][:50]}"
+        title = f"Task {row['id']}: {team.title_of(row)}"
         session = str(self.runtime.create(title, [], row["assigner"]).id)
         owner = cards.name(self.ctx.bus.db, row["owner"])
         with self.ctx.bus.unit_of_work() as work:

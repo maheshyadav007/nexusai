@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway
+from nexusai.modules.agent import citations, gateway
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, ModelUnavailable, TextChunk, ToolCall
 from task_worlds import Posty, Run, before_session_lines, db, idle, say_all, set_up, task
@@ -402,3 +402,62 @@ def test_a_question_with_choices_comes_back_with_them(client: TestClient, script
     wait(lambda: not task(client, number)["needs"] or None, "it to go on")
     answered = next(line for line in shown(client, session) if line["question"])
     assert (answered["answered"], answered["answer"]) == (True, "The app")
+
+
+def test_a_result_links_what_it_cites_and_calls_a_room_by_its_name(
+    client: TestClient, script: Posty
+) -> None:
+    """A task's result said "[mail:979]" and "[room 10]" to the person (2026-12-27)."""
+    with db().transaction() as tx:
+        room = tx.execute(
+            "INSERT INTO chat_rooms (source, source_room_id, name, kind, created)"
+            " VALUES ('x', 'x', 'Release', 'group', '2026-01-01')"
+        ).lastrowid
+        note = tx.execute(
+            "INSERT INTO reminders (title, due_at, repeat, source)"
+            " VALUES ('Send it', '2026-12-28T09:00', 'none', 'person')"
+        ).lastrowid
+
+    def play(run: Run) -> list[Any]:
+        chat = db().fetch_all("SELECT chat FROM tasks WHERE title = 'December spend'")[0]["chat"]
+        citations.note(db(), chat, "reminder", str(note))
+        said = f"Sent [reminder:{note}], asked [room {room}], unread [mail:999]."
+        if "update_plan" not in run.called:
+            steps = [{"text": text, "state": "done"} for text, _ in run.steps]
+            return [script.call("update_plan", steps=steps)]
+        return [script.call("save_checkpoint", summary=said)]
+
+    script.plays["December spend"] = play
+    session = new_session(client)
+    set_up(client, script, {**SPEND, "steps": SPEND["steps"][:1]}, session=session)
+    wait(lambda: kinds(client, session)[-1] == "finished" and idle(), "it to finish")
+    line = shown(client, session)[-1]
+    assert line["text"].startswith("Sent [1](#cite-1), asked (Release), unread")
+    assert "mail:" not in line["text"]
+    assert [(one["n"], one["title"]) for one in line["sources"]] == [(1, "Send it")]
+
+
+def test_an_agent_is_no_one_to_write_to(client: TestClient, script: Posty) -> None:
+    """Posty asked the person for the Mail agent's email address (2026-12-27)."""
+    script.plays["December spend"] = plays(script)
+    given = {
+        **SPEND,
+        "people": [{"name": "Mail agent"}, {"name": "@posty"}],
+        "steps": [{**SPEND["steps"][0], "person": "Mail agent"}, *SPEND["steps"][1:]],
+    }
+    made = set_up(client, script, given, session=new_session(client))
+    assert made["people"] == [] and made["started"]
+
+
+def test_work_is_called_by_its_title(config: Config, company: Company) -> None:
+    with started(config) as client:
+        session = post(client, "session.create")["id"]
+        named = ToolCall("a", "team_assign", {**ASSIGN.arguments, "title": "Bills to file"})
+        company.say(lead(), [named], [TextChunk("On it.")])
+        company.say(mail(), [closes("r", "report", "Filed one.")])
+        chat(client, session, "Go")
+        wait(quiet, "it to end", 40)
+        first = shown(client, session)[0]
+        assert first["title"] == "Bills to file"
+        chats = ask(client, "sessions.list")["sessions"]
+        assert "Task 1: Bills to file" in [one["title"] for one in chats]

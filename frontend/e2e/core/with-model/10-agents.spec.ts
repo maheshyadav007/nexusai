@@ -153,7 +153,7 @@ test("PC-34 what you write in an agent's chat goes to that agent, Posty is told,
   await expect.poll(async () => (await tasks(request)).find((one) => one.id === task.id)!.outcome).toContain("Shipping is 12,000");
   await back(page).click();
   // Up again in Posty's chat: the same curve turned round, over what Posty says about it.
-  await expect(dock(page).getByTestId("work-returned")).toContainText("Compare the three vendors");
+  await expect(dock(page).getByTestId("work-returned").last()).toContainText("Compare the three vendors");
 });
 
 test("PC-34 a link pasted in an agent's chat goes with the message to that agent", async ({ page }) => {

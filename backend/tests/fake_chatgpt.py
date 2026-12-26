@@ -129,6 +129,8 @@ def create_fake() -> FastAPI:
             scripted = re.search(r"SCRIPT (\{.*\})", str(body.get("instructions")))
             plan = json.loads(scripted[1]) if scripted else {}
             asked_now = str(asks[-1:])
+            # Its own task comes first; others are listed after it, as what the day holds.
+            own_task = str(body).partition("## The task")[2][:300]
             if checks:
                 yield event("response.output_text.delta", delta="NOW")
             elif again := [v for k, v in plan.get("again", {}).items() if k in asked_now]:
@@ -198,6 +200,18 @@ def create_fake() -> FastAPI:
                 ("wake-", "wait-")
             ):
                 yield event("response.output_text.delta", delta="Will do. I'll be back here then.")
+            elif "Start on the task" in asked_now and "Which printer to buy" in own_task:
+                # Asks what it can't know, with choices, given only as a list as GPT-6 Luna does.
+                which = {"question": "Which size do you need?", "options": ["A4", "A3"]}
+                done = [{"text": "Pick a printer", "state": "done"}]
+                if last.get("type") != "function_call_output":
+                    item = call("ask_user", {"question": "", "questions": [which]})
+                    yield event("response.output_item.done", item=item)
+                elif "They answered" in last["output"]:
+                    item = call("update_plan", {"steps": done})
+                    yield event("response.output_item.done", item=item)
+                else:
+                    yield event("response.output_text.delta", delta="Buy the small A3 one.")
             elif (
                 last.get("type") == "function_call_output" and "Start on the task" in asked_now
             ) and "What I spent in December" in str(body):

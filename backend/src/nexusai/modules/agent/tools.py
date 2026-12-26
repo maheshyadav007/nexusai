@@ -939,6 +939,10 @@ class _FindTools(BaseModel):
 class _TeamAssign(BaseModel):
     to: str = Field(description="Who does it: an @handle from the team, such as @mail.")
     objective: str = Field(min_length=1, description="What to achieve, in one or two sentences.")
+    title: str = Field(
+        default="",
+        description="What the person sees it as: three to six words, such as 'Mails with a deadline'.",
+    )
     expected_output: str = Field(
         default="",
         description="Optional. What to send back, such as 'the ids of the threads moved and where'.",
@@ -3239,6 +3243,7 @@ def build_tools(
         to: str,
         objective: str,
         tool_call_id: str,
+        title: str = "",
         expected_output: str = "",
         done_criteria: str = "",
         references: list[str] | None = None,
@@ -3269,6 +3274,7 @@ def build_tools(
             tool_call=tool_call_id,
             long_running=long_running,
             daily_budget_tokens=daily_budget_tokens,
+            title=title,
         )
         if long_running:
             # It runs for hours: nothing comes back in this turn.
@@ -4426,7 +4432,8 @@ def build_tools(
             _TeamAssign,
             "Give a task to another agent that owns the work. The objective is enough; point to "
             "ids rather than copying text. It waits for the result, so a quick job comes back "
-            "here; a longer one wakes you when it reports. If your role allows subagents, give "
+            "here; a longer one wakes you when it reports. Pieces that don't need each other go in one "
+            "answer, a call each, and run at the same time. If your role allows subagents, give "
             "parts of your own work to yourself (your own @handle), one call per part: they run "
             "in parallel in chats of their own.",
         ),

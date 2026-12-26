@@ -109,7 +109,7 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
 
 test("NY-21 your day sits beside Posty's: five lines each, one more opens both, done ones last", async ({ page, request }) => {
   // The checks before this one leave to-dos and routines of their own for later today.
-  for (const row of (await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as { id: number; due: string | null; status: string }[]) if (row.due || row.status === "done") await post(request, "/api/commands/tasks.remove", { id: row.id });
+  for (const row of (await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as { id: number; due: string | null; started?: string | null; status: string }[]) if (row.due || row.started || row.status === "done") await post(request, "/api/commands/tasks.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/reminders.list", {})).reminders as { id: number }[]) await post(request, "/api/commands/reminders.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/routines.list", {})).routines as { id: number }[]) await post(request, "/api/commands/routines.remove", { id: row.id });
   for (const row of (await post(request, "/api/queries/wakeups.list", {})).wakeups as { id: number; status: string }[]) await post(request, `/api/commands/wakeups.${row.status === "failed" ? "seen" : "cancel"}`, { id: row.id });

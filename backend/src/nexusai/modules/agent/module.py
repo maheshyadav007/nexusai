@@ -525,6 +525,7 @@ agent_module = Module(
             "agent_sessions_pinned_001",
             "ALTER TABLE agent_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
         ),
+        team.TITLE_MIGRATION,
         session_lines.MIGRATION,
         session_lines.QUESTIONS_MIGRATION,
     ],
@@ -1334,7 +1335,7 @@ def get_session(query: SessionAction, ctx: Context) -> SessionView:
 
 @agent_module.query("session.lines")
 def get_session_lines(query: SessionAction, ctx: Context) -> SessionLines:
-    return session_lines.lines(ctx.bus.db, query.id)
+    return session_lines.lines(ctx, query.id)
 
 
 @agent_module.query("sessions.files")
@@ -2846,7 +2847,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
             Job(
                 id=f"task-{row['id']}",
                 kind="task",
-                title=row["objective"][:120],
+                title=team.title_of(row),
                 status=row["state"],
                 progress=done if steps else None,
                 total=steps or None,

@@ -98,7 +98,7 @@ export function TaskDetail({ task }: { task: TeamTask }) {
           <ul className="flex flex-col gap-1">
             {view.data.children.map((child) => (
               <li key={child.id} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-ink-primary">{t("work.now", { agent: name(child.owner), now: child.objective })}</span>
+                <span className="min-w-0 flex-1 truncate text-ink-primary">{t("work.now", { agent: name(child.owner), now: child.title })}</span>
                 <Badge tone={TASK_TONE[child.state] ?? "neutral"}>{t(`team.state.${child.state}` as StringKey)}</Badge>
               </li>
             ))}

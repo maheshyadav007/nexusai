@@ -90,7 +90,7 @@ export function useWorkMenu(task: TeamTask | undefined): { items: MenuItem[]; di
   return {
     items,
     dialog: (
-      <Dialog title={task.objective} shape="drawer" open={open} onOpenChange={setOpen}>
+      <Dialog title={task.title} shape="drawer" open={open} onOpenChange={setOpen}>
         <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto"><TaskDetail task={task} /></div>
       </Dialog>
     ),

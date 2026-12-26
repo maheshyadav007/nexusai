@@ -340,6 +340,30 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await expect(inWork(page, SPEND)).toHaveCount(1);
 });
 
+test("PC-45 a question with choices asked in a session is answered in the chat it was started from", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  const title = "Which printer to buy";
+  await page.goto("/agent/sessions/new?view=full");
+  await ask(page, `Find me a printer. use tool propose_task ${JSON.stringify({ title, done_when: "One is picked", steps: [{ text: "Pick a printer" }] })}`);
+  const asks = back(page, title);
+  await expect(asks).toContainText("Posty asks", { timeout: 20_000 });
+  await expect(asks.getByTestId("question-card")).toContainText("Which size do you need?");
+  // Said once: the line it started with doesn't say it again.
+  await expect(line(page, title)).not.toContainText("Posty asks");
+  await page.reload();
+  await settle(page);
+  await both(page, "PC-45-question");
+  await asks.getByRole("radio", { name: "A3" }).click();
+  await expect(asks).toHaveCount(2, { timeout: 20_000 });
+  await expect(asks.first().getByTestId("answered-question")).toContainText("A3");
+  await expect(asks.last()).toContainText("Buy the small A3 one.");
+  await expect(line(page, title)).toHaveAttribute("data-state", "done");
+  await both(page, "PC-45-answered");
+  // The same where it was asked.
+  await line(page, title).getByRole("button").click();
+  await expect(page.getByTestId("answered-question")).toContainText("A3");
+});
+
 test("PC-44 A wake-up on its own is enough for something short, and waits under Up next", async ({ page, request }) => {
   await setPreset(request, "auto");
   await ask(page, "In 45 minutes: Say hi to me");
