@@ -210,6 +210,10 @@ test("SH-12 one frame: every page starts with the same header row, under the app
   await page.goto("/planner");
   await settle(page);
   await shot(page, "SH-12");
+  // The mark is the woven disc in its thin ring, drawn whole beside the name.
+  const mark = page.getByRole("banner").locator("[data-loom-mark]");
+  await expect(mark).toBeVisible();
+  await expect(mark.locator("circle[stroke]"), "the thin ring").toHaveAttribute("stroke-width", "2.8");
   const named = await loom();
   const place = await x("Collapse sidebar");
   expect(place).toBeLessThan(260);
