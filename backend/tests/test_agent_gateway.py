@@ -779,3 +779,33 @@ def test_chatgpt_gets_what_is_new_beside_the_question(
     ]
     # It's masked like the rest.
     assert "10:43" in str(sent[1]) and SECRET not in str(sent[1])
+
+
+def test_a_tools_schema_goes_without_padding() -> None:
+    """What may be left out needn't also say "or null", and real defaults and names stay."""
+    from nexusai.modules.agent.model import slim
+
+    padded = {
+        "type": "object",
+        "title": "Args",
+        "properties": {
+            "title": {"type": "string", "title": "Title", "description": "Its name."},
+            "due": {"anyOf": [{"type": "integer"}, {"type": "null"}], "default": None},
+            "id": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+            "page": {"type": "integer", "default": 1},
+            "notes": {"type": "string", "default": ""},
+        },
+        "required": ["title", "id"],
+    }
+    assert slim(padded) == {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string", "description": "Its name."},
+            "due": {"type": "integer"},
+            # Needed, so null is one of its answers.
+            "id": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+            "page": {"type": "integer", "default": 1},
+            "notes": {"type": "string"},
+        },
+        "required": ["title", "id"],
+    }

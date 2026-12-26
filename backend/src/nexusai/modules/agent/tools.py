@@ -948,23 +948,20 @@ class _TeamAssign(BaseModel):
     budget_tokens: int | None = Field(
         default=None,
         ge=1000,
-        description="Only when the person names one: the most this task may use, in tokens. Leave empty:"
-        " tasks have no budget of their own; the app's daily limits cover them.",
+        description="Only when the person names one: the most this task may use, in tokens.",
     )
     due_minutes: int | None = Field(
         default=None, ge=1, le=10080, description="Minutes until it counts as late."
     )
     long_running: bool = Field(
         default=False,
-        description="True for a job that will take many runs (hours or days): it keeps a plan and"
-        " checkpoints, and can be paused, continued and stopped. To yourself, this starts the"
-        " job's own chat; its parts then go to subagents.",
+        description="True for a job of many runs (hours or days): it keeps a plan and checkpoints."
+        " To yourself, this starts the job's own chat; its parts then go to subagents.",
     )
     daily_budget_tokens: int | None = Field(
         default=None,
         ge=1000,
-        description="Only when the person names one, for a long-running task: the most it may use"
-        " in a day, its subagents included. It waits for the next day past it.",
+        description="long_running, only when the person names one: the most it may use in a day.",
     )
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -1241,7 +1238,7 @@ class _WriteMemory(BaseModel):
         description="What it's about. me: who they are. person: someone they work with. project:"
         " what it is, who's in it. style: how they like things done. found: what you worked out"
         " with tools, not what they said: a link or path, a fact about a project, the way that"
-        " worked. It's used from the next chat, with no quote needed. Empty if none fits.",
+        " worked. Empty if none fits.",
     )
     scope: _MemoryScope = Field(default_factory=_MemoryScope)
     evidence: list[str] = Field(
@@ -1249,8 +1246,7 @@ class _WriteMemory(BaseModel):
         max_length=20,
         description="Their exact words from this chat, quoted, when it is what they said; or ids"
         " from read_feedback. With topic found, the marker of the mail or document it's from, if"
-        " any. Leave it empty for something you only noticed about them: it is then kept as a"
-        " suggestion they confirm later.",
+        " any. Empty for something you only noticed.",
     )
     replaces: int | None = Field(
         None, description="The id of a memory this changes, from read_memory, so it isn't doubled."
