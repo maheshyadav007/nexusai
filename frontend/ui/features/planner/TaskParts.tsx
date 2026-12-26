@@ -16,6 +16,8 @@ import { documentSource } from "@/ui/features/sources/kinds";
 import { Button } from "@/ui/primitives/Button";
 import { ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
 import { StepMark } from "@/ui/primitives/Checkbox";
+import { StateMark } from "@/ui/primitives/StateMark";
+import { Step, Steps } from "@/ui/primitives/Steps";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Field } from "@/ui/primitives/Field";
 import type { MenuItem } from "@/ui/primitives/menuItems";
@@ -182,7 +184,7 @@ function StepMessage({ message, first, alone }: { message: TaskMessage; first: b
   );
 }
 
-function StepRow({ task, step, current, live, sendable, onAdd }: { task: Task; step: WorkStep; current: boolean; live: boolean; sendable: number; onAdd: () => void }) {
+function StepRow({ task, step, current, live, bare, sendable, onAdd }: { task: Task; step: WorkStep; current: boolean; live: boolean; bare: boolean; sendable: number; onAdd: () => void }) {
   const change = useChangeStep();
   const failed = useFailed();
   const at = useRunTime();
@@ -203,18 +205,13 @@ function StepRow({ task, step, current, live, sendable, onAdd }: { task: Task; s
     { id: "remove", label: t("todo.menu.remove"), danger: true, divider: true, onSelect: () => change.mutate({ task: task.id, id: step.id, remove: true }, failed) },
   ] : [];
   const field = editing ? <StepField key={editing} label={t(editing === "text" ? "task.step.edit" : "task.step.result")} value={step[editing] ?? ""} onSave={save} onCancel={() => setEditing(null)} /> : null;
+  // Turning while Posty is at it, half full while it waits for the person's yes; otherwise it can be ticked.
+  const mark = current && (task.stage === "working" || task.needs) ? <StateMark state={task.needs ? "asks" : "working"} />
+    : <StepMark label={t("todo.check", { title: step.text })} state={done ? "done" : "open"} {...(live ? { onChange: (on: boolean) => change.mutate({ task: task.id, id: step.id, done: on }, failed) } : {})} />;
   return (
-    <li data-testid="task-step" data-state={done ? "done" : current ? "current" : "open"} className="flex flex-col gap-1">
-      <ContextMenu items={items}>
-        <div className="flex min-h-control items-center gap-3 rounded-sm data-[state=open]:bg-hover">
-          <StepMark label={t("todo.check", { title: step.text })} state={done ? "done" : current ? "current" : "open"} {...(live ? { onChange: (on: boolean) => change.mutate({ task: task.id, id: step.id, done: on }, failed) } : {})} />
-          <span className={`min-w-0 flex-1 break-words text-md ${done ? "text-ink-muted" : current ? "font-medium text-ink-primary" : "text-ink-primary"}`}>{editing === "text" ? field : step.text}</span>
-          {editing === "result" ? <span className="w-guide shrink-0">{field}</span> : step.result && !task.result ? <span title={step.result} className="max-w-field truncate text-md tabular-nums text-ink-primary">{step.result}</span> : null}
-          {done && step.at ? <time dateTime={step.at} className="w-guide shrink-0 whitespace-nowrap text-right text-md tabular-nums text-ink-muted">{at(step.at)}</time> : null}
-        </div>
-      </ContextMenu>
-      {messages.length ? <div className="flex gap-3 pb-2"><span className="w-4 shrink-0" /><ul className="flex min-w-0 flex-1 flex-col gap-2">{messages.map((message, index) => <StepMessage key={message.id} message={message} first={index === 0} alone={sendable < 2} />)}</ul></div> : null}
-    </li>
+    <Step card={!live && !bare} mark={mark} state={done ? "done" : current ? "current" : "open"} items={items} text={editing === "text" ? field : step.text} result={editing === "result" ? field : step.result} time={done && step.at ? <time dateTime={step.at}>{at(step.at)}</time> : null}>
+      {messages.length ? <ul className="flex flex-col gap-2 pl-6">{messages.map((message, index) => <StepMessage key={message.id} message={message} first={index === 0} alone={sendable < 2} />)}</ul> : null}
+    </Step>
   );
 }
 
@@ -227,8 +224,9 @@ function StepField({ label, value, onSave, onCancel }: { label: string; value: s
   return <BareInput ref={field} aria-label={label} placeholder={label} value={text} maxLength={300} onChange={(event) => setText(event.target.value)} onBlur={() => end(() => onSave(text))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); end(() => onSave(text)); } if (event.key === "Escape") { event.stopPropagation(); end(onCancel); } }} className="w-full rounded-sm text-md outline-none" />;
 }
 
-/** The steps with their count, each with the messages written for it. `live` when they can be ticked. */
-export function TaskSteps({ task, live }: { task: Task; live: boolean }) {
+/** The steps with their count, each with the messages written for it. `live` when they can be ticked,
+ *  `bare` where the count is already shown. */
+export function TaskSteps({ task, live, bare = false }: { task: Task; live: boolean; bare?: boolean }) {
   const steps = task.steps ?? [];
   const current = currentStep(task);
   const done = steps.filter((step) => step.state === "done").length;
@@ -238,12 +236,12 @@ export function TaskSteps({ task, live }: { task: Task; live: boolean }) {
   const add = (text: string) => { setAdding(false); if (text.trim()) change.mutate({ task: task.id, text: text.trim() }, failed); };
   const sendable = (task.messages ?? []).filter(waitsForSend).length;
   return (
-    <section aria-label={t("task.steps")} className="flex flex-col border-t border-line-subtle pt-3">
-      <header className="flex min-h-control items-center justify-between text-md">
+    <section aria-label={t("task.steps")} className={`flex flex-col gap-2 ${bare ? "" : "border-t border-line-subtle pt-3"}`}>
+      {bare ? null : <header className="flex min-h-control items-center justify-between text-md">
         <h3 className="font-medium text-ink-primary">{t("task.steps")}</h3>
         <span data-testid="step-count" className="tabular-nums text-ink-muted">{task.started || done ? t("task.steps.count", { done, count: steps.length }) : steps.length}</span>
-      </header>
-      <ol className="flex flex-col">{steps.map((step) => <StepRow key={step.id} task={task} step={step} current={step.id === current?.id} live={live} sendable={sendable} onAdd={() => setAdding(true)} />)}</ol>
+      </header>}
+      <Steps>{steps.map((step) => <StepRow key={step.id} task={task} step={step} current={step.id === current?.id} live={live} sendable={sendable} bare={bare} onAdd={() => setAdding(true)} />)}</Steps>
       {adding ? <div className="flex min-h-control items-center gap-3"><StepMark label="" state="open" /><StepField label={t("task.step.add")} value="" onSave={add} onCancel={() => setAdding(false)} /></div> : null}
     </section>
   );
@@ -296,8 +294,9 @@ export function useNext(task: Task): string {
   return step?.waits_text ? t("task.next.until", { what: step.waits_text }) : "";
 }
 
-/** Start, or Send and how many, with what comes next beside it. `here` is its own chat. */
-export function TaskFoot({ task, here = false, onOpen, children }: { task: Task; here?: boolean; onOpen?: () => void; children?: ReactNode }) {
+/** Start, or Send and how many, with what comes next beside it. `here` is its own chat, `bare`
+ *  under words rather than in a card. */
+export function TaskFoot({ task, bare = false, here = false, onOpen, children }: { task: Task; bare?: boolean; here?: boolean; onOpen?: () => void; children?: ReactNode }) {
   const start = useStartTask();
   const send = useSendMessages();
   const failed = useFailed();
@@ -310,7 +309,7 @@ export function TaskFoot({ task, here = false, onOpen, children }: { task: Task;
   const sends = !starts && !closed && !task.start_at && waiting.length > 0;
   if (!starts && !sends && !next && !children && !task.needs) return null;
   return (
-    <footer className="flex flex-col gap-4 border-t border-line-subtle pt-4">
+    <footer className={`flex flex-col gap-4 ${bare ? "" : "border-t border-line-subtle pt-4"}`}>
       {task.needs && !closed && task.done_by === "posty" ? <Needs task={task} here={here} onOpen={onOpen} /> : null}
       {starts || sends || children || next ? (
         <div className="flex flex-wrap items-center gap-3">

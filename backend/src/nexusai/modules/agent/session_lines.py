@@ -150,7 +150,7 @@ END;
 CREATE TRIGGER session_line_task_started AFTER UPDATE OF started ON tasks
 WHEN NEW.started IS NOT NULL AND OLD.started IS NULL AND NEW.set_up_in IS NOT NULL AND NEW.chat IS NOT NEW.set_up_in BEGIN
   INSERT INTO session_lines {_COLUMNS} VALUES (NEW.set_up_in, 'task', NEW.id, 'started', 'session', NEW.chat, NEW.title, '',
-    NEW.started, {_turn("NEW.set_up_in")}, {_place("NEW.set_up_in", END)});
+    NEW.started, {_turn("NEW.set_up_in")}, 'end');
 END;
 CREATE TRIGGER session_line_task_asked AFTER UPDATE OF needs ON tasks
 WHEN NEW.needs IS NOT OLD.needs AND NEW.started IS NOT NULL AND NEW.set_up_in IS NOT NULL AND NEW.chat IS NOT NEW.set_up_in BEGIN

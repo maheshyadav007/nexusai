@@ -5,11 +5,13 @@ import { useState } from "react";
 import { useNow } from "@/ui/client/clock";
 import { plainText } from "@/ui/client/plainText";
 import { useRunTime, useWhen } from "@/ui/client/format";
-import { useTeamTask } from "@/ui/client/work";
+import { useFilesMade, useTeamTask } from "@/ui/client/work";
 import { useWorkRows, workState, type WorkRow as Row, type WorkState } from "@/ui/client/workRows";
-import { AgentFace, Curve, useAgentCard, useWorkMenu } from "@/ui/features/assistant/Work";
+import { AgentFace, Curve, MARK, useAgentCard, useWorkMenu } from "@/ui/features/assistant/Work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { stepNow } from "@/ui/features/assistant/ThinkingTrace";
+import { useOpenSource } from "@/ui/features/sources/context";
+import { fileSource } from "@/ui/features/sources/kinds";
 import { useNext } from "@/ui/features/planner/TaskParts";
 import { taskHref, useTaskMenu } from "@/ui/features/planner/useTaskMenu";
 import { Button } from "@/ui/primitives/Button";
@@ -20,14 +22,13 @@ import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Section } from "@/ui/primitives/Section";
 import { Skeleton } from "@/ui/primitives/Skeleton";
-import { StateMark, type MarkState } from "@/ui/primitives/StateMark";
+import { StateMark } from "@/ui/primitives/StateMark";
 import { t, type StringKey } from "@/ui/strings";
 import { pageOf, useRoutineActions } from "./routines/useRoutineActions";
 
 // The finished ones are a long tail: the newest show, the rest a click away.
 const DONE_SHOWN = 10;
 const LABEL: Readonly<Record<WorkState, StringKey>> = { asks: "work.needsAnswer", working: "work.working", next: "work.next", done: "work.finished", paused: "work.state.paused", stopped: "work.state.stopped", notAccepted: "work.state.notAccepted", canceled: "work.state.canceled" };
-const MARK: Readonly<Record<WorkState, MarkState>> = { asks: "asks", working: "working", next: "next", done: "done", paused: "next", stopped: "stopped", notAccepted: "stopped", canceled: "stopped" };
 
 /** One line: where it is, what it is, one grey line saying where it stands, and when. A team hangs
  *  below on a curve. */
@@ -59,7 +60,21 @@ function Line({ row, words, items = [], onOpen }: { row: Row; words: string; ite
           {row.state === "next" ? null : <time dateTime={row.time} className="shrink-0 text-sm tabular-nums text-ink-muted">{time(row.time)}</time>}
         </Pressable>
       </ContextMenu>
+      <Files sessions={[session, ...team.map((one) => one.owner_session)]} />
     </li>
+  );
+}
+
+/** What it made, hanging below it: each opens. */
+function Files({ sessions }: { sessions: readonly (string | null | undefined)[] }) {
+  const source = useOpenSource();
+  const files = (useFilesMade().data?.files ?? []).filter((file) => sessions.includes(file.session));
+  if (!files.length) return null;
+  return (
+    <div data-testid="work-files" className="flex items-start gap-2 px-6 pb-2 text-sm text-ink-secondary">
+      <Curve />
+      <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">{files.map((file) => <Pressable key={file.path} title={file.name} onClick={() => source.open(fileSource(file.path))} className="focus-ring max-w-full truncate rounded-sm text-left underline-offset-2 hover:underline">{file.name}</Pressable>)}</span>
+    </div>
   );
 }
 
@@ -71,7 +86,8 @@ function TeamLine({ row }: { row: Extract<Row, { kind: "team" }> }) {
   const menu = useWorkMenu(row.task);
   // Its latest step matters only while it works.
   const step = useTeamTask(row.state === "working" ? row.task.id : null).data?.steps?.at(-1)?.tool;
-  return <>{menu.dialog}<Line row={row} items={menu.items} words={whose(cardOf(row.task.owner)?.name, row.title, step ? stepNow(step) : t(LABEL[row.state]))} /></>;
+  const planned = row.state === "working" ? row.task.plan?.find((one) => one.state === "in_progress")?.text : undefined;
+  return <>{menu.dialog}<Line row={row} items={menu.items} words={whose(cardOf(row.task.owner)?.name, row.title, planned ?? (step ? stepNow(step) : t(LABEL[row.state])))} /></>;
 }
 
 /** What came of it, as one line: its first words that aren't a table or a heading. */

@@ -9,6 +9,14 @@ import { findIn } from "../../find";
 interface Row { id: number; title: string; status: string; done_by: string; chat: string | null; ready: number; waiting: number; steps: { text: string; state: string; result: string }[] }
 const taskOf = async (request: APIRequestContext, title: string) => ((await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as Row[]).find((row) => row.title === title)!;
 const card = (page: Page, title: string) => page.getByTestId("task-card").filter({ hasText: title });
+/** Once it has started: the line down into its own session, and what came back from it. */
+const line = (page: Page, title: string) => page.getByTestId("work").filter({ hasText: title });
+const back = (page: Page, title: string) => page.getByTestId("work-returned").filter({ hasText: title });
+/** The steps behind the title of the session that's open. */
+const openSteps = async (page: Page, count: string) => {
+  await expect(page.getByTestId("session-count")).toHaveText(count);
+  await page.getByTestId("session-steps").click();
+};
 const row = (page: Page, title: string) => page.getByTestId("todo").filter({ hasText: title });
 /** The Tasks page, with the rows a long list folds away. */
 const openTasks = async (page: Page, title: string) => {
@@ -73,11 +81,13 @@ test("PC-28 A task for Posty is set up in the chat as one card, and nothing star
   await expect(page.getByRole("textbox", { name: "Message the agent" })).toHaveValue(`Change the task ${title}: `);
   await page.getByRole("textbox", { name: "Message the agent" }).fill("");
   await made.getByRole("button", { name: "Start and send 2" }).click();
-  await expect(made).toHaveAttribute("data-state", "started");
-  await expect(made).toContainText("Next: nudge anyone quiet");
-  // Under way it's one line, which opens the chat it's worked on in, and the arrow comes back.
-  await made.getByRole("button").click();
-  await expect(card(page, title).getByTestId("step-count")).toHaveText("0 of 3");
+  await expect(made).toHaveCount(0);
+  await expect(line(page, title)).toContainText("Next: nudge anyone quiet");
+  // Under way it's one line, which opens the session it's worked on in, and the arrow comes back.
+  await line(page, title).getByRole("button").first().click();
+  await openSteps(page, "0/3");
+  await expect(page.getByTestId("task-step")).toHaveCount(3);
+  await page.keyboard.press("Escape");
   await page.getByTestId("work-back").click();
   expect(await taskOf(request, title)).toMatchObject({ done_by: "posty", ready: 0, waiting: 2 });
   await expect.poll(async () => (await sent(request, title)).length, { timeout: 20_000 }).toBe(2);
@@ -153,8 +163,9 @@ test("NY-27 An opened task shows its steps, the messages under them, one Send, a
   await settle(page);
   await page.getByRole("textbox", { name: "Message the agent" }).fill(`use tool update_plan ${JSON.stringify({ steps: [{ text: "Put them in one table", state: "done" }] })} then say Both agreed on 12 March.`);
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(card(page, title)).toHaveAttribute("data-state", "done", { timeout: 20_000 });
-  await card(page, title).getByRole("link", { name: title }).click();
+  await expect(page.getByTestId("session-count")).toHaveText("3/3", { timeout: 20_000 });
+  await finished(page);
+  await page.goto(`/planner?task=${(await taskOf(request, title)).id}`);
   await expect(dialog.getByTestId("task-result")).toContainText("Both agreed on 12 March.");
   await expect(dialog.getByTestId("step-count")).toHaveText("3 of 3");
   await both(page, "NY-27-done");
@@ -164,7 +175,7 @@ test("NY-29 A task changes hands midway with nothing lost, and Undo brings a rem
   const title = "Collect the visitor names";
   await setUp(page, title);
   await card(page, title).getByRole("button", { name: "Start and send 2" }).click();
-  await expect(card(page, title)).toHaveAttribute("data-state", "started");
+  await expect(line(page, title)).toBeVisible();
   await openTasks(page, title);
   const pick = async (item: string) => { await row(page, title).click({ button: "right" }); await page.getByRole("menuitem", { name: item, exact: true }).click(); };
   await expect(row(page, title)).toContainText("Waiting for 2");
@@ -242,16 +253,18 @@ test("PC-42 A time you give starts the task by itself, as one line you can step 
   const local = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}T${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
   await ask(page, `In an hour add up what I spent in December and confirm it with me. use tool propose_task ${JSON.stringify({ title: SPEND, done_when: "You said the total is right", start_at: local, steps: [{ text: "Add up the receipts" }, { text: "Confirm the total with you" }] })}`);
   await finished(page);
-  const line = card(page, SPEND);
-  await expect(line).toHaveAttribute("data-state", "started");
-  await expect(line.getByTestId("task-next")).toContainText(/^Starts /);
-  await expect(line.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+  const started = line(page, SPEND);
+  await expect(started).toHaveAttribute("data-state", "next");
+  await expect(started.getByTestId("task-next")).toContainText(/^Starts /);
+  await expect(page.getByRole("button", { name: /^Start/ })).toHaveCount(0);
   await both(page, "PC-42");
   // In, with its steps, and back.
-  await line.getByRole("button").click();
+  await started.getByRole("button").click();
   await expect(page.getByTestId("chat-title")).toHaveText(SPEND);
-  await expect(card(page, SPEND).getByTestId("task-step")).toHaveCount(2);
+  await openSteps(page, "0/2");
+  await expect(page.getByTestId("task-step")).toHaveCount(2);
   await both(page, "PC-42-in");
+  await page.keyboard.press("Escape");
   await page.getByTestId("work-back").click();
   await expect(page.getByTestId("user-message").first()).toContainText("In an hour");
 
@@ -262,7 +275,9 @@ test("PC-42 A time you give starts the task by itself, as one line you can step 
   await shot(page, "PC-42-work");
   await page.goto("/agent/schedules");
   // Rows go by the time of day, so in the evening it's past the ones that show at first.
-  await findIn(page, "Find a routine", SPEND);
+  // The search is only there once the list is long.
+  await expect(page.getByTestId("wakeup").first()).toBeVisible();
+  if (await page.getByRole("button", { name: "Find a routine", exact: true }).count()) await findIn(page, "Find a routine", SPEND);
   await expect(page.getByTestId("wakeup").filter({ hasText: SPEND })).toHaveCount(1);
   await shot(page, "PC-42-routines");
   await openTasks(page, SPEND);
@@ -292,11 +307,13 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await expect(inDay.filter({ hasText: "Done" })).toHaveCount(0);
   await inDay.last().scrollIntoViewIfNeeded();
   await both(page, "PC-43-today");
-  // Where it was asked for, the card has what it found and the two answers.
+  // Where it was asked for, what it found is under its title, with the two answers.
   await page.goto(`/agent/sessions/${asked}?view=full`);
   await settle(page);
-  const waits = card(page, SPEND);
-  await expect(waits.getByTestId("task-result")).toContainText("6,050");
+  const waits = back(page, SPEND);
+  await expect(waits).toHaveCount(1);
+  await expect(waits).toContainText("Posty asks");
+  await expect(waits.getByTestId("work-words")).toContainText("6,050");
   await waits.scrollIntoViewIfNeeded();
   await both(page, "PC-43");
   // Change is said in its own chat; nothing is ticked by it.
@@ -304,8 +321,17 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await expect(page.getByTestId("chat-title")).toHaveText(SPEND);
   await page.getByTestId("work-back").click();
   await waits.getByRole("button", { name: "Confirm" }).click();
-  await expect(waits).toHaveAttribute("data-state", "done", { timeout: 20_000 });
-  await expect(waits.getByTestId("task-result")).toContainText("6,050");
+  // The question stays where it was, settled, and the result comes after it.
+  await expect(waits).toHaveCount(2, { timeout: 20_000 });
+  await expect(waits.first().getByRole("button", { name: "Confirm" })).toHaveCount(0);
+  await expect(waits.last()).toHaveAttribute("data-kind", "finished");
+  await expect(waits.last()).toContainText("6,050");
+  await expect(line(page, SPEND)).toHaveAttribute("data-state", "done");
+  const seen = await page.getByRole("log").innerText();
+  await page.reload();
+  await settle(page);
+  await expect(waits).toHaveCount(2);
+  expect(await page.getByRole("log").innerText()).toBe(seen);
   await both(page, "PC-43-done");
   expect((await taskOf(request, SPEND)).status).toBe("done");
   // It ran once.

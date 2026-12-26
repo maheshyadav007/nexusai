@@ -1470,6 +1470,12 @@ def wait_for(
             if taken:
                 return report_text(db, get(db, task) or row)
             return None
+        if row["state"] == "canceled":
+            why = f" {row['verdict']}" if row["verdict"] else ""
+            return (
+                f"Task {task} was stopped before it finished, so nothing comes back from it.{why}"
+                " Don't give it again unless you're asked to."
+            )
         stopped.wait(poll)
     latest = get(db, task)
     owner = cards.name(db, latest["owner"]) if latest is not None else "The agent"
@@ -1952,7 +1958,36 @@ def report_text(db: Database, row: Any) -> str:
             _thread(db, row["id"]),
         ]
     ).strip()
-    return head + "\n" + (untrusted(body) if row["untrusted"] else body)
+    beside = _given_together(db, row)
+    return head + beside + "\n" + (untrusted(body) if row["untrusted"] else body)
+
+
+def _given_together(db: Database, row: Any) -> str:
+    """The other work given in the same answer and where each piece is, so an answer about several
+    can say which is which."""
+    rows = db.fetch_all(
+        "SELECT objective, owner_session, state FROM team_tasks WHERE assigner_session = ?"
+        " AND assigner_turn = ? AND owner_session IS NOT NULL AND state != 'canceled' ORDER BY id",
+        (row["assigner_session"], row["assigner_turn"]),
+    )
+    if len(rows) < 2:
+        return ""
+    groups: dict[str, list[str]] = {}
+    for one in rows:
+        where = (
+            "Done"
+            if one["state"] in {"reported", "verified"}
+            else "Couldn't finish"
+            if one["state"] in {"blocked", "failed", "rejected"}
+            else "Still working"
+        )
+        title = re.sub(r"[\[\]\s]+", " ", one["objective"]).strip()[:80]
+        groups.setdefault(where, []).append(f"[{title}](/agent/sessions/{one['owner_session']})")
+    listed = "\n".join(f"{where}: {', '.join(links)}" for where, links in groups.items())
+    return (
+        "\nGiven together, when you tell the person about more than one, link each as here, under"
+        f" these words:\n{listed}"
+    )
 
 
 # Tools that talk or take notes. Calling them isn't doing the task.

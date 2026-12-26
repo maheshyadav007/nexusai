@@ -5,6 +5,7 @@ import type { TeamTask } from "@/ui/client/contracts.generated";
 import { useRelativeTime } from "@/ui/client/format";
 import { plainText } from "@/ui/client/plainText";
 import { useAgentName, useCancelTask, useContinueTask, useNoteOnTask, usePauseTask, useResumeTask, useRetryTask, useTeamTask } from "@/ui/client/work";
+import { PlanSteps } from "./PlanSteps";
 import { Icon } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
@@ -31,7 +32,6 @@ const OPEN = new Set(["queued", "working", "input_required", "blocked", "reporte
 const PAUSABLE = new Set(["queued", "working", "input_required", "blocked", "waiting_event"]);
 const HELD = new Set(["paused", "waiting_budget", "waiting_event"]);
 const CONTINUABLE = new Set(["working", "blocked", "paused", "waiting_event", "input_required"]);
-const STEP_MARK = { pending: "time", in_progress: "activity", done: "check" } as const;
 
 /** A long task's plan and where it stands: what its next run starts from. */
 function PlanAndCheckpoint({ task }: { task: TeamTask }) {
@@ -43,20 +43,9 @@ function PlanAndCheckpoint({ task }: { task: TeamTask }) {
   return (
     <div className="flex flex-col gap-3">
       {plan.length ? (
-        <section aria-label={t("team.task.plan")} className="flex flex-col gap-1">
+        <section aria-label={t("team.task.plan")} className="flex flex-col gap-3">
           <h4 className="flex items-center gap-2 text-ink-muted">{t("team.task.plan")}<span className="tabular-nums">{t("team.task.planProgress", { done, total: plan.length })}</span></h4>
-          <ol className="flex flex-col gap-1">
-            {plan.map((step, index) => (
-              <li key={index} data-testid="plan-step" data-state={step.state} className="flex items-start gap-2">
-                <Icon name={STEP_MARK[step.state ?? "pending"]} className="mt-1 h-3 w-3 shrink-0 text-ink-muted" />
-                <span className={step.state === "done" ? "text-ink-secondary" : "text-ink-primary"}>
-                  {step.text}
-                  {step.note ? <span className="text-ink-muted"> · {step.note}</span> : null}
-                </span>
-                <span className="sr-only">{t(`team.task.step.${step.state ?? "pending"}` as StringKey)}</span>
-              </li>
-            ))}
-          </ol>
+          <PlanSteps plan={plan} working={task.state === "working" || task.state === "queued"} />
         </section>
       ) : null}
       {point ? (

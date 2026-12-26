@@ -10,10 +10,11 @@ import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { ListRow } from "@/ui/primitives/List";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { NewMark } from "@/ui/primitives/NewMark";
+import { StateMark } from "@/ui/primitives/StateMark";
 import { Folded, Section } from "@/ui/primitives/Section";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
-import { runWord } from "../RoutineParts";
+import { runMark, runWord } from "../RoutineParts";
 
 const FIRST = 8;
 
@@ -38,7 +39,7 @@ function RunRow({ run, fresh, again: retry }: { run: RoutineRunRow; fresh: boole
         testid="routine-run"
         leadWidth="day"
         lead={<RunTime time={run.time} />}
-        title={<span title={run.summary ?? undefined}>{run.summary || runWord(run)}</span>}
+        title={<span title={run.summary ?? undefined} className="flex min-w-0 items-center gap-3"><StateMark state={runMark(run)} /><span className="truncate">{run.summary || runWord(run)}</span></span>}
         trailing={
           <span className="flex items-center gap-3 text-md">
             {/* A run with nothing to say shows its word in its place already. */}

@@ -9,7 +9,7 @@ import { useAgentCards } from "@/ui/client/work";
 import { groupSessions } from "@/ui/features/sessions/sessionGroups";
 import { Icon } from "@/ui/icons";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { LiveDot } from "@/ui/primitives/LiveDot";
+import { StateMark } from "@/ui/primitives/StateMark";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { Menu, type MenuItem } from "@/ui/primitives/Menu";
 import { NewMark } from "@/ui/primitives/NewMark";
@@ -62,9 +62,9 @@ function Row({ row, current, menu, onPick }: { row: SessionRow; current: boolean
         <span className="flex w-4 shrink-0 justify-center"><Lead row={row} /></span>
         <span className="min-w-0 flex-1 truncate text-ink-primary">{row.title}</span>
         {row.status === "waiting" ? (
-          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-waiting ${row.own ? UNDER_MORE : ""}`}><LiveDot tone="waiting" />{t("switcher.yourAnswer")}</span>
+          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-waiting ${row.own ? UNDER_MORE : ""}`}><StateMark state="asks" />{t("switcher.yourAnswer")}</span>
         ) : row.status === "running" || row.status === "queued" ? (
-          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-running ${row.own ? UNDER_MORE : ""}`}><LiveDot />{t("sessions.status.running")}</span>
+          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-running ${row.own ? UNDER_MORE : ""}`}><StateMark state="working" />{t("sessions.status.running")}</span>
         ) : (
           <span className={`shrink-0 text-sm tabular-nums text-ink-muted ${row.own ? UNDER_MORE : ""}`}>{today ? time(row.updated) : day(row.updated)}</span>
         )}
@@ -136,7 +136,7 @@ export function ConversationSwitcher({ full = false, session }: { full?: boolean
   };
   const trigger = (
     <Pressable data-testid="conversation-switcher" className="focus-ring flex min-w-0 max-w-full items-center gap-2 rounded-md px-2 py-1 text-md text-ink-primary transition-colors duration-fast hover:bg-hover">
-      {current?.status === "waiting" ? <LiveDot tone="waiting" /> : current?.status === "running" ? <LiveDot /> : null}
+      {current?.status === "waiting" ? <StateMark state="asks" /> : current?.status === "running" ? <StateMark state="working" /> : null}
       {card ? <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size="sm" /> : null}
       <span className="sr-only">{t("chat.switch")}: </span>
       {card ? <span data-testid="chat-agent" className="shrink-0 font-medium">{card.name}</span> : null}

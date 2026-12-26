@@ -19,7 +19,7 @@ import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
 import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
-import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSetContext } from "@/ui/client/work";
+import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSessionLines, useSetContext } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
@@ -41,7 +41,9 @@ import type { AskedQuestion } from "./questions";
 import { PreferenceLine } from "./PreferenceLine";
 import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
-import { NeedsAnswer, Returned, Said, useAgentCard, useChatTask, WorkLines } from "./Work";
+import { NeedsAnswer, Said, useAgentCard, useChatTask } from "./Work";
+import { HandingOver, SessionLines } from "./SessionLines";
+import { placeLines, type PlacedLines } from "./placeLines";
 import { placeTalk } from "./workTalk";
 import type { Attached } from "@/ui/shell/things";
 import { useFocusOnAdd } from "./useFocusOnAdd";
@@ -164,13 +166,11 @@ function MessageTime({ value }: { value: string | null }) {
 
 /** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
  *  left under their name, with the same bubble and the same actions (2026-12-06). */
-function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions, full = false }: { full?: boolean; verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string, attached: readonly Attached[]) => void; note?: React.ReactNode; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
+function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions }: { verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string, attached: readonly Attached[]) => void; note?: React.ReactNode; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin, attached = [] } = factsOf(message);
   const source = origin ? ORIGIN_LABEL[origin] : undefined;
-  // Work handed out came back: the giver's wake-up isn't words the person typed.
-  if (origin === "task-report") return <Returned text={text} full={full} />;
   return (
     <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
@@ -290,12 +290,10 @@ function Byline({ agent }: { agent: string }) {
   );
 }
 
-const assignAt = (blocks: readonly Shown[], at: number): ToolPart | null => {
-  const block = blocks[at];
-  return block?.kind === "card" && toolName(block.part) === "team_assign" ? block.part : null;
-};
+/** The tool calls a block is made of. */
+const callsOf = (block: Shown): string[] => (block.kind === "trace" ? block.steps.flatMap((step) => ("toolCallId" in step ? [step.toolCallId] : [])) : block.kind === "results" ? block.parts.map((part) => part.toolCallId) : block.kind === "card" ? [block.part.toolCallId] : []);
 
-function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent, full }: { full: boolean; roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
+function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent, full, lines }: { full: boolean; lines: PlacedLines["calls"]; roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
   const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
@@ -315,38 +313,43 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     ...(text ? [{ id: "copy", label: t("menu.copy"), onSelect: () => void copyText(text) }] : []),
     ...(canRetry ? [{ id: "retry", label: t("menu.retry"), icon: "retry" as const, onSelect: onRetry }] : []),
   ];
+  const drawn = (block: Shown, handed: boolean) => {
+    if (block.kind === "text") return <Markdown key={block.key} text={block.text} sources={sources} />;
+    if (block.kind === "trace") return <ThinkingTrace key={block.key} steps={block.steps} running={running && isLast && block.key === blocks[blocks.length - 1]?.key} />;
+    if (block.kind === "results") {
+      // A task set up here has its own card under the messages.
+      const shown = block.parts.filter((part) => toolName(part) !== "propose_task" || (isFinished(part) && !SET_UP_HERE.test(String(part.output))));
+      return shown.length ? <ResultCard key={block.key} parts={shown} /> : null;
+    }
+    const { part } = block;
+    const name = toolName(part);
+    const written = ready.get(approvalCall(part.toolCallId));
+    if (written) return <PreparedMessageCard key={block.key} message={written} />;
+    if (name === "ask_user") return <QuestionPart key={block.key} part={part} session={session} />;
+    if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
+    if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
+    // Work handed over is the session's own line, right below.
+    if (name === "team_assign") return handed ? null : <HandingOver key={block.key} part={part} />;
+    // Saved or suggested, it's a line; still waiting for a yes, it falls through to the approval card.
+    if (name === "write_memory" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
+    if (installedName(part)) return <InstallCard key={block.key} part={part} />;
+    // The first of a group speaks for the rest.
+    const group = groups.find((items) => items.some((item) => approvalCall(item.tool_call_id) === part.toolCallId));
+    return group?.[0] && approvalCall(group[0].tool_call_id) === part.toolCallId ? <ApprovalGroupCard key={block.key} approvals={group} /> : null;
+  };
   const answer = (
     <ContextMenu items={settled ? menu : []}>
     <article data-testid="agent-message" className="group flex flex-col gap-3">
       {agent && ownAgent && agent !== ownAgent ? <Byline agent={agent} /> : null}
       {merged.map((block, index) => {
-        if (block.kind === "text") return <Markdown key={block.key} text={block.text} sources={sources} />;
-        if (block.kind === "trace") return <ThinkingTrace key={block.key} steps={block.steps} running={running && isLast && block.key === blocks[blocks.length - 1]?.key} />;
-        if (block.kind === "results") {
-          // A task set up here has its own card under the messages.
-          const shown = block.parts.filter((part) => toolName(part) !== "propose_task" || (isFinished(part) && !SET_UP_HERE.test(String(part.output))));
-          return shown.length ? <ResultCard key={block.key} parts={shown} /> : null;
-        }
-        const { part } = block;
-        const name = toolName(part);
-        const written = ready.get(approvalCall(part.toolCallId));
-        if (written) return <PreparedMessageCard key={block.key} message={written} />;
-        if (name === "ask_user") return <QuestionPart key={block.key} part={part} session={session} />;
-        if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
-        if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
-        if (name === "team_assign") {
-          // Work handed out together is one group of lines, drawn by its first.
-          if (assignAt(merged, index - 1)) return null;
-          const parts: ToolPart[] = [];
-          for (let at = index, next = assignAt(merged, at); next; at += 1, next = assignAt(merged, at)) parts.push(next);
-          return <WorkLines key={block.key} parts={parts} chat={session} full={full} />;
-        }
-        // Saved or suggested, it's a line; still waiting for a yes, it falls through to the approval card.
-        if (name === "write_memory" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
-        if (installedName(part)) return <InstallCard key={block.key} part={part} />;
-        // The first of a group speaks for the rest.
-        const group = groups.find((items) => items.some((item) => approvalCall(item.tool_call_id) === part.toolCallId));
-        return group?.[0] && approvalCall(group[0].tool_call_id) === part.toolCallId ? <ApprovalGroupCard key={block.key} approvals={group} /> : null;
+        const here = callsOf(block).flatMap((call) => lines.get(call) ?? []);
+        return (
+          <Fragment key={block.key}>
+            {drawn(block, here.some((line) => line.kind === "started"))}
+            {/* The chat's own words after it say what came of it; until they're written, only that it did. */}
+            <SessionLines lines={here} chat={session} full={full} words={settled && !merged.slice(index + 1).some((next) => next.kind === "text")} />
+          </Fragment>
+        );
       })}
       {failure ? <ErrorState title={t("sessions.failed")} description={failure} /> : null}
       {settled && !pending.size && merged.length + (failure ? 1 : 0) > 0 ? (
@@ -682,8 +685,10 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const lastAssistant = messages.findLastIndex((message) => message.role === "assistant");
   const placed = useMemo(() => placeRoomMessages(room ? roomLines.messages : [], messages), [room, roomLines.messages, messages]);
   const allWakeUps = useWakeUps(id).data?.wakeups;
-  // A task's card says when it goes on, so the wake-up it waits with isn't shown as well.
-  const wakeups = useMemo(() => allWakeUps?.filter((one) => one.task == null || !isWaiting(one)), [allWakeUps]);
+  // What a task waits with is the task's own to say.
+  const wakeups = useMemo(() => allWakeUps?.filter((one) => one.task == null), [allWakeUps]);
+  const lines = useSessionLines(id).data?.lines;
+  const sessionLines = useMemo(() => placeLines(lines ?? [], messages), [lines, messages]);
   const chatTasks = useChatTasks(id);
   const tasks = placeTasks(chatTasks, messages, id);
   const markers = useMemo(() => placeWakeUps(wakeups ?? [], messages), [wakeups, messages]);
@@ -736,14 +741,18 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const anchorAt = anchoredAt >= 0 ? anchoredAt : messages.length;
   const row = (message: UIMessage, index: number) => (
     <Fragment key={message.id}>
+      <SessionLines lines={sessionLines.before.get(index)} chat={id} full={full} words={!(working && index === messages.length - 1) && !textOf(message)} />
       {room ? roomBubbles(placed.before.get(index)) : null}
       {room && startedInRoom(message) ? null : chatRow(message, index)}
       {markers.after.get(index)?.map((wakeup) => marker(wakeup))}
-      <TaskCards tasks={tasks.after.get(index)} session={id} full={full} />
+      <SessionLines lines={sessionLines.after.get(index)} chat={id} full={full} words />
+      <TaskCards tasks={tasks.after.get(index)} session={id} />
     </Fragment>
   );
+  const ofTask = (message: UIMessage) => allWakeUps?.find((one) => one.id === factsOf(message).wakeup)?.task != null;
   const chatRow = (message: UIMessage, index: number) =>
-    factsOf(message).wakeup ? (
+    // Work that came back, or a task going on: its session's line says so, not words nobody typed.
+    factsOf(message).origin === "task-report" || ofTask(message) ? null : factsOf(message).wakeup ? (
       markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} title={allWakeUps?.find((one) => one.id === factsOf(message).wakeup)?.title ?? textOf(message)} purpose={textOf(message)} />
     ) : factsOf(message).origin === "task" ? (
       // The task as it was given, or the news that started this run, from whoever said it.
@@ -752,12 +761,12 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       <Fragment key={message.id}>
       {said(talk?.at.get(index))}
       <div data-message={message.id} className="flex flex-col">
-        <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} full={full} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : giver && (factsOf(message).origin ?? "person") === "person" ? { note: <><Icon name="check" className="h-3 w-3" />{t("work.told", { agent: giver })}</> } : {})} />
+        <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : giver && (factsOf(message).origin ?? "person") === "person" ? { note: <><Icon name="check" className="h-3 w-3" />{t("work.told", { agent: giver })}</> } : {})} />
       </div>
       </Fragment>
     ) : (
       <Fragment key={message.id}>
-        <AssistantMessage full={full} message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
+        <AssistantMessage full={full} lines={sessionLines.calls} message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
         ))}
@@ -775,6 +784,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const ending = (
     <>
       {said(talk?.end)}
+      <SessionLines lines={sessionLines.end} chat={id} full={full} />
       {asks && !working ? <NeedsAnswer /> : null}
     </>
   );
@@ -812,7 +822,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
-              <TaskCards tasks={tasks.end} session={id} full={full} />
+              <TaskCards tasks={tasks.end} session={id} />
             </div>
           ) : (
             <>
@@ -821,7 +831,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
               {room ? roomBubbles(placed.after) : null}
               {thinking}
               <RoutineProposals session={id} />
-              <TaskCards tasks={tasks.end} session={id} full={full} />
+              <TaskCards tasks={tasks.end} session={id} />
             </>
           )}
         </div>

@@ -57,6 +57,8 @@ async function hire(request: APIRequestContext): Promise<void> {
 const tasks = async (request: APIRequestContext) => (await post(request, "/api/queries/team.tasks", { open_only: false })).tasks as Task[];
 const dock = (page: Page) => page.getByTestId("assistant-dock");
 const work = (page: Page, title: string) => dock(page).getByTestId("work").filter({ hasText: title });
+/** A question that came back from a session, under its title. */
+const asked = (page: Page) => dock(page).locator('[data-testid="work-returned"][data-kind="asked"]');
 const back = (page: Page) => dock(page).getByTestId("work-back");
 const whose = (page: Page) => dock(page).getByTestId("chat-agent");
 const send = async (place: Locator, box: string, text: string) => {
@@ -175,7 +177,8 @@ test("PC-34 a link pasted in an agent's chat goes with the message to that agent
 
 test("PC-34 a question an agent asks can be answered in its own chat", async ({ page, request }) => {
   await handOut(page, [{ to: "@buying:price-asker", objective: "Settle the Fabrikam price" }]);
-  await expect(work(page, "Settle the Fabrikam price")).toContainText("Price asker asks");
+  await expect(asked(page)).toContainText("Price asker asks");
+  await expect(asked(page)).toContainText("Which one counts?");
   await work(page, "Settle the Fabrikam price").getByRole("button").click();
   await expect(dock(page).getByTestId("work-said").last()).toContainText("Which one counts?");
   await expect(dock(page).getByTestId("work-needs-answer")).toBeVisible();
@@ -207,4 +210,69 @@ test("PC-35 Agents › Work lists every piece by what it needs, and a click open
   await page.keyboard.press("Escape");
   // The parts of a team aren't pieces of their own here.
   await expect(list.getByTestId("work-row").filter({ hasText: "Find every quote" })).toHaveCount(0);
+});
+
+const returned = (page: Page) => dock(page).getByTestId("work-returned");
+// Who answered is only known once it's read back, and only shows on hover.
+const words = async (page: Page) => (await dock(page).getByRole("log").innerText()).replace(/\n+Posty · .*/g, "").trim();
+/** The chat as it was, after the app is opened again. */
+const reopen = async (page: Page) => {
+  await page.reload();
+  await settle(page);
+  if (!(await dock(page).isVisible())) await page.getByTestId("assistant-pill").click();
+  await expect(dock(page).getByTestId("work").first()).toBeVisible();
+};
+
+test("PC-45 several that come back together are one curve, each a press away, and nothing changes after a reload", async ({ page }) => {
+  const long = `Check the delivery dates of ${"every single vendor on the list ".repeat(8)}`.trim();
+  await handOut(page, [WORK[1]!, WORK[2]!, { to: "@buying:date-checker", objective: long }]);
+  await expect(dock(page).getByTestId("agent-message").filter({ hasText: "The review is ready." }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(returned(page)).toHaveCount(1);
+  await expect(returned(page)).toHaveText("3 sessions");
+  // A long title is cut, and never widens the chat.
+  const log = dock(page).getByRole("log");
+  expect(await log.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await shot(page, "PC-45");
+  const before = await words(page);
+  await returned(page).getByRole("button").click();
+  await page.getByRole("dialog", { name: "3 sessions" }).getByRole("button", { name: /Write to Contoso/ }).click();
+  await expect(dock(page).getByTestId("chat-title")).toHaveText("Write to Contoso");
+  // It made no plan, so there are no steps to open.
+  await expect(dock(page).getByTestId("session-steps")).toHaveCount(0);
+  await back(page).click();
+  await reopen(page);
+  await expect(returned(page)).toHaveCount(1);
+  expect(await words(page)).toBe(before);
+});
+
+test("PC-45 a question is answered late, after a reload, while you write in the chat it came to", async ({ page }) => {
+  await handOut(page, [{ to: "@buying:price-asker", objective: "Settle the Fabrikam price" }]);
+  await expect(asked(page)).toContainText("Price asker asks");
+  await expect(asked(page)).toContainText("Which one counts?");
+  await reopen(page);
+  await dock(page).getByRole("textbox", { name: "Message the agent" }).fill("What time is it?");
+  await dock(page).getByRole("button", { name: "Send", exact: true }).last().click();
+  await expect(dock(page).getByTestId("user-message")).toHaveCount(2);
+  await work(page, "Settle the Fabrikam price").getByRole("button").click();
+  await send(dock(page), "Answer Price asker", "The new one");
+  await expect(dock(page).getByTestId("work-needs-answer")).toHaveCount(0);
+  await expect(dock(page).getByRole("log")).toContainText("Then Fabrikam is 4,60,000.");
+  await back(page).click();
+  await expect(work(page, "Settle the Fabrikam price")).toHaveAttribute("data-state", "done");
+  await expect(dock(page).locator('[data-testid="work-returned"][data-kind="finished"]')).toHaveCount(1, { timeout: 20_000 });
+  // The question stays where it was asked, settled.
+  await expect(asked(page)).toHaveCount(1);
+  await shot(page, "PC-45-late");
+});
+
+test("PC-45 work you stop says so where it was given, and stays after a reload", async ({ page }) => {
+  await handOut(page, [WORK[1]!]);
+  await work(page, "Read the signed contract").getByRole("button").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Stop" }).click();
+  await expect(work(page, "Read the signed contract")).toHaveAttribute("data-state", "canceled");
+  await expect(work(page, "Read the signed contract")).toContainText("Canceled");
+  await reopen(page);
+  await expect(work(page, "Read the signed contract")).toContainText("Canceled");
+  await expect(dock(page).getByTestId("work")).toHaveCount(1);
+  await shot(page, "PC-45-stopped");
 });

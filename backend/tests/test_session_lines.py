@@ -9,15 +9,15 @@ from fastapi.testclient import TestClient
 
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway, session_lines
+from nexusai.modules.agent import gateway
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, ModelUnavailable, TextChunk, ToolCall
-from task_worlds import Posty, Run, db, idle, say_all, set_up, task
+from task_worlds import Posty, Run, before_session_lines, db, idle, say_all, set_up, task
 from test_agent_chats import GIVEN, RESULTS, Company, give, hire, quiet, settled, started
-from test_agent_sessions import new_session
+from test_agent_sessions import new_session, start_turn
 from test_agent_work import app_config, client, wait  # noqa: F401 - fixtures
 from test_delete_chat import ask, do
-from test_team import chat, lead, mail, post, task_row
+from test_team import TeamScript, chat, lead, mail, post, task_row
 
 
 @pytest.fixture
@@ -273,7 +273,7 @@ def test_an_older_home_shows_the_same_after_the_update(app_config: Config, scrip
         do(client, "tasks.step", task=number, id=task(client, number)["steps"][1]["id"], done=True)
         wait(lambda: task(client, number)["status"] == "done" and idle(), "it to finish")
         before, before_second = shown(client, session), shown(client, waits)
-        undo_migration()
+        before_session_lines()
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
         after = shown(client, session)
         keep = ("kind", "title", "session", "turn", "answered")
@@ -286,18 +286,6 @@ def test_an_older_home_shows_the_same_after_the_update(app_config: Config, scrip
         ]
 
 
-def undo_migration() -> None:
-    """Back to how the database was."""
-    with db().transaction() as tx:
-        for row in tx.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'session_line%'"
-        ).fetchall():
-            tx.execute(f"DROP TRIGGER {row['name']}")
-        tx.execute("DROP TABLE session_lines")
-        tx.execute("DROP TABLE session_files")
-        tx.execute("DELETE FROM migrations WHERE id = ?", (session_lines.MIGRATION.id,))
-
-
 def test_an_older_agents_work_is_filled_in(config: Config, company: Company) -> None:
     with started(config) as client:
         hire()
@@ -306,7 +294,7 @@ def test_an_older_agents_work_is_filled_in(config: Config, company: Company) -> 
         chat(client, woken, "The letter")
         wait(lambda: settled(1), "the letter", 40)
         before = shown(client, woken)
-        undo_migration()
+        before_session_lines()
     with started(config) as client:
         assert [{**line, "id": 0, "time": ""} for line in shown(client, woken)] == [
             {**line, "id": 0, "time": ""} for line in before
@@ -329,3 +317,58 @@ def test_files_a_session_made_hang_under_it(client: TestClient, script: Posty) -
     assert len(ask(client, "sessions.files")["files"]) == 1
     (agent.current().ctx.config.home / made["path"]).unlink()
     assert ask(client, "sessions.files")["files"] == []
+
+
+def test_what_comes_back_says_where_the_work_given_with_it_is(
+    config: Config, company: Company
+) -> None:
+    """So one answer about several can link each and say which are done."""
+    with started(config) as client:
+        hire()
+        session = post(client, "session.create")["id"]
+        company.say(lead(), GIVEN, [TextChunk("They're on it.")])
+        chat(client, session, "Get the vendor chosen")
+        wait(lambda: settled(5), "everything to finish", 40)
+        told = "\n".join(company.told(lead()))
+        for title in ("Pick a vendor", "Draft the letter", "Review the contract"):
+            own = db().fetch_all(
+                "SELECT owner_session FROM team_tasks WHERE objective = ?", (title,)
+            )
+            assert f"[{title}](/agent/sessions/{own[0]['owner_session']})" in told
+        assert "Done: [" in told
+        # One piece on its own has no list.
+        alone = post(client, "session.create")["id"]
+        before = len(company.told(lead()))
+        company.say(lead(), GIVEN[1:2], [TextChunk("On it.")])
+        chat(client, alone, "Write it")
+        wait(lambda: task_row(6)["state"] in {"reported", "verified"} or None, "the letter", 40)
+        assert "Given together" not in "\n".join(company.told(lead())[before:])
+
+
+def test_stopped_work_lets_go_of_the_chat_that_waits_for_it(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Posty waited for minutes for work the person had stopped (2026-12-27)."""
+    company = TeamScript()
+    monkeypatch.setattr(gateway, "resolve_provider", lambda _: (company, "script-model"))
+    with started(config, 60) as client:
+        session = post(client, "session.create")["id"]
+        company.say(lead(), [ASSIGN], [TextChunk("It was stopped.")])
+        company.say(
+            mail(),
+            [ToolCall("l", "list_mail_folders", {})],
+            [ToolCall("l2", "list_mail_folders", {})],
+            [TextChunk("ok")],
+        )
+        waiting, go_on = company.hold(mail(), 2)
+        start_turn(client, session, "File it")
+        assert waiting.wait(15)
+        post(client, "team.cancel", {"id": 1})
+        # Before the helper's own step has ended.
+        wait(
+            lambda: any("was stopped before it" in t for t in company.told(lead())) or None,
+            "the wait to end",
+            10,
+        )
+        go_on.set()
+        assert kinds(client, session)[0] == "started"
