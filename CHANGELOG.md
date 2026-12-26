@@ -17,7 +17,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Fixed**
 - Ask about a task again in another chat and it shows there too. Its result comes back to both.
-- Work that waits for the model says so, instead of looking busy.
+- Work that waits for the model says why, such as today's limit being used up, instead of looking busy.
+- Write to Posty while it works on a task, and the task takes that in before it's done. A step you ask for joins the same task.
+- A finished task's answer comes with headings, lists and links.
+- A chat no longer mixes in work another chat asked for.
+- When matching mail is in a folder hidden from AI, an agent that can't read it says so.
 - When two emails arrive close together, the second no longer shows up to a minute late.
 - Posty no longer asks you for an agent's email address.
 - Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.

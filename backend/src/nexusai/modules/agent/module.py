@@ -342,6 +342,7 @@ from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
 from nexusai.modules.planner import outgoing
+from nexusai.modules.planner import work as planner_work
 from nexusai.modules.semantic import module as semantic
 
 STARTER_PROMPTS = ("importance", "categories")
@@ -3306,6 +3307,16 @@ def act_agent_queue(command: QueueAction, ctx: Context) -> AgentDone:
     if _triggers:
         _triggers.wake.set()
     return AgentDone()
+
+
+@agent_module.on("session.queueChanged", "agent.task_message_taken_back")
+def task_message_taken_back(event: AppEvent, ctx: Context) -> None:
+    """A task that stayed open for a message of theirs is done once they take it back."""
+    if (
+        _runtime is not None
+        and planner_work.of_chat(ctx.bus.db, event.payload["session"]) is not None
+    ):
+        task_runs.sync(ctx, _runtime)
 
 
 @agent_module.on("tasks.changed", "agent.observe_task_outcomes")

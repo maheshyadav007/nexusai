@@ -527,3 +527,46 @@ def test_another_chats_work_isnt_taken_for_this_ones(config: Config, company: Co
         assert "Waiting on you" not in there and "Other chats' work" in there
         assert team.live_block(db(), "session", second) == ""
         assert "Waiting on you" in team.live_block(db(), "session", first)
+
+
+@pytest.mark.parametrize("then", ["adds a step", "says thanks", "takes it back"])
+def test_a_task_waits_for_what_the_person_wrote_meanwhile(
+    client: TestClient, script: Posty, then: str
+) -> None:
+    """A step asked for while it worked became a second task: the first had just ended (2026-12-27)."""
+    usual, wrote = plays(script), list[str]()
+
+    def play(run: Run) -> list[Any]:
+        if "call save_checkpoint" in str(run.answers[-1:]) and not wrote:
+            own = task(client, number)["chat"]
+            wrote.append(do(client, "session.queue.add", session=own, text="And a chart")["items"][0]["id"])  # fmt: skip
+        elif wrote and "And a chart" in run.asked:
+            if then != "adds a step":
+                return [TextChunk("All right.")]
+            if "update_plan" not in run.called:
+                steps = [
+                    {"text": t, "state": "done"} for t in (*(t for t, _ in run.steps), "Chart")
+                ]
+                return [script.call("update_plan", steps=steps)]
+            if "save_checkpoint" not in run.called:
+                return [script.call("save_checkpoint", summary="Filed 42, with a chart")]
+            return [TextChunk("Done.")]
+        return usual(run)
+
+    session, number = begun(client, script)
+    script.plays["December spend"] = play
+    if then == "takes it back":
+        own = task(client, number)["chat"]
+        real = agent._runtime._send_queued
+        agent._runtime._send_queued = lambda s: None if s == own else real(s)  # type: ignore[union-attr,method-assign]
+    step = task(client, number)["steps"][1]["id"]
+    do(client, "tasks.step", task=number, id=step, done=True)
+    if then == "takes it back":
+        wait(lambda: wrote and idle() and task(client, number)["result"], "it to wait")
+        assert task(client, number)["status"] == "in_progress"
+        do(client, "session.queue.remove", id=wrote[0])
+    wait(lambda: task(client, number)["status"] == "done" and idle(), "it to finish")
+    assert kinds(client, session) == ["started", "asked", "finished"]
+    added = then == "adds a step"
+    assert shown(client, session)[-1]["text"] == ("Filed 42, with a chart" if added else "Filed 42")
+    assert [s["text"] for s in task(client, number)["steps"]][3:] == (["Chart"] if added else [])
