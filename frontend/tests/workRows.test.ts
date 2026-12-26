@@ -5,7 +5,7 @@ import { workRows } from "@/ui/client/workRows";
 import { placeTasks } from "@/ui/features/planner/placeTasks";
 
 const task = (id: number, more: Partial<Task> = {}): Task => ({ id, title: `Task ${id}`, notes: "", status: "in_progress", due: null, thread: null, source: "user", proposed: false, created: "2026-12-26T10:00:00Z", done_by: "posty", started: "2026-12-26T10:00:00Z", stage: "working", set_up_in: "asked", chat: `own-${id}`, steps: [{ id: 1, text: "Add it up", state: "pending" }], ...more });
-const wakeup = (id: number, more: Partial<WakeUp> = {}): WakeUp => ({ id, session: "asked", purpose: `Look ${id}`, due: "2026-12-26T23:00:00Z", set_by: "person", set_at: "2026-12-26T10:00:00Z", set_in_turn: 1, status: "waiting", late: false, error: null, turn: null, ...more });
+const wakeup = (id: number, more: Partial<WakeUp> = {}): WakeUp => ({ id, session: "asked", title: `Look ${id}`, purpose: `Look at ${id} and say what changed`, due: "2026-12-26T23:00:00Z", set_by: "person", set_at: "2026-12-26T10:00:00Z", set_in_turn: 1, status: "waiting", late: false, error: null, turn: null, ...more });
 const chat = (id: string, more: Partial<SessionRow> = {}) => ({ id, title: id, agent: "session", status: "idle", updated: "2026-12-26T10:00:00Z", ...more }) as unknown as SessionRow;
 const states = (given: Partial<Parameters<typeof workRows>[0]>) => Object.fromEntries(workRows({ given: [], sessions: [], tasks: [], wakeups: [], routines: [], ...given }).map((row) => [row.key, row.state]));
 

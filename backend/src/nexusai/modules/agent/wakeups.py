@@ -8,6 +8,7 @@ it never ends by itself. `routines.status` says only waiting, missed or cancelle
 """
 
 import json
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -46,7 +47,7 @@ LATE = timedelta(minutes=10)
 LOOKED_BACK = 50
 TITLE_LENGTH = 60
 _ROWS = """
-SELECT r.id, r.session, r.outcome AS purpose, r.set_by, r.set_in_turn, r.created, r.status AS state,
+SELECT r.id, r.session, r.outcome AS purpose, s.title, r.set_by, r.set_in_turn, r.created, r.status AS state,
   r.updated, r.waits_for, r.arrived, r.task, k.title AS task_title, s.id AS schedule,
   CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
   t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
@@ -59,6 +60,30 @@ _ORDER = "due IS NULL, due, r.id"
 _RUN_WORDS = {"pending": "queued", "skipped": "cancelled"}
 
 
+# "At 11:00 PM today, ": its line says when anyway.
+_WHEN = re.compile(
+    r"^(?:(?:at|on|in|by|after)\s[^,;]{0,25}?(?:\d|day|night|morrow|morning|evening|noon)"
+    r"|today|tonight|tomorrow)[^,;]{0,20},\s*",
+    re.IGNORECASE,
+)
+
+
+def short(text: str) -> str:
+    """A title from a longer instruction: its first thing to do, without the time."""
+    text = " ".join(text.split())
+    first = re.split(r"[;:.?!](?:\s|$)|,\s(?:and|then)\s", _WHEN.sub("", text))[0].strip() or text
+    if len(first) > TITLE_LENGTH:
+        cut = first[:TITLE_LENGTH]
+        first = f"{cut.rsplit(' ', 1)[0].rstrip(' ,')}…"
+    return first[:1].upper() + first[1:]
+
+
+def _title(row: Any) -> str:
+    # One from before titles has only the start of its instruction.
+    cut = row["title"] == row["purpose"][:TITLE_LENGTH]
+    return short(row["purpose"]) if cut else str(row["title"])
+
+
 def _view(db: Database, row: Any) -> WakeUp:
     status = row["state"]
     if status == "waiting" and row["run"] is not None:
@@ -69,6 +94,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         waits_for=wait,
         waits_text=waits.describe(db, wait) if wait is not None else "",
         session=row["session"],
+        title=_title(row),
         purpose=row["purpose"],
         due=row["due"],
         set_by=row["set_by"],
@@ -278,6 +304,7 @@ def add(
     due: datetime | None,
     person_asked: bool,
     wait: WaitFor | None = None,
+    title: str = "",
 ) -> WakeUp:
     db = ctx.bus.db
     # Together, so two set at once can't both be the last one allowed.
@@ -297,7 +324,7 @@ def add(
                 "INSERT INTO schedules (title, prompt, kind, every, time, date, enabled, next_run,"
                 " timezone, created, updated) VALUES (?, '', ?, 'once', ?, ?, ?, ?, 'UTC', ?, ?)",
                 (
-                    purpose[:TITLE_LENGTH],
+                    short(title or purpose),
                     scheduler.WAKEUP_KIND,
                     *_clock(due),
                     now,
@@ -425,6 +452,7 @@ def change(
     purpose: str | None = None,
     due: datetime | None = None,
     wait: WaitFor | None = None,
+    title: str | None = None,
 ) -> WakeUp:
     """Changes one that hasn't run: waiting, held by a busy chat, or missed. A new time or wait
     starts it over; new words alone leave it where it is."""
@@ -451,9 +479,10 @@ def change(
                 work.tx.execute(
                     "UPDATE routines SET outcome = ? WHERE id = ?", (purpose, identifier)
                 )
+            if title or purpose:
                 work.tx.execute(
                     "UPDATE schedules SET title = ? WHERE id = ?",
-                    (purpose[:TITLE_LENGTH], row["schedule"]),
+                    (short(title or purpose or ""), row["schedule"]),
                 )
             if moves:
                 _set_state(work.tx, identifier, "waiting")
@@ -645,7 +674,7 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                     drop(ctx, identifier)
                     return False
             mode = task_runs.mode_of(db, on_task) if on_task is not None else _mode(db, row)
-            session, moved = waking.chat(runtime, session, row["purpose"][:TITLE_LENGTH], "session")
+            session, moved = waking.chat(runtime, session, _title(row), "session")
             if moved:
                 with db.transaction() as tx:
                     # What the old chat had read still counts: this carries on from it.
@@ -701,7 +730,7 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                 session,
                 text,
                 WAKEUP,
-                f"Wake-up: {text}",
+                f"Wake-up: {_title(row)}",
                 task="\n\n".join(task),
                 cause=f"wakeup:{identifier}",
                 context={

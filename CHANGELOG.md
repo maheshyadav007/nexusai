@@ -40,6 +40,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- A wake-up in a chat is one light line with a short title and when it starts, instead of a card with Posty's whole instruction to itself. Click it to see what it will do; Cancel is there and on right-click. Agents › Work, Routines and Today show the same short title, also for wake-ups you already have, and you can change the title on its page.
+- Several separate things asked for one later time ("at 11 a report, a summary and some trivia") become a task with a step for each, so none is missed. Before, a time made it one wake-up without steps.
+- A message you send just as Posty starts working in that chat by itself now waits its turn. Before, it was lost.
+- Today says where a task really is, such as Waiting on you. Before, it said Done as soon as one run of it ended.
+- A task from before today's update that stopped at the step for your OK now asks for it, with Confirm and Change. A step that says your name, such as "Wait for Dana's confirmation", counts as yours too.
 - A task is one row on Routines, Today and Tasks, by its name. Before, each time Posty went back to it was a row of its own.
 - When a task stops to ask you something, it says what. Before, it only said that it needed you.
 - A task that was finished except for your OK no longer runs again and says it stopped with a step still open.

@@ -437,9 +437,10 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     [id],
   );
   const chat = useChat({ id, transport, messages: initial, resume: active });
-  const { sendMessage, setMessages, regenerate, resumeStream, messages, status } = chat;
+  const { sendMessage, setMessages, regenerate, resumeStream, clearError, messages, status } = chat;
   const stop = useStopSession();
   const queueMessage = useQueueMessage();
+  const { mutate: queueWords } = queueMessage;
   const markSeen = useMarkSeen();
   const agentNames = useAgentName();
   const session = useSession(id);
@@ -545,6 +546,18 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     setMessages(view.messages as unknown as UIMessage[]);
     if (view.active) void resumeStream();
   }, [id, resumeStream, setMessages]);
+  // Sent just as a run started by itself: it waits its turn, like one written while it works.
+  const late = chat.error?.message.includes('"session.busy"') ?? false;
+  useEffect(() => {
+    if (!late) return;
+    const last = messages.at(-1);
+    clearError();
+    const words = last?.role === "user" ? last.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") : "";
+    if (words) queueWords({ session: id, text: words }, { onError: (error) => { setText(words); toast({ title: error.message, tone: "danger" }); }, onSettled: () => { void client.invalidateQueries({ queryKey: boxKey }); void catchUp(); } });
+    else void catchUp();
+    // Only as it's refused; what the chat holds by then is what was sent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [late]);
   // A run that ended between reading the chat and joining it left the chat without its answer.
   useEffect(() => {
     transport.onEnded = () => void catchUp();
@@ -678,7 +691,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   // The waiting ones whose marker is scrolled out of view.
   const [outOfView, setOutOfView] = useState<readonly number[]>([]);
   const markerHidden = useCallback((wakeup: number, hidden: boolean) => setOutOfView((now) => (now.includes(wakeup) === hidden ? now : hidden ? [...now, wakeup] : now.filter((one) => one !== wakeup))), []);
-  const marker = (wakeup: WakeUp, ranAt?: string | null) => <WakeUpMarker key={`wakeup-${wakeup.id}`} wakeup={wakeup} agent={agentName} ranAt={ranAt ?? null} onHidden={markerHidden} />;
+  const marker = (wakeup: WakeUp, ranAt?: string | null) => <WakeUpMarker key={`wakeup-${wakeup.id}`} wakeup={wakeup} agent={agentName} ranAt={ranAt ?? null} asks={waiting} onHidden={markerHidden} />;
   const bySourceId = useMemo(() => new Map(roomLines.messages.map((message) => [message.source_message_id, message])), [roomLines.messages]);
   const askRoom = (message: ShownMessage) => {
     const quoted = askAbout(message);
@@ -731,7 +744,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   );
   const chatRow = (message: UIMessage, index: number) =>
     factsOf(message).wakeup ? (
-      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} agent={agentName} purpose={textOf(message)} />
+      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} title={allWakeUps?.find((one) => one.id === factsOf(message).wakeup)?.title ?? textOf(message)} purpose={textOf(message)} />
     ) : factsOf(message).origin === "task" ? (
       // The task as it was given, or the news that started this run, from whoever said it.
       <Fragment key={message.id}>{said(talk?.at.get(index))}</Fragment>

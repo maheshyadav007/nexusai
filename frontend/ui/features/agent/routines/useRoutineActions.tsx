@@ -8,7 +8,7 @@ import { useRemoveRoutine, useRemoveSchedule, useRunPipeline, useRunRoutine, use
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
 import type { MenuItem } from "@/ui/primitives/menuItems";
-import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
+import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { scheduleSaved } from "../ScheduleForm";
@@ -27,8 +27,8 @@ export function pageOf(of: Work): string {
 /** Opens it: its page, or for a task's wake-up the chat it's worked on in, where its steps are. */
 export function useOpenWork(): (of: Work) => void {
   const router = useRouter();
-  const assistant = useAssistant();
-  return (of) => ("wakeup" in of && of.wakeup.task != null ? assistant.openSession(of.wakeup.session) : router.push(pageOf(of)));
+  const assistant = useAssistantIfAny();
+  return (of) => ("wakeup" in of && of.wakeup.task != null && assistant ? assistant.openSession(of.wakeup.session) : router.push(pageOf(of)));
 }
 
 /** What can be done with a routine, a wake-up, the daily prep or one that comes with the app, as its right-click menu, the same

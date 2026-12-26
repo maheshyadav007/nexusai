@@ -3,6 +3,7 @@ it filled in, above all who the people are: an address counts only when the pers
 just one person fits. Everything that's missing comes back in one answer, so Posty asks once."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import replace
 from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
@@ -447,17 +448,28 @@ def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
 
 
 # A step such as "Get your confirmation", when the model didn't say whose yes it is.
-_THEM = r"(?:you|me|the person|the user|user)"
-_YES = re.compile(
-    rf"\b(?:confirm|approve|check|agree)\b.*\bwith {_THEM}\b"
-    rf"|\b(?:your|my|the person's|the user's|user) (?:confirmation|approval|ok|go-ahead|yes)\b"
-    rf"|\b(?:ask|wait for) {_THEM}\b|\b{_THEM} (?:to )?(?:confirms?|approves?|oks?)\b",
-    re.IGNORECASE,
-)
+_THEM = ("you", "me", "the person", "the user", "user")
+_THEIRS = ("your", "my", "the person's", "the user's", "user")
 
 
-def _needs_their_yes(step: _Step) -> bool:
-    return not step.person and step.waits_for is None and bool(_YES.search(step.text))
+def is_their_yes(text: str, names: Iterable[str] = ()) -> bool:
+    """Whether a step is the person's own yes, by its words. Posty may call them by name."""
+    called = [name for name in names if name.strip()]
+    them = "|".join(re.escape(word) for word in (*_THEM, *called))
+    theirs = "|".join(re.escape(word) for word in (*_THEIRS, *(f"{name}'s" for name in called)))
+    return bool(
+        re.search(
+            rf"\b(?:confirm|approve|check|agree)\b.*\bwith (?:{them})\b"
+            rf"|\b(?:{theirs}) (?:confirmation|approval|ok|go-ahead|yes)\b"
+            rf"|\b(?:ask|wait for) (?:{them})\b|\b(?:{them}) (?:to )?(?:confirms?|approves?|oks?)\b",
+            text.replace("\u2019", "'"),
+            re.IGNORECASE,
+        )
+    )
+
+
+def their_names(ctx: Context) -> list[str]:
+    return mail.who_am_i(ctx).names
 
 
 def _only_suggests(ctx: Context, session: str) -> bool:
@@ -470,8 +482,10 @@ def _save(
     people: list[TaskPersonInput], files: list[TaskFileInput], renamed: dict[str, str],
 ) -> int:  # fmt: skip
     steps = []
+    names = their_names(ctx)
     for step in asked.steps:
-        wait = WaitFor(on="you") if _needs_their_yes(step) else None
+        theirs = not step.person and step.waits_for is None and is_their_yes(step.text, names)
+        wait = WaitFor(on="you") if theirs else None
         if step.waits_for is not None:
             wait = waits.check(
                 ctx.bus.db, WaitFor.model_validate(step.waits_for.model_dump(exclude_defaults=True))

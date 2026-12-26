@@ -106,7 +106,7 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
     return {
       key: `wakeup-${wakeup.id}`,
       testid: "wakeup",
-      name: wakeup.task_title || wakeup.purpose,
+      name: wakeup.task_title || wakeup.title,
       ...(wakeup.chat ? { starts: wakeup.chat } : {}),
       place: when ? at(partOfDay(when), runTime(when), over ? "past" : nextKey === `wakeup-${wakeup.id}` ? "next" : "ahead") : { all: wakeup.waits_text ?? "" },
       done: over,

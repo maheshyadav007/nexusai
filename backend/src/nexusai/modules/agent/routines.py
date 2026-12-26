@@ -692,6 +692,7 @@ def day(ctx: Context) -> RoutineDay:
     """Today, from midnight to midnight here: what ran, what's running, and what's to come.
     Checks run every few minutes with no model, so they aren't on it."""
     from nexusai.modules.agent import wakeups
+    from nexusai.modules.planner import work as tasks
 
     db = ctx.bus.db
     # Midnights are the wall clock's: a day the clocks change is 23 or 25 hours long.
@@ -755,14 +756,20 @@ def day(ctx: Context) -> RoutineDay:
     }
     for one in wakeups.one_each([one for one, _ in held.values()]):
         found, when = held[one.id]
+        task = tasks.find(ctx, found.task) if found.task is not None else None
         marks.append(
             DayMark.model_validate(
                 {
                     "time": when,
                     "state": words.get(found.status, found.status),
-                    "name": found.task_title or found.purpose,
+                    "name": found.task_title or found.title,
                     "wakeup": found.id,
                     "task": found.task,
+                    "task_state": None
+                    if task is None or task.status == "done"
+                    else "canceled"
+                    if task.status == "stopped"
+                    else task.stage or "open",
                     "session": found.session,
                     "summary": found.error,
                 }

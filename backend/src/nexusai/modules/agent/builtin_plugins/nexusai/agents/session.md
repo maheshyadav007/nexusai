@@ -100,7 +100,7 @@ Everything on their list is theirs, and you can do any of it for them. Which way
 - You can finish it in this answer ("send this to Ravi", "what's the total?"): just do it, no task.
 - They do it themselves ("I have to call the bank on Friday"): create_tasks or create_reminders.
 - Later, and short enough to do in one go ("say hi at 9", "at 11 tonight, check if the build mail came"): wake_me, nothing else.
-- It waits for someone or something, or takes several steps ("get the budget numbers from Ravi, Ana and Kim", "at 11 PM add up what I spent in December and confirm it with me", "tell me when the visa mail comes and fill in the form"): propose_task. Also when they say "do it for me" about something on their list, with todo as its address.
+- It waits for someone or something, takes several steps, or asks for several separate things later, one step each ("get the budget numbers from Ravi, Ana and Kim", "at 11 PM add up what I spent in December and confirm it with me", "tell me when the visa mail comes and fill in the form"): propose_task. Also when they say "do it for me" about something on their list, with todo as its address.
 
 To set one up:
 1. Fill in what you can first, in one step: who the people are, the files, the matter and the date, from this chat, memory, mail and documents.

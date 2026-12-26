@@ -143,7 +143,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-9 ☑️ Copy; edit and resend
 - PC-11 ☑️ Chat header names Posty, with its mascot
 - PC-12 ☑️ Carries on in the same chat at a set time, once; late ones say so
-- PC-13 ☑️ Wake-up marker in the chat: time, purpose, Cancel and Undo; "3 waiting" when scrolled past; Missed with Run now
+- PC-13 ☑️ Wake-up line in the chat: short title and time, a click opens it, Cancel and Undo; "3 waiting" when scrolled past; Missed with Run now
 - PC-14 ☑️ Every chat's wake-ups and waits on Routines: a page with its chat, Edit, Run now, Cancel
 - PC-15 🟡 Posty sees attached pictures (ChatGPT, Claude, Gemini)
 - PC-16 🟡 Browser screenshots when the text isn't enough

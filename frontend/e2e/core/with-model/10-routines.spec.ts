@@ -143,6 +143,8 @@ test("PC-14 Wake-ups and waits from every chat are on the page: a click opens it
   if (!(await wanted.count())) await month.getByRole("button", { name: "Next month" }).click();
   await wanted.click();
   await page.getByLabel("Time").fill("07:15");
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Prepare notes for the design review");
+  await page.getByRole("textbox", { name: "Does" }).fill("Prepare notes for the design review, with what changed since the last one");
   await both(page, "PC-14-edit");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByTestId("routine-edit")).toHaveCount(0);
@@ -172,6 +174,7 @@ test("PC-17 A chat waits for one mail, says what for, and carries on there when 
   const marker = page.getByTestId("wakeup-marker").filter({ hasText: "Compare the quote" });
   await expect(marker).toContainText("Mail from kite.example");
   await both(page, "PC-17");
+  await marker.getByRole("button", { expanded: false }).click();
   await marker.getByRole("button", { name: /^Cancel/ }).click();
   await marker.getByRole("button", { name: /^Undo/ }).click();
   await expect(marker).toHaveAttribute("data-status", "waiting");

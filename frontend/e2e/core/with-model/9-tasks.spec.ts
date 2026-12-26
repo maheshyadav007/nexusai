@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ask, CONTROL, finished, openCoreHome, people, post, setPreset, settle, shot, signIn } from "../mailbox";
+import { findIn } from "../../find";
 
 // Sections 9 and 10 of docs/CORE_FEATURES.md: tasks Posty does, on the fake model and the made-up
 // mail server. The model only does what a check says ("use tool …"); finding whose answer a mail
@@ -260,6 +261,8 @@ test("PC-42 A time you give starts the task by itself, as one line you can step 
   await expect(inWork(page, SPEND)).toHaveCount(1);
   await shot(page, "PC-42-work");
   await page.goto("/agent/schedules");
+  // Rows go by the time of day, so in the evening it's past the ones that show at first.
+  await findIn(page, "Find a routine", SPEND);
   await expect(page.getByTestId("wakeup").filter({ hasText: SPEND })).toHaveCount(1);
   await shot(page, "PC-42-routines");
   await openTasks(page, SPEND);
@@ -279,6 +282,16 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await inWork(page, SPEND).getByRole("button").click();
   await expect(dock(page).getByTestId("chat-title")).toHaveText(SPEND);
   await both(page, "PC-43-work");
+  // Its run ended, and it hasn't: the day says where the task is.
+  await page.goto("/today");
+  const inDay = page.getByTestId("two-days").getByTestId("day-line").filter({ hasText: SPEND });
+  const more = page.getByTestId("two-days").getByRole("button", { name: /more/ }).last();
+  await expect(page.getByTestId("two-days")).toBeVisible();
+  if (!(await inDay.last().isVisible()) && (await more.isVisible())) await more.click();
+  await expect(inDay.filter({ hasText: "Waiting on you" })).toBeVisible();
+  await expect(inDay.filter({ hasText: "Done" })).toHaveCount(0);
+  await inDay.last().scrollIntoViewIfNeeded();
+  await both(page, "PC-43-today");
   // Where it was asked for, the card has what it found and the two answers.
   await page.goto(`/agent/sessions/${asked}?view=full`);
   await settle(page);

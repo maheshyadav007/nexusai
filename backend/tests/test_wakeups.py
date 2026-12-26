@@ -555,3 +555,38 @@ def test_only_the_latest_of_several_missed_briefs_is_written(
         triggers._start_schedules()
     asked = db().fetch_all("SELECT id FROM trigger_runs WHERE event = 'asked'")[0]["id"]
     assert asked in started
+
+
+@pytest.mark.parametrize(
+    ("purpose", "title"),
+    [
+        ("At 11:00 PM today, create a report about Dana; explain the app.", "Create a report about Dana"),
+        ("Check whether Ravi sent the test plan; if not, draft a nudge.", "Check whether Ravi sent the test plan"),
+        ("Compare the 3 quotes, then tell me", "Compare the 3 quotes"),
+        ("Look for v2.5 in the build mail", "Look for v2.5 in the build mail"),
+        ("Go through " + "every supplier " * 9, "Go through every supplier every supplier every supplier…"),
+    ],
+)  # fmt: skip
+def test_a_title_is_short_even_from_a_long_instruction(purpose: str, title: str) -> None:
+    assert wakeups.short(purpose) == title
+
+
+def test_a_wake_up_has_a_title_apart_from_its_instruction(
+    client: TestClient,  # noqa: F811
+    script: Script,  # noqa: F811
+) -> None:
+    long = "At 9, look through what came from Ravi; compare it with the plan. " + "Be brief. " * 9
+    session = new_session(client)
+    made = make(client, script, session, purpose=long, title="Ravi's plan")
+    assert (made["title"], made["purpose"]) == ("Ravi's plan", long.strip())
+    # From before titles, only the start of the instruction was kept.
+    with db().transaction() as tx:
+        tx.execute(
+            "UPDATE schedules SET title = ? WHERE title = 'Ravi''s plan'",
+            (long[: wakeups.TITLE_LENGTH],),
+        )
+    assert listed(client, session)[0]["title"] == "Look through what came from Ravi"
+    do(client, "wakeups.save", id=made["id"], title="The plan")
+    assert listed(client, session)[0]["title"] == "The plan"
+    do(client, "wakeups.save", id=made["id"], purpose="Ask Ana about it. Say what she said.")
+    assert listed(client, session)[0]["title"] == "Ask Ana about it"

@@ -280,11 +280,15 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         if not (task.needs and _failed(db, task)):
             pulse(ctx, runtime, task, ANSWER)
         return
+    # What such a task found was kept as it found it; its last words since are only that it waits.
+    before = task.needs == STUCK and not task.ready and _their_yes_from_before(ctx, task)
+    if before:
+        task = work.get(ctx, task.id)
     if task.ready or task.needs:
         return
     if waits_for_you(task):
         # What Posty found is what they say yes to, so it stands with the question.
-        said = _last_said(db, task.chat or "")
+        said = "" if before and task.result else _last_said(db, task.chat or "")
         if said:
             work.note(_actor(ctx), task.id, result=said)
         need(ctx, task, task.steps[_current(task)].text)
@@ -320,6 +324,21 @@ def waits_for_you(task: Task) -> bool:
     """Whether the next open step is the person's own yes."""
     step = next((s for s in task.steps if s.state != "done"), None)
     return step is not None and step.waits_for is not None and step.waits_for.on == "you"
+
+
+def _their_yes_from_before(ctx: Context, task: Task) -> bool:
+    """A step that asked for the person's yes before tasks could wait for one (2026-12-26): Posty
+    ran out of things to do at it, and was said to have stopped."""
+    from nexusai.modules.agent import task_setup
+
+    step = next((s for s in task.steps if s.state != "done"), None)
+    if step is None or step.person is not None or step.waits_for is not None:
+        return False
+    if not task_setup.is_their_yes(step.text, task_setup.their_names(ctx)):
+        return False
+    wait = WaitFor(on="you")
+    work.wait_at(_actor(ctx), task.id, step.id, wait, waits.describe(ctx.bus.db, wait))
+    return True
 
 
 def _set_start(ctx: Context, runtime: Any, task: Task, live: list[Any]) -> None:

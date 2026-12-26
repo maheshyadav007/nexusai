@@ -1205,6 +1205,7 @@ def save_wakeup(command: SaveWakeUp, ctx: Context) -> AgentDone:
         command.purpose,
         wakeups.due_at(command.when, None) if command.when is not None else None,
         waits.check(ctx.bus.db, command.waits_for) if command.waits_for is not None else None,
+        command.title,
     )
     return AgentDone()
 
