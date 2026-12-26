@@ -242,7 +242,8 @@ test("PC-45 several that come back together are one curve, each a press away, an
   await back(page).click();
   await reopen(page);
   await expect(returned(page)).toHaveCount(1);
-  expect(await words(page)).toBe(before);
+  // The agents' names come a moment after the page.
+  await expect.poll(() => words(page)).toBe(before);
 });
 
 test("PC-45 a question is answered late, after a reload, while you write in the chat it came to", async ({ page }) => {
