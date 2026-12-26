@@ -5,7 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **Changed**
-- Loom's icon at the top left is now the final one: the woven disc in a thin ring.
+- Loom's icon at the top left is now the final one: the woven disc in a thin ring. The name beside it is drawn with a broad pen, like the left bar's icons.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 ## 2026-12-25
