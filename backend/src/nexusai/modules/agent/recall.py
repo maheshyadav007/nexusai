@@ -73,6 +73,8 @@ BASICS_SHARE = 0.3
 # Given only when the request is about them, what an agent found included; a habit is for offering
 # a routine, never pushed.
 WHEN_NAMED = frozenset({"person", "project", "found"})
+# A word in more rows than this says nothing about which one is meant.
+FEW = 3
 NEVER_PUSHED = frozenset({"habit"})
 NAME = re.compile(r"\b[A-Z][A-Za-z0-9]*")
 DATES = frozenset(name.lower() for name in (*calendar.month_name, *calendar.day_name) if name)
@@ -207,6 +209,16 @@ def named(text: str, row: Row) -> bool:
     return bool(set(words(text)) & (names or set(words(row.text))))
 
 
+def about_it(text: str, row: Row, common: Collection[str]) -> bool:
+    """Whether the request is about a row: it names it, or uses the row's own words that few other
+    rows have ("releases" for "Sam covers releases"). One word is little for a project, whose
+    notes would come with everything near it, so that takes two."""
+    shared = {w for w in set(words(text)) & set(words(row.text)) if len(w) > 2}
+    return named(text, row) or len(shared - DATES - set(common)) >= (
+        2 if _topic(row) == "project" else 1
+    )
+
+
 def _topic(row: Row) -> str:
     return getattr(row, "topic", "")
 
@@ -254,6 +266,9 @@ def rank(
             spent += len(row.text)
             found.facts.append(row)
     given = {row.id for row in found.facts}
+    query = set(words(text))
+    rows_with = Counter(w for row in ordered for w in set(words(row.text)) & query)
+    common = {w for w, count in rows_with.items() if count > FEW}
     # Matched facts first, then the newest of the rest while there's room: a small memory is
     # sent whole, and a large one keeps what fits the input.
     rest = [row for row in ordered if row.id not in set(ids)]
@@ -261,14 +276,13 @@ def rank(
         if row.kind != "fact" or row.id in given or _topic(row) in NEVER_PUSHED:
             continue
         if _topic(row) in WHEN_NAMED and not (
-            row.id in about or row.id in close or named(text, row)
+            row.id in about or row.id in close or about_it(text, row, common)
         ):
             continue
         if spent + len(row.text) > memory.facts_chars:
             continue
         spent += len(row.text)
         found.facts.append(row)
-    query = set(words(text))
     found.matched = sorted(
         {*(w for row in found.facts for w in set(words(row.text)) & query)}
         | {f"sender {who}" for row in found.pushed for who in row.who if wanted and who in wanted}

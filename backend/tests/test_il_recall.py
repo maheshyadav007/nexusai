@@ -172,6 +172,30 @@ def test_a_project_comes_when_named_and_not_otherwise() -> None:
     assert given("The product launch", meaning=["plm"], close=["plm"]) == {"plm"}
 
 
+def test_a_note_comes_for_its_own_words_not_only_for_the_names_in_it() -> None:
+    """Told who covers releases and where the EU tenants run, it said it didn't know, since the
+    question had no name in it (benchmark, 2026-12-26)."""
+    rows = [
+        topical("cover", "Mina Roy is away until May, and Lee Park covers invoices", "person"),
+        topical("where", "The US stores run on server bay-7", "found"),
+        topical("template", "Use the offer template: https://wiki.example/offer", "found"),
+        topical("shop", "Webshop: the new checkout goes live with Ana", "project"),
+        *(topical(f"n{n}", f"Kim keeps list {n} of suppliers", "person") for n in range(5)),
+    ]
+
+    def given(text: str) -> set[Any]:
+        return {r.id for r in recall.rank(rows, text, None, MEMORY).facts}
+
+    assert given("Who do I ask about invoices this month?") == {"cover"}
+    assert given("Which server are our American stores on?") == {"where"}
+    # The first word of a sentence isn't a name that has to be said.
+    assert given("I'm writing an offer. What do I start from?") == {"template"}
+    # A project takes more than one word, and a word many notes have brings none.
+    assert given("Is the checkout broken?") == set()
+    assert given("When does the new checkout go out?") == {"shop"}
+    assert given("Is there a list of suppliers?") == set()
+
+
 def test_a_persons_note_comes_with_mail_from_them() -> None:
     note = topical("ravi", "Is their manager", "person")
     note.who = ["ravi@x.com"]

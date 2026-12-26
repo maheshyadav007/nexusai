@@ -39,7 +39,7 @@ Once a day, at 02:00 unless they chose another time, or when the app is next ope
 
 ## What a run is given
 
-Who the person is and how they like things done go into every run first. A project or a person comes when the request is about them. The rest is found by words and meaning, and `read_memory` finds more.
+Who the person is and how they like things done go into every run first. A project or a person comes when the request is about them: it names them, or uses words of the note that few others have (two for a project). The rest is found by words and meaning, and `read_memory` finds more.
 
 For each message the person types, their documents are searched at the same time, and up to five that stand out are given by name, date and one line. An attachment is given by name only, and never when its mail is kept from the AI. Nothing is given when nothing stands out.
 
