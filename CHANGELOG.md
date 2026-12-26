@@ -26,6 +26,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The button for the left bar has a new, softer drawing.
 - Loom's icon at the top left is now the final one: the woven disc in a thin ring. The name beside it is drawn with a broad pen, like the left bar's icons.
 - What Posty sends ChatGPT now starts the same way each time, with the time, your day and the task at the end, so ChatGPT can reuse more of what it has already read.
+- Posty's calls in one chat now go to the same place at ChatGPT, so more of what it has already read is reused. That uses less of your plan.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
