@@ -1399,7 +1399,7 @@ class SessionRuntime:
         elif engine == "session" and (letters := prepared.layer(self.ctx, session)):
             layers.append(Layer("Messages", letters, fresh=True))
         # Last, because it changes: open tasks, then the time.
-        live = team.live_block(self.db, agent)
+        live = team.live_block(self.db, agent, session)
         layers.append(
             Layer(
                 "This run",

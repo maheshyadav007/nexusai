@@ -2107,12 +2107,16 @@ def roster(ctx: Context, running: Any) -> str:
     return "\n".join(lines) or f"No agents. ({cards.default(db).name} is alone.)"
 
 
-def inbox(db: Database, agent: str) -> str:
+def inbox(db: Database, agent: str, session: str | None = None) -> str:
+    """What's open for this agent. In a chat, what that chat gave or does, and the rest apart: taken
+    for this chat's own, it left work out that another chat had asked for (2026-12-27)."""
     rows = db.fetch_all(
         "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state NOT IN ('verified','rejected','failed','canceled')"
         " ORDER BY id",
         (agent, agent),
     )
+    elsewhere = [r for r in rows if not _in(session, r)]
+    rows = [r for r in rows if _in(session, r)]
     mine = [r for r in rows if r["owner"] == agent]
     given = [r for r in rows if r["assigner"] == agent]
     lines = []
@@ -2133,16 +2137,29 @@ def inbox(db: Database, agent: str) -> str:
             f"- {r['id']} {cards.name(db, r['owner'])} ({r['state']}): {r['objective']}"
             for r in waiting
         ]
+    if elsewhere:
+        lines.append("Other chats' work. It's handled there, and its results don't come here:")
+        lines += [
+            f"- {r['id']} {cards.name(db, r['owner'])} ({r['state']}): {title_of(r)}"
+            for r in elsewhere
+        ]
     return "\n".join(lines) or "Nothing open: no tasks for you, from you, or waiting on you."
 
 
-def live_block(db: Database, agent: str) -> str:
+def _in(session: str | None, row: Any) -> bool:
+    """Whether a chat gave this work or does it. Work that names no chat is everyone's."""
+    chats = {row["assigner_session"], row["owner_session"]} - {None}
+    return session is None or not chats or session in chats
+
+
+def live_block(db: Database, agent: str, session: str | None = None) -> str:
     """The changing part of the team block, sent last so it doesn't break the prompt cache."""
     rows = db.fetch_all(
         "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state IN ('queued','working',"
         "'input_required','blocked','reported','paused','waiting_budget','waiting_event')"
-        " ORDER BY id LIMIT 10",
-        (agent, agent),
+        " AND (? IS NULL OR COALESCE(assigner_session, owner_session) IS NULL"
+        " OR ? IN (assigner_session, owner_session)) ORDER BY id LIMIT 10",
+        (agent, agent, session, session),
     )
     if not rows:
         return ""
@@ -2154,12 +2171,13 @@ def live_block(db: Database, agent: str) -> str:
             " WHERE t.assigner = ? AND t.owner != t.assigner AND c.sender_agent = ?"
             " AND c.kind IN ('note','answer') AND t.state IN ('queued','working','input_required',"
             "'blocked','reported','paused','waiting_budget','waiting_event')"
+            " AND (? IS NULL OR t.assigner_session IS NULL OR t.assigner_session = ?)"
             " ORDER BY c.id DESC LIMIT 5",
-            (agent, PERSON),
+            (agent, PERSON, session, session),
         )[::-1]
     )
     said = f"\nThe person wrote to them directly:\n{told}" if told else ""
-    return "Open tasks:\n" + inbox(db, agent) + said
+    return "Open tasks:\n" + inbox(db, agent, session) + said
 
 
 def listing(ctx: Context, running: Any) -> list[AgentCard]:

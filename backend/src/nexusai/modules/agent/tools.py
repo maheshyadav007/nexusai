@@ -3237,7 +3237,7 @@ def build_tools(
                 (speaker, speaker),
             )
         )
-        return _reads_task(team.inbox(ctx.bus.db, speaker), flagged)
+        return _reads_task(team.inbox(ctx.bus.db, speaker, session), flagged)
 
     def team_assign(
         to: str,
