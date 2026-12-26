@@ -249,6 +249,21 @@ def test_a_room_posty_is_off_in_is_asked_about(
         })  # fmt: skip
 
 
+def test_someone_in_a_room_nothing_can_be_sent_to_is_reached_by_mail(
+    client: TestClient, script: Posty, fake: FakeMail, room: int
+) -> None:
+    """Knowing the rooms, Posty names one for whoever it finds there."""
+    connect(client, fake)
+    know(client, fake, ANA)
+    do(client, "messages.room.set", id=room, reply_where="nexusai")
+    found = set_up(client, script, {
+        "title": "Ask Ana", "done_when": "A yes", "people": [{"name": "Ana", "room": room}],
+        "steps": [{"text": "Ana's yes", "person": "Ana"}],
+    })  # fmt: skip
+    [ana] = found["people"]
+    assert ana["address"] == "ana@example.com" and ana["room"] is None
+
+
 # Files
 
 

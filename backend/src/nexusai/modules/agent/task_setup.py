@@ -186,7 +186,7 @@ def _by_mail(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
     return f"What is {person.name}'s mail address? No mail has it"
 
 
-def _in_room(ctx: Context, person: _Person) -> TaskPersonInput | str:
+def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> TaskPersonInput | str:
     db = ctx.bus.db
     room = int(person.room or 0)
     try:
@@ -195,7 +195,8 @@ def _in_room(ctx: Context, person: _Person) -> TaskPersonInput | str:
         return f"How to reach {person.name}? There's no room {room}"
     name = view.room.name
     if not view.room.can_send or view.room.reply_where != "source":
-        return f"How to reach {person.name}? Messages can't be sent into {name} from here"
+        # Nothing can be sent there, so mail is the way.
+        return _by_mail(ctx, person, said, thread)
     if not waits.posty_on(db, messages_store.get_room(db, room)):
         return (
             f"May I be switched on in {name}, or is mail fine for {person.name}? I'm off there now"
@@ -319,7 +320,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 name=same_one.name, address=same_one.address, room=same_one.room
             )
         elif person.room is not None:
-            found = _in_room(ctx, person)
+            found = _in_room(ctx, person, words, asked.thread_id)
         else:
             found = _by_mail(ctx, person, words, asked.thread_id)
         if isinstance(found, str):
