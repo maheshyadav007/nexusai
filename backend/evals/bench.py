@@ -49,7 +49,7 @@ def play(sample: kinds.Sample, provider: Any = None, *, memory: bool = True, **g
     except (Exception, SystemExit) as error:  # noqa: BLE001
         report = {"checks": [("it ran", False)], "error": repr(error)}
         print(report["error"], flush=True)
-    used = report.get("tokens") or {"calls": 0, "input": 0, "output": 0}
+    used = report.get("tokens") or {"calls": 0, "input": 0, "output": 0, "cached": 0}
     return {
         **report, "name": sample.name, "group": sample.group, "memory": memory, "tokens": used,
         "passed": bool(report["checks"]) and all(held for _, held in report["checks"]),
@@ -82,6 +82,7 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "runs": len(rows), "passed": sum(row["passed"] for row in rows),
         "checks": len(checks), "held": sum(checks), "broke": sum("error" in row for row in rows),
         "tokens": sum(row["tokens"]["input"] + row["tokens"]["output"] for row in rows),
+        "cached": sum(row["tokens"].get("cached", 0) for row in rows),
         "calls": sum(row["tokens"]["calls"] for row in rows),
         "minutes": round(sum(row["seconds"] for row in rows) / 60, 1),
     }  # fmt: skip
@@ -113,11 +114,11 @@ def share(part: int, whole: int) -> str:
 
 def tables(reports: list[dict[str, Any]]) -> str:
     """Every run side by side, then what memory did in each."""
-    out = ["| Set | Model | Work | Passed | Passed every time | Checks held | Tokens | Calls | Minutes |", "|---" * 9 + "|"]  # fmt: skip
+    out = ["| Set | Model | Work | Passed | Passed every time | Checks held | Tokens | Of them cached | Calls | Minutes |", "|---" * 10 + "|"]  # fmt: skip
     for report in reports:
         head = f"| {report['set']} | {report['model']} "
         for name, s in [("All", report["summary"]["all"]), *report["summary"]["groups"].items()]:
-            out.append(f"{head}| {name} | {share(s['passed'], s['runs'])} | {s['steady']}/{s['samples']} | {share(s['held'], s['checks'])} | {s['tokens']:,} | {s['calls']} | {s['minutes']} |")  # fmt: skip
+            out.append(f"{head}| {name} | {share(s['passed'], s['runs'])} | {s['steady']}/{s['samples']} | {share(s['held'], s['checks'])} | {s['tokens']:,} | {s.get('cached', 0):,} | {s['calls']} | {s['minutes']} |")  # fmt: skip
     if broke := sum(report["summary"]["all"]["broke"] for report in reports):
         out += ["", f"{broke} runs broke before the end and count as failed. That's the app or the benchmark, not the model."]  # fmt: skip
     out += ["", "| Set | Model | Memory | Asked again: right | Looks | Tokens | Told earlier: right | Tokens |", "|---" * 8 + "|"]  # fmt: skip

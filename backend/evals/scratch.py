@@ -130,10 +130,11 @@ def used_percent(before: dict[str, float], after: dict[str, float]) -> dict[str,
 def tokens_since(ctx: Context, first_call: int) -> dict[str, int]:
     row = ctx.bus.db.fetch_all(
         "SELECT COUNT(*) AS calls, COALESCE(SUM(input_tokens), 0) AS input,"
-        " COALESCE(SUM(output_tokens), 0) AS output FROM model_calls WHERE id > ?",
+        " COALESCE(SUM(output_tokens), 0) AS output, COALESCE(SUM(cached_tokens), 0) AS cached"
+        " FROM model_calls WHERE id > ?",
         (first_call,),
     )[0]
-    return {"calls": int(row["calls"]), "input": int(row["input"]), "output": int(row["output"])}
+    return {name: int(row[name]) for name in ("calls", "input", "output", "cached")}
 
 
 def last_call(ctx: Context) -> int:

@@ -126,7 +126,7 @@ def _usage(raw: Any) -> Usage | None:
         for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
     )
     wrote = int(raw.get("output_tokens") or 0)
-    return Usage(read, wrote) if read or wrote else None
+    return Usage(read, wrote, raw.get("cache_read_input_tokens")) if read or wrote else None
 
 
 class ClaudeCliProvider:

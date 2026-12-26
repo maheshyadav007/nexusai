@@ -77,6 +77,8 @@ class ModelCallView(BaseModel):
     model: str
     input_tokens: int
     output_tokens: int
+    # The part of the input the server had cached. None: it didn't say.
+    cached_tokens: int | None = None
     layers: list[PromptLayerView]
     status: str
     error: str | None = None
@@ -124,6 +126,8 @@ class UsageRow(BaseModel):
     input_tokens: int
     output_tokens: int
     calls: int
+    # The part of the input the server had cached. None: it didn't say.
+    cached_tokens: int | None = None
 
 
 class RoutineUsage(BaseModel):

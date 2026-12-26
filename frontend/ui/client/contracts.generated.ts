@@ -1926,6 +1926,7 @@ export type Provider = string;
 export type Model = string;
 export type InputTokens = number;
 export type OutputTokens = number;
+export type CachedTokens = number | null;
 export type Layers = PromptLayerView[];
 export type Status6 = string;
 export type Error2 = string | null;
@@ -1945,6 +1946,7 @@ export type Agent1 = string;
 export type InputTokens1 = number;
 export type OutputTokens1 = number;
 export type Calls1 = number;
+export type CachedTokens1 = number | null;
 export type Title1 = string;
 export type Tokens = number;
 export type Today = UsageRow[];
@@ -7837,6 +7839,7 @@ export interface ModelCallView {
   model: Model;
   input_tokens: InputTokens;
   output_tokens: OutputTokens;
+  cached_tokens?: CachedTokens;
   layers: Layers;
   status: Status6;
   error?: Error2;
@@ -7898,6 +7901,7 @@ export interface UsageRow {
   input_tokens: InputTokens1;
   output_tokens: OutputTokens1;
   calls: Calls1;
+  cached_tokens?: CachedTokens1;
   [k: string]: unknown;
 }
 /**
