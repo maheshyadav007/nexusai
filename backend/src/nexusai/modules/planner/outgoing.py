@@ -18,6 +18,7 @@ from nexusai.modules.planner.work import _changed, _edited, work_module
 
 WAITING = "state IN ('ready', 'held', 'failed')"
 UNSENT = "You didn't send it."
+ANSWERED = "They answered before it went out."
 
 
 def keep(ctx: Context, values: dict[str, Any]) -> int:
@@ -129,6 +130,17 @@ def drop_message(command: MessageAction, ctx: Context) -> PlannerDone:
             # Posty works out what that means for the step.
             _edited(ctx, work, found["task"])
     return PlannerDone(id=command.id)
+
+
+def not_needed(ctx: Context, task: int, messages: list[int]) -> None:
+    """Posty takes back what it wrote: the answer came before the person sent it."""
+    with ctx.bus.unit_of_work() as work:
+        for identifier in messages:
+            work.tx.execute(
+                f"UPDATE task_messages SET state = 'dropped', note = ? WHERE id = ? AND {WAITING}",  # noqa: S608
+                (ANSWERED, identifier),
+            )
+        _changed(ctx, work, task)
 
 
 @work_module.query("tasks.prepared")
