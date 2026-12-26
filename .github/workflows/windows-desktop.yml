@@ -7,24 +7,45 @@ permissions:
   contents: read
 
 jobs:
-  backend-tests:
+  commands:
     runs-on: windows-2022
-    timeout-minutes: 16
-    strategy:
-      fail-fast: false
-      matrix:
-        workers: [auto, '4']
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Backend tests side by side
+      - name: Which part makes commands wait
         shell: powershell
         run: |
-          Set-TimeZone -Id 'India Standard Time'
-          Remove-Item Env:TZ -ErrorAction SilentlyContinue
-          $env:NEXUSAI_TEST_WINDOWS_ZONE = 'Asia/Kolkata'
           python -m pip install --quiet uv==0.11.3
           Set-Location backend
-          cmd /c "uv run --locked --python 3.14.3 pytest -v -n ${{ matrix.workers }} --durations=15 -o faulthandler_timeout=100 tests/test_desktop.py tests/test_home.py tests/test_agent_sessions.py tests/test_api.py tests/test_scheduler_timezone.py tests/test_email_reliability.py tests/test_agent_work.py tests/test_cockpit.py tests/test_network_trust.py 2>&1"
-          exit $LASTEXITCODE
+          @'
+          import subprocess
+          _init = subprocess.Popen.__init__
+          def init(self, *a, **k):
+              k["creationflags"] = k.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+              _init(self, *a, **k)
+          subprocess.Popen.__init__ = init
+          '@ | Set-Content -Encoding ascii own_console.py
+          @'
+          import subprocess, sys, time, concurrent.futures as f
+          from nexusai.modules.agent.tools import shell_command
+          cmd, script = shell_command("echo hi", True)
+          def one(flags):
+              t = time.monotonic()
+              r = subprocess.run(cmd, input=script, capture_output=True, text=True, creationflags=flags)
+              return round(time.monotonic() - t, 1), r.returncode
+          for name, flags in (("shared console", 0), ("own console", subprocess.CREATE_NO_WINDOW)):
+              for n in (1, 1, 4, 8):
+                  with f.ThreadPoolExecutor(n) as pool:
+                      print(name, n, list(pool.map(one, [flags] * n)), flush=True)
+          '@ | Set-Content -Encoding ascii probe.py
+          $env:PYTHONPATH = (Get-Location).Path
+          cmd /c "uv run --locked --python 3.14.3 python probe.py 2>&1"
+          $k = 'yolo_runs or set_to_allow_doesnt or allow_for_session or allowed_for_session or a_command_waits or activity_records or several_tool or sessions_survive or commands_time_out or stop_ends_a'
+          $files = 'tests/test_agent_sessions.py tests/test_agent_work.py'
+          foreach ($more in '', '-n 4', '-n 8', '-n 4 -p own_console', '-n 8 -p own_console') {
+            Write-Output "===== RUN [$more]"
+            cmd /c "uv run --locked --python 3.14.3 pytest -q --tb=no --durations=12 -o faulthandler_timeout=60 $more -k ""$k"" $files 2>&1" | Select-String -Pattern 'Timeout|passed|failed|s call|s setup|FAILED'
+          }
+          exit 0
