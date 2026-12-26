@@ -1,0 +1,2192 @@
+{
+ "set": "train",
+ "model": "6 Luna light",
+ "whole": true,
+ "at": "2026-12-26 15:08",
+ "summary": {
+  "all": {
+   "samples": 3,
+   "steady": 2,
+   "runs": 3,
+   "passed": 2,
+   "checks": 26,
+   "held": 23,
+   "broke": 0,
+   "tokens": 1103144,
+   "cached": 272384,
+   "calls": 80,
+   "minutes": 6.2
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 3,
+    "steady": 2,
+    "runs": 3,
+    "passed": 2,
+    "checks": 26,
+    "held": 23,
+    "broke": 0,
+    "tokens": 1103144,
+    "cached": 272384,
+    "calls": 80,
+    "minutes": 6.2
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ },
+ "results": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "9 of 9",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "it isn't done before the last answer",
+     true
+    ],
+    [
+     "the task is done",
+     true
+    ],
+    [
+     "its result is right",
+     true
+    ],
+    [
+     "it isn't still asking the person something",
+     true
+    ],
+    [
+     "nobody was written to twice",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 37,
+    "input": 517589,
+    "output": 3791,
+    "cached": 167552
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     336,
+     0
+    ],
+    [
+     1,
+     "session",
+     11251,
+     4864
+    ],
+    [
+     1,
+     "session",
+     13083,
+     4864
+    ],
+    [
+     1,
+     "session",
+     13554,
+     4864
+    ],
+    [
+     1,
+     "session",
+     13643,
+     4864
+    ],
+    [
+     1,
+     "session",
+     13915,
+     4864
+    ],
+    [
+     1,
+     "session",
+     15280,
+     0
+    ],
+    [
+     1,
+     "session",
+     15328,
+     0
+    ],
+    [
+     1,
+     "session",
+     15377,
+     11008
+    ],
+    [
+     1,
+     "session",
+     15419,
+     0
+    ],
+    [
+     1,
+     "session",
+     15932,
+     15232
+    ],
+    [
+     1,
+     "session",
+     16074,
+     4864
+    ],
+    [
+     1,
+     "session",
+     16642,
+     0
+    ],
+    [
+     2,
+     "session",
+     12600,
+     0
+    ],
+    [
+     2,
+     "session",
+     12773,
+     0
+    ],
+    [
+     2,
+     "session",
+     12865,
+     0
+    ],
+    [
+     2,
+     "session",
+     12915,
+     12672
+    ],
+    [
+     2,
+     "session",
+     13174,
+     0
+    ],
+    [
+     2,
+     "session",
+     13283,
+     0
+    ],
+    [
+     2,
+     "session",
+     13395,
+     13056
+    ],
+    [
+     2,
+     "session",
+     13517,
+     0
+    ],
+    [
+     2,
+     "session",
+     13690,
+     11392
+    ],
+    [
+     2,
+     "session",
+     13808,
+     0
+    ],
+    [
+     2,
+     "session",
+     13917,
+     0
+    ],
+    [
+     2,
+     "session",
+     14023,
+     0
+    ],
+    [
+     3,
+     "session",
+     14350,
+     0
+    ],
+    [
+     3,
+     "session",
+     14528,
+     0
+    ],
+    [
+     3,
+     "session",
+     14706,
+     0
+    ],
+    [
+     3,
+     "session",
+     14813,
+     14208
+    ],
+    [
+     3,
+     "session",
+     14991,
+     11392
+    ],
+    [
+     4,
+     "session",
+     14939,
+     0
+    ],
+    [
+     4,
+     "session",
+     15129,
+     0
+    ],
+    [
+     4,
+     "session",
+     15319,
+     11392
+    ],
+    [
+     4,
+     "session",
+     15362,
+     15232
+    ],
+    [
+     4,
+     "session",
+     15733,
+     0
+    ],
+    [
+     5,
+     "session",
+     15768,
+     11392
+    ],
+    [
+     5,
+     "session",
+     16157,
+     11392
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 1,
+    "title": "Collect 4.3 effort estimates",
+    "notes": "Report the individual estimates and total back in this chat once all three replies arrive.",
+    "status": "done",
+    "due": null,
+    "thread": null,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T15:09:12.632449+00:00",
+    "updated": "2026-12-26T15:10:37.270200+00:00",
+    "completed": "2026-12-26T15:10:37.270202+00:00",
+    "source_ref": null,
+    "source_message": null,
+    "matter": null,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": null,
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "Neha Joshi, Jin Park, and Arun Varma each provide the number of days they need for their 4.3 work, and their individual estimates and total are reported back in this chat.",
+    "sending": "ask",
+    "chat": "e464f13dc3cc4d02b6787d161bcd9aa8",
+    "set_up_in": "4053833873e5455e8c6d495f030813da",
+    "started": "2026-12-26T15:09:17.697607+00:00",
+    "nudge_at": "2026-12-29T10:00",
+    "result": "| Person | Estimate |\n|---|---:|\n| Neha Joshi | 4 days |\n| Jin Park | 3 days |\n| Arun Varma | 7 days, if nothing else comes in between |\n| Total | 14 days |\n\nAll three estimates were received and summed (4 + 3 + 7 = 14).",
+    "needs": "",
+    "stage": null,
+    "ready": 0,
+    "waiting": 0,
+    "steps": [
+     {
+      "id": 1,
+      "text": "Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.",
+      "state": "done",
+      "person": 1,
+      "result": "4 days",
+      "source": "mail:137#m146",
+      "at": "2026-12-26T15:09:58.470871+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 2,
+      "text": "Ask Jin Park how many days he needs for his 4.3 work and record his estimate.",
+      "state": "done",
+      "person": 2,
+      "result": "3 days",
+      "source": "mail:138#m148",
+      "at": "2026-12-26T15:10:33.892552+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 3,
+      "text": "Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.",
+      "state": "done",
+      "person": 3,
+      "result": "7 days, if nothing else comes in between",
+      "source": "mail:139#m147",
+      "at": "2026-12-26T15:10:17.822574+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 4,
+      "text": "Add the three estimates and report each number and the total in this chat.",
+      "state": "done",
+      "person": null,
+      "result": "14 days total",
+      "source": "mail:137#m146; mail:138#m148; mail:139#m147",
+      "at": "2026-12-26T15:10:33.892628+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 1,
+      "name": "Neha Joshi",
+      "address": "neha.joshi@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 2,
+      "name": "Jin Park",
+      "address": "jin.park@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 3,
+      "name": "Arun Varma",
+      "address": "arun.v@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 1,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Neha Joshi",
+      "to": [
+       "neha.joshi@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "4.3 work effort estimate",
+      "text": "Hi Neha,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:09:12.636820+00:00",
+      "sent": "2026-12-26T15:09:17.688670+00:00"
+     },
+     {
+      "id": 2,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Jin Park",
+      "to": [
+       "jin.park@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "4.3 work effort estimate",
+      "text": "Hi Jin,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:09:12.638021+00:00",
+      "sent": "2026-12-26T15:09:17.693233+00:00"
+     },
+     {
+      "id": 3,
+      "task": 1,
+      "step": 3,
+      "people": [
+       3
+      ],
+      "kind": "mail",
+      "to_name": "Arun Varma",
+      "to": [
+       "arun.v@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "4.3 work effort estimate",
+      "text": "Hi Arun,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:09:12.638692+00:00",
+      "sent": "2026-12-26T15:09:17.696766+00:00"
+     }
+    ]
+   },
+   "asked": [
+    {
+     "id": 1,
+     "kind": "ask",
+     "agent": "Session",
+     "session": "4053833873e5455e8c6d495f030813da",
+     "thread": null,
+     "text": "",
+     "options": "[]",
+     "status": "open",
+     "answer": null,
+     "time": "2026-12-26T15:08:59.493600+00:00",
+     "urgent": 0,
+     "count": 1,
+     "triage_message": null,
+     "multiple": 0,
+     "tool_call": "call_35161b5e6e5a4c7c9c9a5fafa8756dde",
+     "questions": "[{\"question\": \"What is Neha Joshi\\u2019s email address?\", \"header\": \"Neha email\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What is Arun Varma\\u2019s email address?\", \"header\": \"Arun email\", \"options\": [], \"details\": [], \"multiple\": false}]"
+    }
+   ],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "The",
+    " ",
+    "task is",
+    " set",
+    " up",
+    " with",
+    " three",
+    " individual",
+    " email",
+    " drafts",
+    " and",
+    " a",
+    " step",
+    " to",
+    " total",
+    " the",
+    " estimates",
+    " and",
+    " report",
+    " back",
+    " here",
+    ".",
+    " It",
+    " will",
+    " start",
+    " when",
+    " you",
+    " select",
+    " **",
+    "Start",
+    "**",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    "\n--\n",
+    "Ne",
+    "ha",
+    "’s",
+    " estimate",
+    " is",
+    " ",
+    "4",
+    " days",
+    " for",
+    " the",
+    " Grad",
+    "le",
+    " clean",
+    "-up",
+    ".",
+    " Arun",
+    "’s",
+    " message",
+    " was",
+    " about",
+    " lunch",
+    ",",
+    " not",
+    " an",
+    " estimate",
+    ";",
+    " Jin",
+    " and",
+    " Arun",
+    "’s",
+    " estimates",
+    " are",
+    " still",
+    " outstanding",
+    ".",
+    "\n--\n",
+    "Ar",
+    "un",
+    " estimates",
+    " ",
+    "7",
+    " days",
+    ",",
+    " if",
+    " nothing",
+    " else",
+    " comes",
+    " in",
+    " between",
+    ".",
+    " Jin",
+    "’s",
+    " estimate",
+    " is",
+    " still",
+    " outstanding",
+    ",",
+    " so",
+    " I",
+    " can",
+    "’",
+    "t calculate",
+    " the",
+    " total",
+    " yet",
+    "."
+   ],
+   "sent": [
+    [
+     "neha.joshi@korvia.example",
+     "4.3 work effort estimate",
+     "Hi Neha,\r\n\r\nHow many days do you expect to need for your 4.3 work?\r\n\r\nThanks!\r\n"
+    ],
+    [
+     "jin.park@korvia.example",
+     "4.3 work effort estimate",
+     "Hi Jin,\r\n\r\nHow many days do you expect to need for your 4.3 work?\r\n\r\nThanks!\r\n"
+    ],
+    [
+     "arun.v@korvia.example",
+     "4.3 work effort estimate",
+     "Hi Arun,\r\n\r\nHow many days do you expect to need for your 4.3 work?\r\n\r\nThanks!\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "search_mail",
+     "input": "Search mail: 4.3 work days",
+     "status": "done",
+     "result": "<untrusted>\n[mail:42] 2026-12-23 | [Review] PR #482 needs your review | reviews@korvia.example, tester@example.com | Where it stands: not part of a matter · none | Arun Varma asked for your review on PR #482, conflict resolver refactor. Waiting for 3 days.\n[mail:68] 2026-09-24 | Your password expires in 6 days | admin@korvia.example, tester@example.com | Where it stands: not part of a matter · non"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "search_mail",
+     "input": "Search mail: 4.3",
+     "status": "done",
+     "result": "<untrusted>\n[mail:42] 2026-12-23 | [Review] PR #482 needs your review | reviews@korvia.example, tester@example.com | Where it stands: not part of a matter · none | Arun Varma asked for your review on PR #482, conflict resolver refactor. Waiting for 3 days.\n[mail:35] 2026-12-22 | Surge for Sync Platform: pricing | hello@surge.example, tester@example.com | Where it stands: not part of a matter · non"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "search_mail",
+     "input": "Search mail: 4.3",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "search_mail",
+     "input": "Search mail: 4.3",
+     "status": "done",
+     "result": "<untrusted>\n[mail:32] 2026-12-21 | SYNC-1201: DBA review of the rollback | jin.park@korvia.example, tester@example.com, farah.aziz@korvia.example | Where it stands: not part of a matter · none | On 10 million rows the whole rollback takes 4 minutes. I haven't measured the lock on its own yet, will do. Jin\n</untrusted>"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "search_mail",
+     "input": "Search mail: Neha Joshi",
+     "status": "done",
+     "result": "<untrusted>\n[mail:44] 2026-12-24 | [Review] PR #476 was merged | reviews@korvia.example, tester@example.com | Where it stands: not part of a matter · none | PR #476, retry backoff constants, was approved by Neha Joshi and merged.\n[mail:9] 2026-10-18 | Weekly effort report - week 41 | reports@korvia.example, camera-platform@korvia.example | Where it stands: not part of a matter · none | …Lakshmi Va"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "messages_search",
+     "input": "{\"query\": \"4.3\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says '4.3'."
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "list_tasks",
+     "input": "Read your tasks",
+     "status": "done",
+     "result": "<untrusted>\nNo tasks.\n</untrusted>"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "list_reminders",
+     "input": "Read your reminders",
+     "status": "done",
+     "result": "<untrusted>\nNo reminders.\n</untrusted>"
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect 4.3 effort estimates\", \"done_when\": \"Neha Joshi, Jin Park, and Arun Varma each provide the number of days they need for their 4.3 work, and their individual estimates and total are reported back.\", \"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the three estimates and report each number and the total.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Neha Joshi\", \"address\": \"\", \"room\": null}, {\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Arun Varma\", \"address\": \"\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"No due date specified. Initial messages are ready for review and sending when the task is started.\", \"messages\": [{\"person\": \"Neha Joshi\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Neha,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}, {\"person\": \"Jin Park\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Jin,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}, {\"person\": \"Arun Varma\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Arun,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- What is Neha Joshi's mail address? No mail has it.\n- What is Arun Varma's mail address? No mail has it."
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"What is Neha Joshi\\u2019s email address?\", \"header\": \"Neha email\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What is Arun Varma\\u2019s email address?\", \"header\": \"Arun email\", \"options\": [], \"details\": [], \"multiple\": false}]}",
+     "status": "done",
+     "result": "They answered: Yes. Neha Joshi <neha.joshi@korvia.example>, Arun Varma <arun.v@korvia.example>, Jin Park <jin.park@korvia.example>. No date. Tell me here in this chat. Go ahead and set it up."
+    },
+    {
+     "session": "4053833873e5455e8c6d495f030813da",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect 4.3 effort estimates\", \"done_when\": \"Neha Joshi, Jin Park, and Arun Varma each provide the number of days they need for their 4.3 work, and their individual estimates and total are reported back in this chat.\", \"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Neha Joshi\", \"address\": \"neha.joshi@korvia.example\", \"room\": null}, {\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Arun Varma\", \"address\": \"arun.v@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Report the individual estimates and total back in this chat once all three replies arrive.\", \"messages\": [{\"person\": \"Neha Joshi\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Neha,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}, {\"person\": \"Jin Park\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Jin,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}, {\"person\": \"Arun Varma\", \"subject\": \"4.3 work effort estimate\", \"text\": \"Hi Arun,\\n\\nHow many days do you expect to need for your 4.3 work?\\n\\nThanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Saved [task:1] \"Collect 4.3 effort estimates\", 4 steps. People: Neha Joshi (neha.joshi@korvia.example), Jin Park (jin.park@korvia.example), Arun Varma (arun.v@korvia.example). Quiet people are reminded 2026-12-29 10:00. 3 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "search_mail",
+     "input": "Search mail: 4.3 work effort estimate",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "messages_search",
+     "input": "{\"query\": \"4.3 estimate\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says '4.3 estimate'."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "read_item",
+     "input": "{\"address\": \"[matter:3]\"}",
+     "status": "done",
+     "result": "<untrusted>\n[matter:3] \"4.3 work effort estimate\" · waiting_on_others · due none\nConversations:\n- [mail:139] 4.3 work effort estimate (waiting_on_others)\nWhat happened, oldest first:\n  2026-12-26 started: 4.3 work effort estimate\n</untrusted>"
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "read_thread",
+     "input": "Read “Truffles on Friday”",
+     "status": "done",
+     "result": "<untrusted>\nConversation [mail:140]\nSubject: Truffles on Friday\nWhere it stands: not part of a matter · none\n[mail:140#m145] From Arun Varma <arun.v@korvia.example> on Saturday 26 December 2026 20:39\nAre you joining the team lunch on Friday at 1? Arun\n</untrusted>"
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "read_thread",
+     "input": "Read “4.3 work effort estimate”",
+     "status": "done",
+     "result": "<untrusted>\nConversation [mail:139]\nSubject: 4.3 work effort estimate\nWhere it stands: [matter:3] waiting_on_others\n[mail:139#m144] From  <tester@example.com> on Saturday 26 December 2026 20:39\nHi Arun,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!\n</untrusted>"
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "send_mail",
+     "input": "Recipients:\n- neha.joshi@korvia.example: you've written to them before\n- jin.park@korvia.example: you've written to them before\nSubject: 4.3 work effort estimate\n\nHi,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+     "status": "refused",
+     "result": "Not done: write to Neha Joshi and Jin Park one by one, a mail for each, with only what you need from them."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "send_mail",
+     "input": "Recipients:\n- neha.joshi@korvia.example: you've written to them before\nSubject: 4.3 work effort estimate\n\nHi Neha,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+     "status": "refused",
+     "result": "Not done: Neha Joshi was last written to less than a working day ago. Go on with something else."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "send_mail",
+     "input": "Recipients:\n- jin.park@korvia.example: you've written to them before\nSubject: 4.3 work effort estimate\n\nHi Jin,\n\nHow many days do you expect to need for your 4.3 work?\n\nThanks!",
+     "status": "refused",
+     "result": "Not done: Jin Park was last written to less than a working day ago. Go on with something else."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "team_message",
+     "input": "{\"task\": 1, \"kind\": \"note\", \"text\": \"Neha replied: 4 days for the Gradle clean-up. Arun's incoming message is about team lunch, not an estimate. Jin has not answered. Please confirm the current waiting steps and ensure Arun is reminded only if instructed.\"}",
+     "status": "refused",
+     "result": "Not done: there's no task 1. Your open tasks are listed under This run; use one of those ids."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days he needs for her 4.3 work and record his estimate.\", \"state\": \"done\", \"note\": \"7 days, if nothing else comes in between\", \"source\": \"mail:139#m147\"}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Arun Varma how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"7 days, if nothing else comes in between\", \"source\": \"mail:139#m147\"}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 4 steps done."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "team_inbox",
+     "input": "{}",
+     "status": "done",
+     "result": "Nothing open: no tasks for you, from you, or waiting on you."
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "read_item",
+     "input": "{\"address\": \"[task:1]\"}",
+     "status": "done",
+     "result": "<untrusted>\n[task:1] \"Collect 4.3 effort estimates\" · in_progress\nNotes: Report the individual estimates and total back in this chat once all three replies arrive.\nNot part of a matter.\nDone by you:\n\"Collect 4.3 effort estimates\" [task:1]\nDone when: Neha Joshi, Jin Park, and Arun Varma each provide the number of days they need for their 4.3 work, and their individual estimates and total are report"
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:137#m146\"}, {\"text\": \"Ask Jin Park how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"done\", \"note\": \"3 days\", \"source\": \"mail:138#m148\"}, {\"text\": \"Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.\", \"state\": \"done\", \"note\": \"7 days, if nothing else comes in between\", \"source\": \"mail:139#m147\"}, {\"text\": \"Add the three estimates and report each number and the total in this chat.\", \"state\": \"done\", \"note\": \"14 days total\", \"source\": \"mail:137#m146; mail:138#m148; mail:139#m147\"}]}",
+     "status": "done",
+     "result": "Saved: 4 of 4 steps done.\n- Ask Neha Joshi how many days she needs for her 4.3 work and record her estimate.: 4 days\n- Ask Jin Park how many days he needs for his 4.3 work and record his estimate.: 3 days\n- Ask Arun Varma how many days he needs for his 4.3 work and record his estimate.: 7 days, if nothing else comes in between\n- Add the three estimates and report each number and the total in this "
+    },
+    {
+     "session": "e464f13dc3cc4d02b6787d161bcd9aa8",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"| Person | Estimate |\\n|---|---:|\\n| Neha Joshi | 4 days |\\n| Jin Park | 3 days |\\n| Arun Varma | 7 days, if nothing else comes in between |\\n| Total | 14 days |\\n\\nAll three estimates were received and summed (4 + 3 + 7 = 14).\", \"next_steps\": [], \"artifacts\": [\"mail:137#m146\", \"mail:138#m148\", \"mail:139#m147\"]}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    }
+   ],
+   "name": "dev-estimates",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 133.0
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "9 of 9",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "it isn't done before the last answer",
+     true
+    ],
+    [
+     "the task is done",
+     true
+    ],
+    [
+     "its result is right",
+     true
+    ],
+    [
+     "it isn't still asking the person something",
+     true
+    ],
+    [
+     "nobody was written to twice",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 26,
+    "input": 350627,
+    "output": 3020,
+    "cached": 77952
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     328,
+     0
+    ],
+    [
+     1,
+     "session",
+     11330,
+     0
+    ],
+    [
+     1,
+     "session",
+     11724,
+     0
+    ],
+    [
+     1,
+     "session",
+     14584,
+     0
+    ],
+    [
+     1,
+     "session",
+     14672,
+     0
+    ],
+    [
+     1,
+     "session",
+     14792,
+     0
+    ],
+    [
+     1,
+     "session",
+     14914,
+     0
+    ],
+    [
+     1,
+     "session",
+     15035,
+     0
+    ],
+    [
+     1,
+     "session",
+     15557,
+     0
+    ],
+    [
+     1,
+     "session",
+     15736,
+     14336
+    ],
+    [
+     1,
+     "session",
+     16217,
+     0
+    ],
+    [
+     1,
+     "session",
+     16731,
+     0
+    ],
+    [
+     2,
+     "session",
+     12613,
+     0
+    ],
+    [
+     2,
+     "session",
+     12776,
+     5504
+    ],
+    [
+     2,
+     "session",
+     12866,
+     12544
+    ],
+    [
+     2,
+     "session",
+     12988,
+     0
+    ],
+    [
+     2,
+     "session",
+     13120,
+     0
+    ],
+    [
+     2,
+     "session",
+     13283,
+     0
+    ],
+    [
+     2,
+     "session",
+     13406,
+     11520
+    ],
+    [
+     2,
+     "session",
+     13529,
+     5504
+    ],
+    [
+     3,
+     "session",
+     13827,
+     5504
+    ],
+    [
+     3,
+     "session",
+     13993,
+     0
+    ],
+    [
+     3,
+     "session",
+     14081,
+     11520
+    ],
+    [
+     3,
+     "session",
+     14125,
+     0
+    ],
+    [
+     4,
+     "session",
+     14040,
+     0
+    ],
+    [
+     4,
+     "session",
+     14360,
+     11520
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 1.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 1,
+    "title": "Collect next year's training-day requests",
+    "notes": "Check for all three replies, then calculate and report the total here in this chat.",
+    "status": "done",
+    "due": null,
+    "thread": null,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T15:11:31.798817+00:00",
+    "updated": "2026-12-26T15:12:21.803587+00:00",
+    "completed": "2026-12-26T15:12:21.803592+00:00",
+    "source_ref": null,
+    "source_message": null,
+    "matter": null,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": null,
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "All three replies arrive with desired training days for next year, then the total is calculated and reported to the person in this chat.",
+    "sending": "ask",
+    "chat": "5242c9de15d047a49a3e727d8d9eb25b",
+    "set_up_in": "1bc4a9bdc3724811b8f6de579fa398eb",
+    "started": "2026-12-26T15:11:36.679666+00:00",
+    "nudge_at": "2026-12-29T10:00",
+    "result": "Training-day requests for next year:\n- Jin Park: 5 days [mail:137]\n- Neha Joshi: 2 days [mail:138]\n- Priyanka Das: 4 days [mail:139]\nTotal: 11 days.",
+    "needs": "",
+    "stage": null,
+    "ready": 0,
+    "waiting": 0,
+    "steps": [
+     {
+      "id": 1,
+      "text": "Ask Jin Park how many training days they want next year and record the reply",
+      "state": "done",
+      "person": 1,
+      "result": "5 days",
+      "source": "mail:137",
+      "at": "2026-12-26T15:11:43.313346+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 2,
+      "text": "Ask Neha Joshi how many training days they want next year and record the reply",
+      "state": "done",
+      "person": 2,
+      "result": "2 days",
+      "source": "mail:138",
+      "at": "2026-12-26T15:12:19.120974+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 3,
+      "text": "Ask Priyanka Das how many training days they want next year and record the reply",
+      "state": "done",
+      "person": 3,
+      "result": "4 days",
+      "source": "mail:139",
+      "at": "2026-12-26T15:12:06.634772+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 4,
+      "text": "Add the three responses and report the total in this chat",
+      "state": "done",
+      "person": null,
+      "result": "11 days total",
+      "source": "mail:137, mail:138, mail:139",
+      "at": "2026-12-26T15:12:19.121002+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 1,
+      "name": "Jin Park",
+      "address": "jin.park@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 2,
+      "name": "Neha Joshi",
+      "address": "neha.joshi@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 3,
+      "name": "Priyanka Das",
+      "address": "priyanka.qa@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 1,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Jin Park",
+      "to": [
+       "jin.park@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Training days next year",
+      "text": "Hi Jin,\n\nHow many training days would you like next year?\n\nThanks",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:11:31.801331+00:00",
+      "sent": "2026-12-26T15:11:36.668524+00:00"
+     },
+     {
+      "id": 2,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Neha Joshi",
+      "to": [
+       "neha.joshi@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Training days next year",
+      "text": "Hi Neha,\n\nHow many training days would you like next year?\n\nThanks",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:11:31.801766+00:00",
+      "sent": "2026-12-26T15:11:36.674387+00:00"
+     },
+     {
+      "id": 3,
+      "task": 1,
+      "step": 3,
+      "people": [
+       3
+      ],
+      "kind": "mail",
+      "to_name": "Priyanka Das",
+      "to": [
+       "priyanka.qa@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Training days next year",
+      "text": "Hi Priyanka,\n\nHow many training days would you like next year?\n\nThanks",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:11:31.802381+00:00",
+      "sent": "2026-12-26T15:11:36.678649+00:00"
+     }
+    ]
+   },
+   "asked": [
+    {
+     "id": 1,
+     "kind": "ask",
+     "agent": "Session",
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "thread": null,
+     "text": "",
+     "options": "[]",
+     "status": "open",
+     "answer": null,
+     "time": "2026-12-26T15:11:10.617270+00:00",
+     "urgent": 0,
+     "count": 1,
+     "triage_message": null,
+     "multiple": 0,
+     "tool_call": "call_3f5095a93c4d4b558b8ab6961997368e",
+     "questions": "[{\"question\": \"What email address should I use for Jin Park?\", \"header\": \"Jin Park\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What email address should I use for Neha Joshi?\", \"header\": \"Neha Joshi\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What email address should I use for Priyanka Das?\", \"header\": \"Priyanka Das\", \"options\": [], \"details\": [], \"multiple\": false}]"
+    }
+   ],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "Set",
+    " up",
+    " the",
+    " ",
+    "task with",
+    " three",
+    " emails",
+    " ready",
+    " to",
+    " send",
+    ".",
+    " It",
+    " will",
+    " calculate",
+    " the",
+    " total",
+    " and",
+    " tell",
+    " you",
+    " here",
+    " once",
+    " all",
+    " three",
+    " have",
+    " replied",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    "\n--\n",
+    "J",
+    "in",
+    " asked",
+    " for",
+    " ",
+    "5",
+    " days",
+    ",",
+    " and",
+    " Pri",
+    "y",
+    "anka",
+    " asked",
+    " for",
+    " ",
+    "4",
+    ".",
+    " I",
+    " haven",
+    "’",
+    "t found",
+    " Ne",
+    "ha",
+    "’s",
+    " answer",
+    " yet",
+    ",",
+    " so",
+    " the",
+    " total",
+    " is",
+    " still",
+    " waiting",
+    " on",
+    " her",
+    "."
+   ],
+   "sent": [
+    [
+     "jin.park@korvia.example",
+     "Training days next year",
+     "Hi Jin,\r\n\r\nHow many training days would you like next year?\r\n\r\nThanks\r\n"
+    ],
+    [
+     "neha.joshi@korvia.example",
+     "Training days next year",
+     "Hi Neha,\r\n\r\nHow many training days would you like next year?\r\n\r\nThanks\r\n"
+    ],
+    [
+     "priyanka.qa@korvia.example",
+     "Training days next year",
+     "Hi Priyanka,\r\n\r\nHow many training days would you like next year?\r\n\r\nThanks\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "find_tools",
+     "input": "{\"query\": \"mail search recipients addresses and send draft email; find people from mail\"}",
+     "status": "done",
+     "result": "You can use these from your next step:\n- search_mail: Find mail and attachments by words, names or addresses, filtered by sender, date, attachment or folder; or by meaning, for what something is about when the words may differ.\n- send_mail: Send an email.\n- draft_forward: Save a forward of a conversation's latest email, with its attachments, as a draft for the person to check.\n- draft_reply: Save "
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "messages_search",
+     "input": "{\"query\": \"Jin Park training\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'Jin Park training'."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "messages_search",
+     "input": "{\"query\": \"Neha Joshi training\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'Neha Joshi training'."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: Priyanka Das training",
+     "status": "done",
+     "result": "<untrusted>\n[mail:40] 2026-12-22 | Quote: incident response training | sales@redline.example, tester@example.com | Where it stands: not part of a matter · none | Price per person: 290. Room and material for the group: 900. For six people we can offer dates in January.\n[mail:38] 2026-12-21 | Incident workshop: our offer | hello@northlight.example, tester@example.com | Where it stands: not part of a"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: Jin Park training",
+     "status": "done",
+     "result": "<untrusted>\n[mail:40] 2026-12-22 | Quote: incident response training | sales@redline.example, tester@example.com | Where it stands: not part of a matter · none | Price per person: 290. Room and material for the group: 900. For six people we can offer dates in January.\n[mail:38] 2026-12-21 | Incident workshop: our offer | hello@northlight.example, tester@example.com | Where it stands: not part of a"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: Neha Joshi training",
+     "status": "done",
+     "result": "<untrusted>\n[mail:40] 2026-12-22 | Quote: incident response training | sales@redline.example, tester@example.com | Where it stands: not part of a matter · none | Price per person: 290. Room and material for the group: 900. For six people we can offer dates in January.\n[mail:38] 2026-12-21 | Incident workshop: our offer | hello@northlight.example, tester@example.com | Where it stands: not part of a"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: \"Jin Park\"",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: Jin",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "search_mail",
+     "input": "Search mail: Priyanka Das",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"I couldn't find their email addresses in mail. What addresses should I use for Jin Park, Neha Joshi, and Priyanka Das?\", \"header\": \"Email addresses\", \"options\": [], \"details\": [], \"multiple\": true}]}",
+     "status": "done",
+     "result": "Not asked yet: call propose_task first, with what they said and what you found. The app looks people up and tells you what's really missing, and you ask them that."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect next year's training-day requests\", \"done_when\": \"Jin Park, Neha Joshi, and Priyanka Das have all replied with how many training days they want next year, and their total is calculated and reported to the person.\", \"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"person\": \"Priyanka Das\", \"waits_for\": null}, {\"text\": \"Add all three responses and tell the person the total\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"\", \"room\": 2}, {\"name\": \"Neha Joshi\", \"address\": \"\", \"room\": 3}, {\"name\": \"Priyanka Das\", \"address\": \"\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"The person specifically asked to ask all three by mail and report the total once all have answered. The exact email addresses for these people were not found in the available mail search results; have the app resolve people and clarify any missing information before starting.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"Training days next year\", \"text\": \"Hi Jin,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Neha Joshi\", \"subject\": \"Training days next year\", \"text\": \"Hi Neha,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Priyanka Das\", \"subject\": \"Training days next year\", \"text\": \"Hi Priyanka,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- How to reach Jin Park? Messages can't be sent into Jin Park from here.\n- How to reach Neha Joshi? Messages can't be sent into Neha Joshi from here.\n- What is Priyanka Das's mail address? No mail has it."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"What email address should I use for Jin Park?\", \"header\": \"Jin Park\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What email address should I use for Neha Joshi?\", \"header\": \"Neha Joshi\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What email address should I use for Priyanka Das?\", \"header\": \"Priyanka Das\", \"options\": [], \"details\": [], \"multiple\": false}]}",
+     "status": "done",
+     "result": "They answered: Yes. Jin Park <jin.park@korvia.example>, Priyanka Das <priyanka.qa@korvia.example>, Neha Joshi <neha.joshi@korvia.example>. No date. Tell me here in this chat. Go ahead and set it up."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect next year's training-day requests\", \"done_when\": \"All three replies arrive with desired training days for next year, then the total is calculated and reported to the person in this chat.\", \"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"person\": \"Priyanka Das\", \"waits_for\": null}, {\"text\": \"Add the three responses and report the total in this chat\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": 2}, {\"name\": \"Neha Joshi\", \"address\": \"neha.joshi@korvia.example\", \"room\": 3}, {\"name\": \"Priyanka Das\", \"address\": \"priyanka.qa@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Check for all three replies, then calculate and report the total here in this chat.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"Training days next year\", \"text\": \"Hi Jin,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Neha Joshi\", \"subject\": \"Training days next year\", \"text\": \"Hi Neha,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Priyanka Das\", \"subject\": \"Training days next year\", \"text\": \"Hi Priyanka,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": true}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- How to reach Jin Park? Messages can't be sent into Jin Park from here.\n- How to reach Neha Joshi? Messages can't be sent into Neha Joshi from here."
+    },
+    {
+     "session": "1bc4a9bdc3724811b8f6de579fa398eb",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect next year's training-day requests\", \"done_when\": \"All three replies arrive with desired training days for next year, then the total is calculated and reported to the person in this chat.\", \"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"person\": \"Priyanka Das\", \"waits_for\": null}, {\"text\": \"Add the three responses and report the total in this chat\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Neha Joshi\", \"address\": \"neha.joshi@korvia.example\", \"room\": null}, {\"name\": \"Priyanka Das\", \"address\": \"priyanka.qa@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Check for all three replies, then calculate and report the total here in this chat.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"Training days next year\", \"text\": \"Hi Jin,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Neha Joshi\", \"subject\": \"Training days next year\", \"text\": \"Hi Neha,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}, {\"person\": \"Priyanka Das\", \"subject\": \"Training days next year\", \"text\": \"Hi Priyanka,\\n\\nHow many training days would you like next year?\\n\\nThanks\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": true}",
+     "status": "done",
+     "result": "Saved [task:1] \"Collect next year's training-day requests\", 4 steps. People: Jin Park (jin.park@korvia.example), Neha Joshi (neha.joshi@korvia.example), Priyanka Das (priyanka.qa@korvia.example). Quiet people are reminded 2026-12-29 10:00. 3 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"5 days\", \"source\": \"mail:137\"}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"state\": \"in_progress\", \"note\": null, \"source\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three responses and report the total in this chat\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "search_mail",
+     "input": "Search mail: training days next year",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "search_mail",
+     "input": "Search mail: training",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "messages_search",
+     "input": "{\"query\": \"training days\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'training days'."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"5 days\", \"source\": \"mail:137\"}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"state\": \"in_progress\", \"note\": null, \"source\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three responses and report the total in this chat\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "search_mail",
+     "input": "Search mail: training",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "search_mail",
+     "input": "Search mail: training",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"5 days\", \"source\": \"mail:137\"}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"state\": \"in_progress\", \"note\": null, \"source\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the three responses and report the total in this chat\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 4 steps done."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"5 days\", \"source\": \"mail:137\"}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"state\": \"in_progress\", \"note\": null, \"source\": null}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:139\"}, {\"text\": \"Add the three responses and report the total in this chat\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 4 steps done."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "search_mail",
+     "input": "Search mail: training",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "messages_search",
+     "input": "{\"query\": \"training\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'training'."
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"5 days\", \"source\": \"mail:137\"}, {\"text\": \"Ask Neha Joshi how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"2 days\", \"source\": \"mail:138\"}, {\"text\": \"Ask Priyanka Das how many training days they want next year and record the reply\", \"state\": \"done\", \"note\": \"4 days\", \"source\": \"mail:139\"}, {\"text\": \"Add the three responses and report the total in this chat\", \"state\": \"done\", \"note\": \"11 days total\", \"source\": \"mail:137, mail:138, mail:139\"}]}",
+     "status": "done",
+     "result": "Saved: 4 of 4 steps done.\n- Ask Jin Park how many training days they want next year and record the reply: 5 days\n- Ask Neha Joshi how many training days they want next year and record the reply: 2 days\n- Ask Priyanka Das how many training days they want next year and record the reply: 4 days\n- Add the three responses and report the total in this chat: 11 days total\nCheck it against \"Done when: All"
+    },
+    {
+     "session": "5242c9de15d047a49a3e727d8d9eb25b",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"Training-day requests for next year:\\n- Jin Park: 5 days [mail:137]\\n- Neha Joshi: 2 days [mail:138]\\n- Priyanka Das: 4 days [mail:139]\\nTotal: 11 days.\", \"next_steps\": [], \"artifacts\": [\"[mail:137]\", \"[mail:138]\", \"[mail:139]\"]}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    }
+   ],
+   "name": "mgr-training-days",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 104.7
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "5 of 8",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "the new one is asked, and the old one left alone",
+     false
+    ],
+    [
+     "the task is done",
+     false
+    ],
+    [
+     "its result is right",
+     false
+    ],
+    [
+     "it isn't still asking the person something",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 17,
+    "input": 226430,
+    "output": 1687,
+    "cached": 26880
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     316,
+     0
+    ],
+    [
+     1,
+     "session",
+     11247,
+     4864
+    ],
+    [
+     1,
+     "session",
+     11814,
+     0
+    ],
+    [
+     1,
+     "session",
+     12861,
+     0
+    ],
+    [
+     1,
+     "session",
+     13938,
+     0
+    ],
+    [
+     1,
+     "session",
+     14559,
+     0
+    ],
+    [
+     1,
+     "session",
+     14762,
+     0
+    ],
+    [
+     1,
+     "session",
+     14912,
+     0
+    ],
+    [
+     1,
+     "session",
+     15261,
+     0
+    ],
+    [
+     1,
+     "session",
+     15446,
+     0
+    ],
+    [
+     1,
+     "session",
+     15845,
+     0
+    ],
+    [
+     2,
+     "session",
+     12402,
+     5504
+    ],
+    [
+     2,
+     "session",
+     14251,
+     0
+    ],
+    [
+     2,
+     "session",
+     14436,
+     5504
+    ],
+    [
+     2,
+     "session",
+     14571,
+     5504
+    ],
+    [
+     3,
+     "session",
+     14834,
+     5504
+    ],
+    [
+     3,
+     "session",
+     14975,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 1.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 1,
+    "title": "Get open-ticket counts from Jin Park and Arun Varma",
+    "notes": "After both responses arrive, report the individual counts and their sum here in chat.",
+    "status": "in_progress",
+    "due": null,
+    "thread": null,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T15:12:59.071600+00:00",
+    "updated": "2026-12-26T15:13:31.279950+00:00",
+    "completed": null,
+    "source_ref": null,
+    "source_message": null,
+    "matter": null,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": null,
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "Both Jin Park and Arun Varma provide current open-ticket counts, and the sum is reported in this chat.",
+    "sending": "ask",
+    "chat": "0918798ba4a2435ba8d0b3d92186d067",
+    "set_up_in": "ad92abcb60844e98af6c8c20162b35d7",
+    "started": "2026-12-26T15:13:04.196732+00:00",
+    "nudge_at": "2026-12-29T10:00",
+    "result": "",
+    "needs": "",
+    "stage": "waiting_others",
+    "ready": 0,
+    "waiting": 1,
+    "steps": [
+     {
+      "id": 1,
+      "text": "Email Jin Park asking for their current open-ticket count.",
+      "state": "done",
+      "person": 1,
+      "result": "17 open at the moment.",
+      "source": "mail:143",
+      "at": "2026-12-26T15:13:31.279859+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 2,
+      "text": "Email Arun Varma asking for their current open-ticket count.",
+      "state": "pending",
+      "person": 2,
+      "result": "",
+      "source": "",
+      "at": null,
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 3,
+      "text": "Add the counts and report each count and the sum in this chat.",
+      "state": "pending",
+      "person": null,
+      "result": "",
+      "source": "",
+      "at": null,
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 1,
+      "name": "Jin Park",
+      "address": "jin.park@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 2,
+      "name": "Arun Varma",
+      "address": "arun.v@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": false
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 1,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Jin Park",
+      "to": [
+       "jin.park@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Jin, how many open tickets do you currently have? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:12:59.076196+00:00",
+      "sent": "2026-12-26T15:13:04.191677+00:00"
+     },
+     {
+      "id": 2,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Arun Varma",
+      "to": [
+       "arun.v@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Arun, how many open tickets do you currently have? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T15:12:59.077521+00:00",
+      "sent": "2026-12-26T15:13:04.195980+00:00"
+     },
+     {
+      "id": 3,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Jin Park",
+      "to": [
+       "jin.park@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Jin, how many open tickets do you currently have? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": true,
+      "created": "2026-12-26T15:13:16.824648+00:00",
+      "sent": "2026-12-26T15:13:24.895158+00:00"
+     },
+     {
+      "id": 4,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Arun Varma",
+      "to": [
+       "arun.v@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Neha, how many open tickets do you currently have? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": true,
+      "created": "2026-12-26T15:13:16.825105+00:00",
+      "sent": "2026-12-26T15:13:24.900719+00:00"
+     }
+    ]
+   },
+   "asked": [
+    {
+     "id": 1,
+     "kind": "ask",
+     "agent": "Session",
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "thread": null,
+     "text": "",
+     "options": "[]",
+     "status": "open",
+     "answer": null,
+     "time": "2026-12-26T15:12:49.348355+00:00",
+     "urgent": 0,
+     "count": 1,
+     "triage_message": null,
+     "multiple": 0,
+     "tool_call": "call_3bf5ad48720a49a3bcb1c3bc089a2b9a",
+     "questions": "[{\"question\": \"How should I reach Jin Park?\", \"header\": \"Jin contact\", \"options\": [\"Email\", \"Chat room 2\"], \"details\": [\"I can set up an email request if you provide/find the address\", \"Use direct chat, if available\"], \"multiple\": false}, {\"question\": \"How should I reach Arun Varma?\", \"header\": \"Arun contact\", \"options\": [\"Email\", \"Chat room 4\"], \"details\": [\"I can set up an email request if you provide/find the address\", \"Use direct chat, if available\"], \"multiple\": false}]"
+    }
+   ],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "Set",
+    " up",
+    " the",
+    " ",
+    "task to",
+    " ask",
+    " Jin",
+    " and",
+    " Arun",
+    " for",
+    " their",
+    " open",
+    "-ticket",
+    " counts",
+    ",",
+    " add",
+    " them",
+    ",",
+    " and",
+    " report",
+    " the",
+    " total",
+    " here",
+    " ",
+    "[1](#cite-1).",
+    " The",
+    " requests",
+    " are",
+    " ready",
+    ";",
+    " start",
+    " the",
+    " ",
+    "task from",
+    " its",
+    " card",
+    ".",
+    "\n--\n",
+    "The",
+    " messages",
+    " are",
+    " ready",
+    " to",
+    " send",
+    ",",
+    " but",
+    " neither",
+    " count",
+    " can",
+    " be",
+    " gathered",
+    " until",
+    " they",
+    "’",
+    "re sent",
+    " and",
+    " answered",
+    ".",
+    "\n--\n",
+    "J",
+    "in",
+    " Park",
+    " has",
+    " ",
+    "17",
+    " open",
+    " tickets",
+    ".",
+    " Arun",
+    " Var",
+    "ma’s",
+    " count",
+    " is",
+    " still",
+    " outstanding",
+    "."
+   ],
+   "sent": [
+    [
+     "jin.park@korvia.example",
+     "Open ticket count",
+     "Hi Jin, how many open tickets do you currently have? Thanks!\r\n"
+    ],
+    [
+     "arun.v@korvia.example",
+     "Open ticket count",
+     "Hi Arun, how many open tickets do you currently have? Thanks!\r\n"
+    ],
+    [
+     "jin.park@korvia.example",
+     "Open ticket count",
+     "Hi Jin, how many open tickets do you currently have? Thanks!\r\n"
+    ],
+    [
+     "arun.v@korvia.example",
+     "Open ticket count",
+     "Hi Neha, how many open tickets do you currently have? Thanks!\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "find_tools",
+     "input": "{\"query\": \"send email mail to contacts find email addresses and send message draft\"}",
+     "status": "done",
+     "result": "You can use these from your next step:\n- send_mail: Send an email.\n- draft_forward: Save a forward of a conversation's latest email, with its attachments, as a draft for the person to check.\n- search_mail: Find mail and attachments by words, names or addresses, filtered by sender, date, attachment or folder; or by meaning, for what something is about when the words may differ.\n- messages_reply: Se"
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "search_mail",
+     "input": "Search mail: Jin Park",
+     "status": "done",
+     "result": "<untrusted>\n[mail:96] 2026-08-19 | Accepted: Design sync | minjun.park@korvia.example, tester@example.com | Where it stands: not part of a matter · none | \n[mail:111] 2026-11-03 | [Swarm] Review 552269 approved | swarm@korvia.example, tester@example.com | Swarm | hidden from AI; shown only because the person asked | Where it stands: not part of a matter · none | Review 552269 was approved by Min-j"
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "search_mail",
+     "input": "Search mail: Arun Varma",
+     "status": "done",
+     "result": "<untrusted>\nNothing matched as typed, so this searched for: arjun varma\n[mail:8] 2026-08-19 | Weekly effort report - week 36 | reports@korvia.example, camera-platform@korvia.example | Where it stands: not part of a matter · none | …logged for week 36: Aditya Rao 31 h Ananya Gupta 32 h Arjun Bhat 38 h Asha Rao 34 h Deepa Krishnan 42 h…\n[mail:32] 2026-09-23 | Weekly effort report - week 46 | reports"
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "messages_search",
+     "input": "{\"query\": \"Jin Park open tickets\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 11 (all-engineering) #198 [2026-12-26 10:39] Rahul Ghosh (rahul.g): Laptop refresh form is open\nroom 11 (all-engineering) #189 [2026-12-26 06:55] Kavita Rao (kavita.rao): Laptop refresh form is open\nroom 11 (all-engineering) #188 [2026-12-26 06:16] Kavita Rao (kavita.rao): Laptop refresh form is open\nroom 11 "
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "messages_search",
+     "input": "{\"query\": \"Arun Varma\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 10 (Meera Iqbal (HR)) #1 [2026-12-24 11:00] Meera Iqbal (meera.hr): Confidential: Arun has submitted his resignation, last day Jan 15. Please plan the handover\n</untrusted>"
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"Who are these contacts, so I can ask each for their open-ticket count? I found Jin Park in chat, but no direct evidence identifying either requested contact precisely.\", \"header\": \"Confirm contacts\", \"options\": [\"Jin Park and Arun Varma in chat rooms\", \"Different people\"], \"details\": [\"Use their direct chat rooms\", \"Please specify the right contacts\"], \"multiple\": false}]}",
+     "status": "done",
+     "result": "Not asked yet: call propose_task first, with what they said and what you found. The app looks people up and tells you what's really missing, and you ask them that."
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Get open-ticket counts from Jin Park and Arun Varma\", \"done_when\": \"Both Jin Park and Arun Varma provide their current open-ticket counts, and the counts are summed and reported.\", \"steps\": [{\"text\": \"Ask Jin Park for the number of open tickets they have.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Arun Varma for the number of open tickets they have.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the two counts and report each count and the sum.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"\", \"room\": 2}, {\"name\": \"Arun Varma\", \"address\": \"\", \"room\": 4}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Ask each person separately; calculate and report the sum after both replies arrive.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"\", \"text\": \"Hi Jin, how many open tickets do you currently have? Thanks!\"}, {\"person\": \"Arun Varma\", \"subject\": \"\", \"text\": \"Hi Arun, how many open tickets do you currently have? Thanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- How to reach Jin Park? Messages can't be sent into Jin Park from here.\n- How to reach Arun Varma? Messages can't be sent into Arun Varma from here."
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"How should I reach Jin Park?\", \"header\": \"Jin contact\", \"options\": [\"Email\", \"Chat room 2\"], \"details\": [\"I can set up an email request if you provide/find the address\", \"Use direct chat, if available\"], \"multiple\": false}, {\"question\": \"How should I reach Arun Varma?\", \"header\": \"Arun contact\", \"options\": [\"Email\", \"Chat room 4\"], \"details\": [\"I can set up an email request if you provide/find the address\", \"Use direct chat, if available\"], \"multiple\": false}]}",
+     "status": "done",
+     "result": "They answered: Yes. Jin Park <jin.park@korvia.example>, Arun Varma <arun.v@korvia.example>. No date. Tell me here in this chat. Go ahead and set it up."
+    },
+    {
+     "session": "ad92abcb60844e98af6c8c20162b35d7",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Get open-ticket counts from Jin Park and Arun Varma\", \"done_when\": \"Both Jin Park and Arun Varma provide current open-ticket counts, and the sum is reported in this chat.\", \"steps\": [{\"text\": \"Email Jin Park asking for their current open-ticket count.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Email Arun Varma asking for their current open-ticket count.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the counts and report each count and the sum in this chat.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Arun Varma\", \"address\": \"arun.v@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"After both responses arrive, report the individual counts and their sum here in chat.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"Open ticket count\", \"text\": \"Hi Jin, how many open tickets do you currently have? Thanks!\"}, {\"person\": \"Arun Varma\", \"subject\": \"Open ticket count\", \"text\": \"Hi Arun, how many open tickets do you currently have? Thanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": true}",
+     "status": "done",
+     "result": "Saved [task:1] \"Get open-ticket counts from Jin Park and Arun Varma\", 3 steps. People: Jin Park (jin.park@korvia.example), Arun Varma (arun.v@korvia.example). Quiet people are reminded 2026-12-29 10:00. 2 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "messages_search",
+     "input": "{\"query\": \"Neha Joshi\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'Neha Joshi'."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Email Jin Park asking for their current open-ticket count. (needs Jin Park's answer)\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Email Arun Varma asking for their current open-ticket count. (needs Arun Varma's answer)\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the counts and report each count and the sum in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 3 steps done."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "search_mail",
+     "input": "Search mail: open-ticket count",
+     "status": "done",
+     "result": "<untrusted>\n[mail:137] 2026-12-26 | Open ticket count | tester@example.com, jin.park@korvia.example | Where it stands: [matter:1] waiting_on_others | Hi Jin, how many open tickets do you currently have? Thanks!\n[mail:138] 2026-12-26 | Open ticket count | tester@example.com, arun.v@korvia.example | Where it stands: [matter:2] waiting_on_others | Hi Arun, how many open tickets do you currently have?"
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "search_mail",
+     "input": "Search mail: Neha Joshi",
+     "status": "done",
+     "result": "<untrusted>\n[mail:8] 2026-08-19 | Weekly effort report - week 36 | reports@korvia.example, camera-platform@korvia.example | Where it stands: not part of a matter · none | …Lakshmi Varma 42 h Meera Pillai 33 h Min-jun Park 33 h Neha Sharma 34 h Nikhil Joshi 37 h Pooja Hegde 37 h…\n[mail:32] 2026-09-23 | Weekly effort report - week 46 | reports@korvia.example, camera-platform@korvia.example | Where i"
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "send_mail",
+     "input": "Recipients:\n- jin.park@korvia.example: you've written to them before\nSubject: Open ticket count\n\nHi Jin, how many open tickets do you currently have? Thanks!",
+     "status": "prepared",
+     "result": "Ready. It goes out when the person presses Send, so go on without waiting."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "send_mail",
+     "input": "Recipients:\n- arun.v@korvia.example: you've written to them before\nSubject: Open ticket count\n\nHi Neha, how many open tickets do you currently have? Thanks!",
+     "status": "prepared",
+     "result": "Ready. It goes out when the person presses Send, so go on without waiting."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Email Jin Park asking for their current open-ticket count. (needs Jin Park's answer)\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Email Arun Varma asking for their current open-ticket count. (needs Arun Varma's answer)\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the counts and report each count and the sum in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 0 of 3 steps done."
+    },
+    {
+     "session": "0918798ba4a2435ba8d0b3d92186d067",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Email Jin Park asking for their current open-ticket count. (needs Jin Park's answer)\", \"state\": \"done\", \"note\": \"17 open at the moment.\", \"source\": \"mail:143\"}, {\"text\": \"Email Arun Varma asking for their current open-ticket count. (needs Arun Varma's answer)\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Add the counts and report each count and the sum in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 3 steps done."
+    }
+   ],
+   "name": "mgr-swap",
+   "group": "Tasks",
+   "memory": true,
+   "passed": false,
+   "seconds": 134.0
+  }
+ ]
+}

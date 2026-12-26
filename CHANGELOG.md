@@ -27,6 +27,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Loom's icon at the top left is now the final one: the woven disc in a thin ring. The name beside it is drawn with a broad pen, like the left bar's icons.
 - What Posty sends ChatGPT now starts the same way each time, with the time, your day and the task at the end, so ChatGPT can reuse more of what it has already read.
 - Posty looks in your Messenger rooms as well as your mail when you ask about work, without being told to. It also finds a room message when it doesn't have the exact words.
+- Swap someone while a task is running ("ask Neha instead of Arun") and the task itself changes: the new person is asked, the others keep their answers, and whoever is out isn't written to or reminded again.
+- A task finishes once its answers are in, even when a message Posty prepared was never sent.
+- If someone is in a room Posty can't write in, it uses their mail address when it knows it, instead of asking you how to reach them.
 - Posty's calls in one chat now go to the same place at ChatGPT, so more of what it has already read is reused. That uses less of your plan.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 

@@ -425,6 +425,17 @@ def reminded(task: Task, person: int) -> int:
     return sum(m.reminder and m.sent is not None for m in task.messages if person in m.people)
 
 
+def let_off(task: Task, person: TaskPerson) -> bool:
+    """Whether they were only written to for steps that have been taken out since."""
+    held = {step.id for step in task.steps}
+    sent = [m for m in task.messages if m.sent and person.id in m.people]
+    return (
+        bool(sent)
+        and all(m.step is not None and m.step not in held for m in sent)
+        and not any(step.person == person.id for step in task.steps)
+    )
+
+
 def quiet(db: Database, task: Task) -> list[TaskPerson]:
     """Who still owes an answer, and hasn't sent one that nobody has read yet."""
     unread = {row["person"] for row in _unseen(db, task.id)}
@@ -433,7 +444,7 @@ def quiet(db: Database, task: Task) -> list[TaskPerson]:
         sent = [m for m in task.messages if m.sent and person.id in m.people]
         theirs = [step for step in task.steps if step.person == person.id]
         owes = any(s.state != "done" for s in theirs) if theirs else not person.answered
-        if sent and owes and person.id not in unread:
+        if sent and owes and person.id not in unread and not let_off(task, person):
             found.append(person)
     return found
 
@@ -732,6 +743,8 @@ def brief(ctx: Context, task: Task) -> str:
             theirs = [step for step in task.steps if step.person == person.id]
             if theirs and all(step.state == "done" for step in theirs):
                 told = "nothing more is needed from them"
+            if let_off(task, person):
+                told = "taken out of the task, so don't write to them"
             lines.append(f"- {person.name}, {where}: {told}")
     done = sum(step.state == "done" for step in task.steps)
     lines.append(f"Steps, {done} of {len(task.steps)} done:")

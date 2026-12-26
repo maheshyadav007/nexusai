@@ -622,6 +622,8 @@ def test_swapping_someone_changes_the_task_not_only_the_plan(
     the one who was let off (benchmark, 2026-12-26)."""
     number = budget["id"]
     start(client, number)
+    send_ready(client, number)
+    assert task(client, number)["waiting"] == 3
     know(client, fake, "Neha Rao <neha@example.com>")
     told: list[str] = []
 
@@ -647,7 +649,16 @@ def test_swapping_someone_changes_the_task_not_only_the_plan(
     wait(lambda: bool(told) and idle(), "the change")
     assert "Not saved" in told[0] and 'remove ["Kim Lee"]' in told[0]
     now = task(client, number)
-    assert {p["name"] for p in now["people"]} == {"Ravi Kumar", "Ana Silva", "Neha Rao"}
+    # Kim was written to, so stays in the record, but owes nothing and is never reminded.
+    assert {p["name"] for p in now["people"]} == {"Ravi Kumar", "Ana Silva", "Kim Lee", "Neha Rao"}
+    assert now["waiting"] == 2
+    from nexusai.modules.agent import module, task_runs
+    from nexusai.modules.planner import work
+
+    ctx = module.current().ctx
+    quiet = task_runs.quiet(ctx.bus.db, work.get(ctx, number))
+    assert [person.name for person in quiet] == ["Ravi Kumar", "Ana Silva"]
+    assert "taken out of the task" in task_runs.brief(ctx, work.get(ctx, number))
     assert [step["text"] for step in now["steps"]][-1] == "Neha's number"
     assert not any("Kim" in step["text"] for step in now["steps"])
 
