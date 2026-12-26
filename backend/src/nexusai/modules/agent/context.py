@@ -33,6 +33,7 @@ from nexusai.modules.agent import results
 from nexusai.modules.agent.guard import DAMAGED_KEY
 from nexusai.modules.agent.model import is_summary
 from nexusai.modules.agent.prompts_builder import packaged
+from nexusai.modules.agent.providers import UNREADABLE_KEY
 from nexusai.modules.agent.tool_checks import ToolChecks
 from nexusai.modules.agent.tool_errors import ToolFeedback
 
@@ -404,21 +405,31 @@ class KeepFindings(AgentMiddleware):
 
 
 class Placeholders(AgentMiddleware):
-    """A call holding a value the model wasn't given never runs. The model is told, and tries
+    """A call that couldn't be read, or holds a value the model wasn't given, never runs. The model is told, and tries
     again, instead of the whole run failing."""
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call = request.tool_call
-        damaged = (call.get("args") or {}).get(DAMAGED_KEY)
-        if not damaged:
-            return handler(request)
-        return ToolMessage(
-            content=results.not_done(
+        args = call.get("args") or {}
+        damaged = args.get(DAMAGED_KEY)
+        if UNREADABLE_KEY in args:
+            told = results.not_done(
+                "the arguments weren't complete JSON, so nothing ran",
+                "bad_input",
+                next_move="Call the tool again with the whole arguments as one JSON object. If a"
+                " text in it is long, make it shorter.",
+            )
+        elif damaged:
+            told = results.not_done(
                 f"{', '.join(damaged)} isn't a value you were given",
                 "bad_input",
                 next_move="Copy placeholders exactly as they were written, like <PHONE_3>, or"
                 " leave that value out. Then call the tool again.",
-            ),
+            )
+        else:
+            return handler(request)
+        return ToolMessage(
+            content=told,
             tool_call_id=str(call.get("id") or ""),
             name=str(call.get("name") or ""),
             status="error",

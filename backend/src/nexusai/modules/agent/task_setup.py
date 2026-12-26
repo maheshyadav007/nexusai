@@ -26,6 +26,7 @@ from nexusai.contracts.planner import (
 from nexusai.kernel import textmatch
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
+    cards,
     clock,
     policy,
     prepared,
@@ -45,7 +46,8 @@ from nexusai.modules.planner import work
 DESCRIPTION = (
     "Plan longer work you'll do for the person, or change it: work that waits for someone or"
     " something, or takes several steps. The steps keep you from missing any. Work for later"
-    " starts at start_at. The person sees it as a card. Fill in what you can find first. One"
+    " starts at start_at; the rest starts at once when nobody else gets a message. The person sees"
+    " it as a card. Fill in what you can find first. One"
     " short thing at a time needs only wake_me. Not for what you can finish now, nor for what the"
     " person does themselves (create_tasks)."
 )
@@ -105,7 +107,7 @@ class TaskSetup(BaseModel):
     start_at: str | None = Field(
         default=None,
         description="YYYY-MM-DDTHH:MM in their time, when you begin, if they gave a time ('at 11"
-        " tonight', 'tomorrow morning'). Leave out to begin as soon as they say so.",
+        " tonight', 'tomorrow morning'). Leave out to begin now.",
     )
     remind_at: str | None = Field(
         default=None,
@@ -350,6 +352,9 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 " for the person's yes. Leave out waits_for, or make their yes a step of its own"
                 " before it."
             )
+    unnamed = _asks_someone(ctx, asked, before)
+    if unnamed:
+        return unnamed
     questions: list[str] = []
     people: list[TaskPersonInput] = []
     renamed: dict[str, str] = {}
@@ -469,9 +474,9 @@ _TIMES = re.compile(
 
 
 def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
-    """The time they gave is their yes, when nobody else hears of it. In a mode that asks first, or
-    with someone to write to, Start is theirs to press."""
-    if not task.start_at or task.people or task.messages or not _TIMES.search(words):
+    """Asking for it is their yes, when nobody else hears of it. In a mode that asks first, or
+    with someone to write to, Start is theirs to press. So is a time they didn't give."""
+    if task.people or task.messages or (task.start_at and not _TIMES.search(words)):
         return False
     context, _ = tools.run_context_of(ctx, session)
     mode = policy.mode_for_context(ctx.bus.db, context)
@@ -501,6 +506,45 @@ def is_their_yes(text: str, names: Iterable[str] = ()) -> bool:
 
 def their_names(ctx: Context) -> list[str]:
     return mail.who_am_i(ctx).names
+
+
+_NAME = r"[A-Z][\w'\u2019-]*(?: [A-Z][\w'\u2019-]*)*"
+_ASKS = re.compile(
+    rf"\b(?P<verb>[Aa]sk|[Rr]emind|[Mm]essage|[Ee]-?mail|[Ww]rite to)"
+    rf" (?P<names>{_NAME}(?:(?:, and |, | and ){_NAME})*)"
+)
+
+
+def _asks_someone(ctx: Context, asked: TaskSetup, before: Task | None) -> str | None:
+    """Whether a step writes to someone the task doesn't name, or asks several at once. Without
+    them it would start with nobody's yes, and one step can't hold several answers."""
+    named = [p.name for p in asked.people] + [p.name for p in (before.people if before else [])]
+    known = [set(work.key_of(name).split()) for name in named]
+    agents = [set(work.key_of(one.name).split()) for one in cards.all_cards(ctx.bus.db).values()]
+    for step in asked.steps:
+        for found in _ASKS.finditer(step.text):
+            names = [
+                name
+                for name in re.split(r", and |, | and ", found["names"])
+                if not any(set(work.key_of(name).split()) <= one for one in agents)
+                and not is_their_yes(f"ask {name}", their_names(ctx))
+            ]
+            missing = [
+                n for n in names if not any(set(work.key_of(n).split()) <= one for one in known)
+            ]
+            if len(names) > 1 and found["verb"].lower() in {"ask", "remind"}:
+                return (
+                    f'Not done: "{step.text}" needs an answer from {len(names)} people. Give each of'
+                    f" them ({', '.join(names)}) a step of their own with person, and name them in"
+                    " people."
+                )
+            if missing:
+                return (
+                    f'Not done: "{step.text}" writes to {" and ".join(missing)}, who isn\'t in'
+                    " people. Name them there, and as person on the step if it needs their answer."
+                    " If it isn't someone to write to, say the step in other words."
+                )
+    return None
 
 
 def _only_suggests(ctx: Context, session: str) -> bool:

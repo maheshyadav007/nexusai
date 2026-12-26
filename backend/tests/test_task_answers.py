@@ -33,6 +33,7 @@ from task_worlds import (
     start,
     task,
 )
+from test_agent_sessions import new_session, start_turn
 from test_agent_work import app_config, client, connect, fake, wait  # noqa: F401 - fixtures
 from test_delete_chat import ask, do
 from test_messages import TELEGRAM
@@ -288,12 +289,15 @@ def test_what_a_task_waits_for_isnt_held_up_by_an_unanswered_ask(
         return [TextChunk("3 findings.")]
 
     script.plays[title] = wait_or_read
-    found = set_up(client, script, {
+    given = {
         "title": title, "done_when": "The findings are counted",
         "steps": [{"text": "The result", "waits_for": {"on": "mail", "words": "pentest"}}],
-    })  # fmt: skip
-    do(client, "tasks.start", id=found["id"])
-    wait(lambda: task(client, found["id"])["needs"], "it to ask")
+    }  # fmt: skip
+    # With nobody to write to it starts by itself.
+    script.replies = [[script.call("propose_task", **given)], [TextChunk("Started.")]]
+    start_turn(client, new_session(client), "Read the pen test when it comes")
+    wait(lambda: db().fetch_all("SELECT 1 FROM tasks WHERE needs != ''"), "it to ask")
+    found = db().fetch_all("SELECT id FROM tasks")[0]
     answer(fake, "Security <sec@example.com>", "PENTEST: 3 findings", subject="Pentest result")
     wait(lambda: task(client, found["id"])["status"] == "done", "the mail to be read")
     wait(idle, "nothing more")

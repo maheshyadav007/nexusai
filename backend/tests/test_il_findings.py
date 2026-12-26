@@ -266,6 +266,9 @@ Priya Nair signs off the Apollo budget, not Tom, who gets a copy. The form is at
         ("Who signs off the Apollo budget?", "Ravi Menon signs it off.", None),
         ("Where is the Apollo form?", "It's at https://forms.example/other.", None),
         ("Who signs off the Apollo budget?", "The Apollo budget.", None),
+        # How its own work stands (2026-12-26).
+        ("?", "It's complete now, the Apollo budget is with Priya Nair.", None),
+        ("Is the Apollo budget report done?", "Priya Nair signs off the budget.", None),
     ],
 )
 def test_what_is_worth_keeping_from_an_answer(question: str, answer: str, kept: str | None) -> None:
