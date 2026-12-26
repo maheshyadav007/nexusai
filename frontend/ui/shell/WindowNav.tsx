@@ -6,41 +6,44 @@ import { LoomName } from "@/ui/icons/LoomName";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { t } from "@/ui/strings";
-import { BackButton } from "./BackButton";
+import { BackForward } from "./BackForward";
 import { useSidebarState } from "./sidebarState";
 
-const BRAND = "flex h-control items-center gap-2 whitespace-nowrap rounded-md text-lg text-ink-primary";
+const BRAND = "flex h-control items-center gap-2 whitespace-nowrap rounded-md px-2 text-lg text-ink-primary";
 
-/** The window bar's left end (2026-12-26): the app's mark and name, the sidebar's button on the
- *  sidebar's own edge, and Back over the page it goes back from. Put away, the sidebar takes its
- *  button with it, and the button is there again while it's slid in for a look. The name then opens
- *  the sidebar: pointing at it slides it in, and a click, a tap or Enter keeps it open. */
+/** The window bar's left end: the app's mark and name, alone. With the sidebar put away it opens
+ *  it: pointing at it slides the sidebar in, and a click, a tap or Enter keeps it open. */
 export function WindowNav() {
-  const { pinned, ready, peek, toggle, startPeek, cancelPeek, stayOpen, endPeek } = useSidebarState();
-  const nav = useRef<HTMLDivElement>(null);
-  // The button pressed goes away with the press, so the keyboard moves on to the one that
-  // undoes it. A click leaves focus alone: moving it would bring up a tooltip nobody pointed at.
+  const { pinned, peek, toggle, startPeek, cancelPeek, endPeek } = useSidebarState();
   const pressed = useRef(false);
   const press = (event: MouseEvent) => { pressed.current = event.detail === 0; toggle(); };
+  // The name stops being a button once the sidebar is open, so the keyboard moves on to the one
+  // that undoes it. A click leaves focus alone: moving it would bring up a tooltip nobody pointed at.
   useEffect(() => {
     if (!pressed.current) return;
     pressed.current = false;
-    nav.current?.querySelector<HTMLElement>("[data-sidebar-toggle]")?.focus({ preventScroll: true });
+    document.querySelector<HTMLElement>("[data-sidebar-toggle]")?.focus({ preventScroll: true });
   }, [pinned]);
   const brand = <><LoomMark /><LoomName label={t("app.brand")} /></>;
   return (
-    <div ref={nav} className="window-nav relative -ml-4 flex shrink-0 items-center">
-      <div data-ready={ready || undefined} className={`window-brand flex shrink-0 items-center pl-2 ${pinned ? "w-sidebar" : "w-brand"}`}>
-        {pinned ? <div className={`${BRAND} px-2`}>{brand}</div> : (
-          <Pressable data-sidebar-toggle aria-label={t("nav.expand")} aria-expanded={false} onClick={press} onPointerEnter={startPeek} onPointerLeave={peek ? endPeek : cancelPeek} className={`${BRAND} px-2 hover:bg-hover`}>{brand}</Pressable>
-        )}
-        {pinned || peek ? (
-          <span data-pinned={pinned || undefined} className="window-sidebar-button" {...(pinned ? {} : { onPointerEnter: stayOpen, onPointerLeave: endPeek })}>
-            <IconButton icon="sidebar" {...(pinned ? { "data-sidebar-toggle": true } : {})} label={t(pinned ? "nav.collapse" : "nav.pin")} aria-expanded={pinned} onClick={press} />
-          </span>
-        ) : null}
-      </div>
-      <span className="ml-2 flex"><BackButton /></span>
+    <div className="window-nav -ml-4 flex shrink-0 items-center pl-2">
+      {pinned ? <div className={BRAND}>{brand}</div> : (
+        <Pressable aria-label={t("nav.brand.open")} aria-expanded={false} onClick={press} onPointerEnter={startPeek} onPointerLeave={peek ? endPeek : cancelPeek} className={`${BRAND} hover:bg-hover`}>{brand}</Pressable>
+      )}
+    </div>
+  );
+}
+
+/** The sidebar's button, Back and Forward, at the left of the first row under the bar (2026-12-26).
+ *  They stay put: open, that row is the sidebar's; put away, it's the page's header, whose name
+ *  moves over for them. Slid in for a look, the sidebar covers them and brings its own (`peeking`). */
+export function SidebarButtons({ peeking = false }: { peeking?: boolean }) {
+  const { pinned, peek, toggle } = useSidebarState();
+  const label = t(pinned ? "nav.collapse" : peeking ? "nav.pin" : "nav.expand");
+  return (
+    <div inert={!peeking && peek && !pinned} className={`flex h-header shrink-0 items-center gap-1 ${peeking ? "" : "sidebar-buttons border-b border-transparent"}`}>
+      <IconButton icon="sidebar" {...(peeking ? {} : { "data-sidebar-toggle": true })} label={label} aria-expanded={pinned} onClick={toggle} />
+      <BackForward />
     </div>
   );
 }

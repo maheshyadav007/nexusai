@@ -27,7 +27,8 @@ const looks = async (page: Page, name: string, card = false) => {
   if (!card) { await bar.click(); await settle(page); }
   expect(await page.evaluate(() => document.documentElement.scrollWidth), "nothing wider than the phone").toBeLessThanOrEqual(390);
   await shot(page, `${name}-phone`);
-  if (!card) await page.getByRole("button", { name: "Expand sidebar" }).first().click();
+  // On a phone the app's name opens the sidebar; its own button is there on wider windows.
+  if (!card) await page.getByRole("button", { name: "Loom, open the sidebar" }).click();
   await page.setViewportSize(size);
 };
 

@@ -350,7 +350,7 @@ test("a forward keeps the files, takes a suggested address, a new file and the s
   await expect(preview).toBeVisible();
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Forward" }).click();
+  await page.getByRole("button", { name: "Forward", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(`Fwd: ${subject}`);
   const files = page.getByTestId("draft-attachment");
   await expect(files).toHaveCount(2);

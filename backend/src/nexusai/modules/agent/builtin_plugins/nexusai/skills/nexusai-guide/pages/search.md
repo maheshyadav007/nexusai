@@ -6,7 +6,7 @@ description: Searching mail, documents, files and the web, and the search words 
 
 ## Mail
 
-- The search box at the top of the sidebar searches mail and attachments. `search_mail` is the same search for agents.
+- The search icon at the top right of the sidebar (also ⌘K or Ctrl+K) searches mail and attachments. `search_mail` is the same search for agents.
 - Words: common words are left out, a short word matches only itself, a likely typo is corrected from words the mailbox really has, and if nothing matches every word it falls back to some of them. "Quoted phrases" match as written.
 - Search words that work in the box and in `search_mail`:
   - `from:priya`, `to:arun`, `subject:"budget review"`, `category:PLM`

@@ -81,7 +81,7 @@ test("SH-4 back and forward (button, ⌘[ ⌘]) return to the list at the same s
   await shot(page, "SH-4");
   // ⌘[ and ⌘] are the desktop window's (desktop/history-keys.cjs, tested there); they step the same
   // history as the browser's own Back and Forward, used here.
-  await page.goForward();
+  await page.getByRole("button", { name: "Go forward", exact: true }).click();
   await expect(page, "forward goes to the conversation again").toHaveURL(/\/mail\/all\/\d+/);
   await page.goBack();
   await expect(page).toHaveURL(/\/mail\/all$/);
@@ -181,7 +181,7 @@ test("SH-11 left bar: one row height with Today two rows tall, icons and words i
   await shot(page, "SH-11");
 });
 
-test("SH-12 one frame: every page starts with the same header row, under the app's name, the sidebar's button and Back", async ({ page }) => {
+test("SH-12 one frame: every page starts with the same header row, beside the sidebar's button, Back, Forward and search", async ({ page }) => {
   const pages = ["/today", "/matters", "/documents", "/messages", "/mail/all", "/mail/drafts", "/agent/sessions", "/agent/memory", "/agents", "/planner", "/agent/schedules", "/addons", "/search"];
   const rows: { path: string; top: number; height: number; name: number; size: string }[] = [];
   for (const path of pages) {
@@ -202,11 +202,14 @@ test("SH-12 one frame: every page starts with the same header row, under the app
     expect(await page.locator("#main").evaluate((main) => main.scrollHeight - main.clientHeight), `${path}: only the part under the header scrolls`).toBe(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  // The app's name at the left, the sidebar's button on the sidebar's edge, and Back over the page.
-  const x = async (name: string) => (await page.getByRole("banner").getByRole("button", { name }).boundingBox())!.x;
+  // The app's name alone in the bar; under it the sidebar's button, Back, Forward, and search at the right.
+  // Slid in for a look, the sidebar brings its own set over the page's.
+  const button = (name: string) => page.getByRole("button", { name, exact: true }).last();
+  const x = async (name: string) => (await button(name).boundingBox())!.x;
   const loom = async () => (await page.getByRole("banner").locator("[data-loom-name]").boundingBox())!.x;
+  const title = async () => (await page.getByRole("heading", { level: 1, name: "Tasks" }).boundingBox())!.x;
   const edge = page.getByTestId("sidebar-edge");
-  const button = page.getByRole("button", { name: /^(Collapse sidebar|Keep sidebar open)$/ });
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
   await page.goto("/planner");
   await settle(page);
   await shot(page, "SH-12");
@@ -215,49 +218,69 @@ test("SH-12 one frame: every page starts with the same header row, under the app
   await expect(mark).toBeVisible();
   await expect(mark.locator("circle[stroke]"), "the thin ring").toHaveAttribute("stroke-width", "2.8");
   await expect(page.getByRole("banner").getByRole("img", { name: "Loom", exact: true }), "the drawn name").toBeVisible();
-  const named = await loom();
-  const place = await x("Collapse sidebar");
-  expect(place).toBeLessThan(260);
-  expect(await x("Back")).toBeGreaterThanOrEqual(260);
-  // Put away, its button goes with it and the name opens it again.
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  const places = async (first: string) => [await loom(), await x(first), await x("Back"), await x("Go forward")];
+  const open = await places("Collapse sidebar");
+  expect(open[1]!).toBeLessThan(open[2]!);
+  expect(open[2]!).toBeLessThan(open[3]!);
+  const search = (await nav.getByRole("button", { name: "Search", exact: true }).boundingBox())!;
+  const row = (await button("Back").boundingBox())!;
+  expect(search.y, "search is in the same row").toBe(row.y);
+  expect(search.x + search.width, "at the sidebar's right end").toBeGreaterThan(245);
+  await nav.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Search" }).getByRole("searchbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Put away, the buttons stay where they are and the page's name stands right after them.
+  await button("Collapse sidebar").click();
   await page.mouse.move(800, 600);
   await settle(page);
-  await expect(button).toHaveCount(0);
-  expect(await loom()).toBe(named);
-  const back = await x("Back");
-  expect(back).toBeLessThan(260);
+  await expect(nav).not.toBeInViewport();
+  expect(await places("Expand sidebar")).toEqual(open);
+  expect(await title()).toBeGreaterThanOrEqual(open[3]! + row.width);
+  expect(await title()).toBeLessThan(open[3]! + row.width + 24);
   await shot(page, "SH-12-closed");
-  // Slid in for a look, the button is back on its edge, and the name and Back stay put.
+  // Slid in for a look, from the edge or the name, nothing moves either.
   await edge.hover();
-  await expect(button).toBeVisible();
+  await expect(button("Keep sidebar open")).toBeVisible();
   await settle(page);
-  expect([await loom(), await x("Back"), await x("Keep sidebar open")]).toEqual([named, back, place]);
+  expect(await places("Keep sidebar open")).toEqual(open);
   await shot(page, "SH-12-peek");
-  await button.click();
-  await page.getByRole("button", { name: "Collapse sidebar" }).focus();
-  // By keyboard alone: Enter puts it away, and Enter again, on the name, keeps it open.
+  await page.mouse.move(800, 600);
+  await expect(nav).not.toBeInViewport();
+  await button("Loom, open the sidebar").hover();
+  await expect(nav).toBeInViewport();
+  await button("Loom, open the sidebar").click();
+  // By keyboard alone: Enter puts it away and Enter again opens it, and so does the name.
+  await button("Collapse sidebar").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeFocused();
+  await expect(button("Expand sidebar")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeFocused();
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeInViewport();
+  await expect(button("Collapse sidebar")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await button("Loom, open the sidebar").focus();
+  await page.keyboard.press("Enter");
+  await expect(button("Collapse sidebar")).toBeFocused();
+  await expect(nav).toBeInViewport();
 });
 
 test.describe("by touch", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test("SH-14 on a phone-sized touch screen the sidebar goes away and comes back with a tap, and the bar's parts never lie over each other", async ({ page }) => {
     await page.goto("/planner");
-    const bar = page.getByRole("banner");
     const apart = async (names: RegExp[]) => {
-      const boxes = await Promise.all(names.map(async (name) => (await bar.getByRole("button", { name }).first().boundingBox())!));
+      const boxes = await Promise.all(names.map(async (name) => (await page.getByRole("button", { name }).first().boundingBox())!));
       for (let n = 1; n < boxes.length; n++) expect(boxes[n]!.x, String(names[n])).toBeGreaterThanOrEqual(boxes[n - 1]!.x + boxes[n - 1]!.width);
     };
-    await apart([/^Collapse sidebar$/, /^Back$/, /mention/i, /^Notifications/]);
+    await apart([/^Collapse sidebar$/, /^Back$/, /^Go forward$/, /^Search$/]);
+    await apart([/mention/i, /^Notifications/]);
     await page.getByRole("button", { name: "Collapse sidebar" }).tap();
     await expect(page.getByRole("navigation", { name: "Main navigation" })).not.toBeInViewport();
-    await apart([/^Expand sidebar$/, /^Back$/, /mention/i, /^Notifications/]);
-    await page.getByRole("button", { name: "Expand sidebar" }).tap();
+        await page.goto("/messages");
+    const title = (await page.getByRole("heading", { level: 1, name: "Messenger" }).boundingBox())!;
+    const back = (await page.getByRole("button", { name: "Back", exact: true }).boundingBox())!;
+    expect(title.x, "the page's name is beside Back").toBeGreaterThanOrEqual(back.x + back.width);
+    expect((await page.getByTestId("page-bar").getByRole("radiogroup").boundingBox())!.x, "and its views beside the name").toBeGreaterThanOrEqual(title.x + title.width);
+    await apart([/^Loom, open the sidebar$/, /mention/i, /^Notifications/]);
+    await page.getByRole("button", { name: "Loom, open the sidebar" }).tap();
     await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
     await page.waitForTimeout(600);
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeInViewport();

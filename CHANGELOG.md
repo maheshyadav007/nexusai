@@ -12,6 +12,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Every routine opens the same way: yours, the daily prep, wake-ups, the built-in ones and the paused ones. A click opens its page, with when it runs, what it does and its recent runs. Before, some opened a side panel, some a chat and some nothing.
 - The built-in ones have the same right-click menu as yours (Edit, Run now, Pause), and the time of Every morning can be changed.
 - What you pause is all in one place on Routines, built-in ones too.
+- The top left is cleaner. The button that opens and closes the left bar, Back and a new Forward button sit together at the start of the row under Loom's name, and search is one icon at the right of that row instead of a full field (⌘K or Ctrl+K still works everywhere). With the left bar closed the buttons stay in the same place, and Loom's name still opens it.
+- The button for the left bar has a new, softer drawing.
 - Loom's icon at the top left is now the final one: the woven disc in a thin ring. The name beside it is drawn with a broad pen, like the left bar's icons.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 

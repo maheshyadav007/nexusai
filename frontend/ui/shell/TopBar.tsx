@@ -18,9 +18,9 @@ import { Icon } from "@/ui/icons";
 import { TOP_ITEM } from "@/ui/primitives/topItem";
 import { WindowNav } from "./WindowNav";
 
-/** The window's one bar: the app's name, the sidebar's button and Back at the left, what's running in the middle,
- *  problems, mentions, approvals and notices at the right, all of one size. Search lives at the top
- *  of the sidebar. */
+/** The window's one bar: the app's name at the left, what's running in the middle, problems,
+ *  mentions, approvals and notices at the right, all of one size. The sidebar's button, Back,
+ *  Forward and search are in the row under it. */
 export function TopBar({ jobs, waiting, notifications, problems }: { problems?: ReactNode; jobs?: readonly Job[]; waiting?: ReactNode; notifications?: ReactNode }) {
   const live = useJobs();
   const router = useRouter();
@@ -39,7 +39,7 @@ export function TopBar({ jobs, waiting, notifications, problems }: { problems?: 
       {/* Centred on the window, whatever sits at its left. A
           full-width row centres it on whole pixels; moving it back by half its own width put its
           text on a half pixel whenever that width was odd, and the text went soft (2026-12-03).
-          On a narrow window it takes the bar's middle and shrinks, so it never covers Back. */}
+          On a narrow window it takes the bar's middle and shrinks, so it never covers the name. */}
       <div className="island-anchor pointer-events-none z-float flex min-w-0 flex-1 items-center justify-center lg:fixed lg:inset-x-0 lg:top-0"><div className="pointer-events-auto min-w-0 max-w-full"><ActivityIsland jobs={shown} /></div></div>
       <div className="-mr-2 ml-auto flex shrink-0 items-center justify-end gap-1">
         {problems}

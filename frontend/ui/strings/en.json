@@ -83,6 +83,8 @@
   "nav.collapse": "Collapse sidebar",
   "nav.expand": "Expand sidebar",
   "nav.back": "Back",
+  "nav.forward": "Go forward",
+  "nav.brand.open": "Loom, open the sidebar",
   "problems.title": "Problems",
   "problems.count.one": "{count} problem",
   "problems.count.other": "{count} problems",

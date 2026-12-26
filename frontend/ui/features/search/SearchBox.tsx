@@ -12,10 +12,10 @@ import { Button } from "@/ui/primitives/Button";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Icon } from "@/ui/icons";
 import { Dialog } from "@/ui/primitives/Dialog";
-import { useSidebarCollapsed } from "@/ui/shell/NavSidebar";
 import { Input } from "@/ui/primitives/Input";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { Pressable } from "@/ui/primitives/Pressable";
+import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
 
 const MAIL_SHOWN = 6;
@@ -125,11 +125,10 @@ function Palette({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Looks like a search field at the top of the sidebar, always in view, and opens instant results
- *  in the centre of the window. Also on Cmd or Ctrl K. In the narrow rail it is just the icon. */
+/** Search, one icon at the right of the sidebar's first row (2026-12-26): it opens instant results in
+ *  the centre of the window. Also on Cmd or Ctrl K, from any page and with the sidebar put away. */
 export function SearchBox() {
   const [open, setOpen] = useState(false);
-  const rail = useSidebarCollapsed();
   const [onMac, setOnMac] = useState(false);
   useEffect(() => setOnMac(/mac/i.test(navigator.platform)), []);
   useEffect(() => {
@@ -143,18 +142,10 @@ export function SearchBox() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div role="search" className="min-w-0 flex-1">
-      {rail ? (
-        <Pressable data-testid="search-open" aria-label={t("search.placeholder")} onClick={() => setOpen(true)} className="focus-ring press-text flex w-full justify-center rounded-md py-1 text-ink-primary transition-colors duration-fast hover:bg-hover">
-          <Icon name="search" />
-        </Pressable>
-      ) : (
-        <Pressable data-testid="search-open" onClick={() => setOpen(true)} className="focus-ring flex h-control w-full items-center gap-3 rounded-sm border border-line-subtle bg-surface-page px-2 text-left text-xs text-ink-muted transition-colors duration-fast hover:bg-hover">
-          <Icon name="search" className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{t("search.box")}</span>
-          <Kbd>{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</Kbd>
-        </Pressable>
-      )}
+    <div role="search">
+      <Tooltip content={<span className="flex items-center gap-2">{t("search.box")}<span className="opacity-60">{t(onMac ? "search.shortcut.mac" : "search.shortcut")}</span></span>}>
+        <IconButton data-testid="search-open" icon="search" tooltip={false} label={t("search.box")} aria-keyshortcuts={onMac ? "Meta+K" : "Control+K"} onClick={() => setOpen(true)} />
+      </Tooltip>
       {open ? <Palette onClose={() => setOpen(false)} /> : null}
     </div>
   );
