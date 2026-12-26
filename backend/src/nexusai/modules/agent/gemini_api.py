@@ -50,6 +50,7 @@ from nexusai.modules.agent.providers import (
     ModelNotConfigured,
     ModelRateLimited,
     ModelRequest,
+    ModelServerError,
     ModelUnavailable,
     ReasoningChunk,
     TextChunk,
@@ -434,7 +435,7 @@ def _failure(status: int, body: str) -> Exception:
         return ModelRateLimited(f"Gemini's quota is used up for now. {said}", _retry_after(details))
     if status == 400 and re.search(r"token count|exceeds the maximum|too long", message, re.I):
         return ModelContextExceeded(CONTEXT_HELP)
-    return ModelUnavailable(said)
+    return ModelServerError(said) if status >= 500 else ModelUnavailable(said)
 
 
 def _retry_after(details: list[Any]) -> float | None:

@@ -133,6 +133,8 @@ model_calls_per_minute = 0
 rate_limit_retries = 3
 rate_limit_wait_seconds = 10
 rate_limit_longest_wait = 60
+# A server that fails (HTTP 5xx) is tried again as many times, after this long, then twice as long.
+server_error_wait_seconds = 2
 max_recent_thread_messages = 10
 max_thread_chars = 20000
 # Everything put beside one message, together. The longest are cut, and say how to read on.

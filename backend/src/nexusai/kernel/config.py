@@ -112,6 +112,7 @@ class AgentConfig:
     rate_limit_retries: int
     rate_limit_wait_seconds: float
     rate_limit_longest_wait: float
+    server_error_wait_seconds: float
     category_suggestion_min_threads: int
     max_recent_thread_messages: int
     max_thread_chars: int

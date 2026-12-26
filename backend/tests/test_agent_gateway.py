@@ -26,6 +26,7 @@ from nexusai.modules.agent.providers import (
     ModelFlagged,
     ModelRateLimited,
     ModelRequest,
+    ModelServerError,
     ModelUnavailable,
     OpenAiCompatibleProvider,
     RawText,
@@ -480,7 +481,7 @@ def test_litellm_json_fallback_turns_replies_into_tool_calls() -> None:
 
 @pytest.mark.parametrize(
     ("status", "body", "error"),
-    [(400, b"Request flagged by content policy", ModelFlagged), (500, b"boom", ModelUnavailable)],
+    [(400, b"Request flagged by content policy", ModelFlagged), (500, b"boom", ModelServerError)],
 )
 def test_litellm_classifies_errors(status: int, body: bytes, error: type[Exception]) -> None:
     import httpx
@@ -631,6 +632,43 @@ def test_told_to_slow_down_it_waits_and_tries_again(
     assert words(chunks) == "ok"
     assert len(fake.requests) == 2
     assert sum(waits) >= 2
+
+
+@pytest.mark.parametrize(("failures", "calls"), [(2, 3), (9, 4)])
+def test_a_server_that_fails_is_tried_again_a_few_times(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch, failures: int, calls: int
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(gateway.time, "sleep", waits.append)
+
+    class Failing(FakeProvider):
+        def stream(self, request: ModelRequest) -> Iterator[Any]:
+            self.requests.append(request)
+            if len(self.requests) <= failures:
+                raise ModelServerError("HTTP 502")
+            yield TextChunk("ok")
+
+    fake = Failing()
+    monkeypatch.setattr(gateway, "resolve_provider", lambda _: (fake, "m"))
+    said = gateway.stream_model(ctx, agent="a", session=None, layers=[], messages=[])
+    if failures < calls:
+        assert words(list(said)) == "ok"
+    else:
+        with pytest.raises(ModelServerError):
+            list(said)
+    assert len(fake.requests) == calls
+    assert waits == [2, 4, 8][: calls - 1]
+
+
+@pytest.mark.parametrize(("status", "again"), [(500, True), (502, True), (400, False)])
+def test_only_chatgpts_own_failures_count_as_the_servers(status: int, again: bool) -> None:
+    import httpx
+
+    from nexusai.modules.models import chatgpt
+
+    with pytest.raises(chatgpt.ChatGptError) as caught:
+        chatgpt._raise_for_status(httpx.Response(status))
+    assert isinstance(caught.value, chatgpt.ChatGptServerError) is again
 
 
 def test_a_long_wait_goes_back_in_line_instead_of_holding_the_call(
