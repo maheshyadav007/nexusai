@@ -32,6 +32,7 @@ from nexusai.modules.agent import (
     prepared,
     results,
     scheduler,
+    session_lines,
     task_runs,
     tools,
     waits,
@@ -100,7 +101,8 @@ class TaskSetup(BaseModel):
     )
     steps: list[_Step] = Field(
         default_factory=list,
-        description="In order, one per answer or piece of work. Needed for a new task.",
+        description="In order, one per answer or piece of work. Needed for a new task. For one"
+        " that's going on, only new or changed ones: the others stay.",
     )
     people: list[_Person] = Field(default_factory=list, description="Who you'll write to.")
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
@@ -317,6 +319,10 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         return "Not done: only the person changes a task that's going on. Go on with it as it is."
     if before is not None and before.status in {"done", "stopped"}:
         return "Not done: that task is finished. Set up a new one."
+    if before is not None and before.started and session not in {before.chat, before.set_up_in}:
+        # Asked for again in another chat, it's that chat it comes back to as well.
+        work.note(replace(ctx, actor="agent"), before.id, set_up_in=session)
+        session_lines.taken_up(ctx, session, before.id)
     if before is None:
         same = ctx.bus.db.fetch_all(
             "SELECT id FROM tasks WHERE title = ? AND status NOT IN ('done', 'stopped') LIMIT 1",

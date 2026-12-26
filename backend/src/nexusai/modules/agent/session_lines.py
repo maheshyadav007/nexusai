@@ -187,12 +187,52 @@ END;
 """,
 )
 
+# A task can be taken up again in another chat: what comes back goes to every chat that asked.
+_ASKING = (
+    "(SELECT DISTINCT chat FROM session_lines WHERE work = 'task' AND ref = NEW.id"
+    " AND kind = 'started') a"
+)
+ASKING_MIGRATION = Migration(
+    "agent_session_lines_003",
+    f"""
+DROP TRIGGER session_line_task_asked;
+DROP TRIGGER session_line_task_done;
+CREATE TRIGGER session_line_task_asked AFTER UPDATE OF needs ON tasks
+WHEN NEW.needs IS NOT OLD.needs AND NEW.started IS NOT NULL BEGIN
+  UPDATE session_lines SET answered = 1 WHERE work = 'task' AND ref = NEW.id AND kind IN ('asked', 'failed');
+  INSERT INTO session_lines {_COLUMNS}
+    SELECT a.chat, 'task', NEW.id, {_TASK_ASKS.format(row="NEW")}, 'session', NEW.chat, NEW.title,
+      {_TASK_ASKS_TEXT.format(row="NEW")}, {_NOW}, {_turn("a.chat")}, 'end' FROM {_ASKING} WHERE NEW.needs != '';
+END;
+CREATE TRIGGER session_line_task_done AFTER UPDATE OF status ON tasks
+WHEN NEW.status = 'done' AND OLD.status != 'done' AND NEW.started IS NOT NULL AND NEW.done_by = 'posty' BEGIN
+  UPDATE session_lines SET answered = 1 WHERE work = 'task' AND ref = NEW.id AND kind IN ('asked', 'failed');
+  INSERT INTO session_lines {_COLUMNS}
+    SELECT a.chat, 'task', NEW.id, 'finished', 'session', NEW.chat, NEW.title, NEW.result, {_NOW}, {_turn("a.chat")}, 'end'
+    FROM {_ASKING};
+END;
+""",
+)
+
+
+def taken_up(ctx: Context, chat: str, task: int) -> None:
+    """A task that's going on, asked about in another chat: it shows there from now on, once."""
+    with ctx.bus.db.transaction() as tx:
+        tx.execute(
+            f"INSERT INTO session_lines {_COLUMNS} SELECT ?, 'task', id, 'started', 'session',"  # noqa: S608
+            f" chat, title, '', {_NOW}, {_turn('?')}, 'end' FROM tasks WHERE id = ? AND NOT EXISTS"
+            " (SELECT 1 FROM session_lines WHERE chat = ? AND work = 'task' AND ref = tasks.id"
+            " AND kind = 'started')",
+            (chat, chat, task, chat),
+        )
+
 
 def lines(ctx: Context, chat: str) -> SessionLines:
     """What this chat shows, in the order it happened, each at a turn that's on the screen."""
-    from nexusai.modules.agent import citations, team
+    from nexusai.modules.agent import citations, module, team
 
     db = ctx.bus.db
+    stalled = module.model_waits()
     rows = db.fetch_all(
         "SELECT l.*, COALESCE(w.owner_session, t.chat, l.session) AS now_in, w.state,"
         " COALESCE(t.title, NULLIF(w.title, ''), l.title) AS called, c.status AS doing, q.answer"
@@ -243,6 +283,7 @@ def lines(ctx: Context, chat: str) -> SessionLines:
                 answered=bool(row["answered"]),
                 state=row["state"],
                 waiting=row["doing"] == "waiting",
+                held=stalled and row["doing"] not in {"running", "queued", "waiting"},
                 question=row["question"],
                 answer=row["answer"],
                 sources=cited.cited(),

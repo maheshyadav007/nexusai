@@ -16,6 +16,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Work given to an agent has a short title, and a result links the mail and files it's from.
 
 **Fixed**
+- Ask about a task again in another chat and it shows there too. Its result comes back to both.
+- Work that waits for the model says so, instead of looking busy.
 - When two emails arrive close together, the second no longer shows up to a minute late.
 - Posty no longer asks you for an agent's email address.
 - Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.

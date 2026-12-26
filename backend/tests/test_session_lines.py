@@ -461,3 +461,54 @@ def test_work_is_called_by_its_title(config: Config, company: Company) -> None:
         assert first["title"] == "Bills to file"
         chats = ask(client, "sessions.list")["sessions"]
         assert "Task 1: Bills to file" in [one["title"] for one in chats]
+
+
+def test_a_task_taken_up_in_another_chat_comes_back_to_both(
+    client: TestClient, script: Posty
+) -> None:
+    """Asked for again in a new chat, Posty went on with the first chat's task, and the new one
+    showed no way to it and never heard how it ended (2026-12-27)."""
+    first, number = begun(client, script)
+    second = new_session(client)
+    change = {"title": SPEND["title"], "todo": f"task:{number}", "steps": [{"text": "Add a chart"}]}
+    for _ in range(2):
+        say_all(
+            client, script, second, "And a chart",
+            [script.call("propose_task", **change)], [TextChunk("Added.")],
+        )  # fmt: skip
+    assert kinds(client, second).count("started") == 1 and kinds(client, first)[0] == "started"
+    assert task(client, number)["set_up_in"] == second
+    for step in task(client, number)["steps"]:
+        if step["state"] != "done":
+            client.post(
+                "/api/commands/tasks.step", json={"task": number, "id": step["id"], "done": True}
+            )
+    wait(lambda: task(client, number)["status"] == "done" and idle(), "it to finish")
+    for chat_of in (first, second):
+        assert kinds(client, chat_of)[-1] == "finished"
+        assert kinds(client, chat_of).count("finished") == 1
+
+
+def test_work_says_it_waits_for_the_model(
+    config: Config, company: Company, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The day's model limit was reached, and the work went on saying it was searching (2026-12-27)."""
+    stream, away = company.stream, [True]
+
+    def down(request: ModelRequest) -> Any:
+        if away and f"Your name is {mail()} (@" in request.instructions:
+            raise ModelUnavailable("Today's model limit is used up.")
+        yield from stream(request)
+
+    monkeypatch.setattr(company, "stream", down)
+    with started(config) as client:
+        session = post(client, "session.create")["id"]
+        company.say(lead(), [ASSIGN], [TextChunk("On it.")])
+        chat(client, session, "Go")
+        wait(lambda: shown(client, session)[0]["held"] or None, "it to wait", 40)
+        assert [line["kind"] for line in shown(client, session)] == ["started"]
+        away.clear()
+        company.say(mail(), [closes("r", "report", "Filed one.")])
+        agent._triggers.model_changed()
+        wait(lambda: kinds(client, session)[-1] == "finished", "it to go on", 40)
+        assert not shown(client, session)[0]["held"]

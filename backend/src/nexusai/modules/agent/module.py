@@ -528,6 +528,7 @@ agent_module = Module(
         team.TITLE_MIGRATION,
         session_lines.MIGRATION,
         session_lines.QUESTIONS_MIGRATION,
+        session_lines.ASKING_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1331,6 +1332,11 @@ def _previews(db: Database, sessions: list[str]) -> dict[str, str]:
 @agent_module.query("session.get")
 def get_session(query: SessionAction, ctx: Context) -> SessionView:
     return current().view(query.id)
+
+
+def model_waits() -> bool:
+    """Whether what's queued waits for the model: signed out, over a limit, or away."""
+    return bool(_triggers and _triggers.waiting_for_model)
 
 
 @agent_module.query("session.lines")
@@ -2701,7 +2707,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
     db = ctx.bus.db
     jobs: list[Job] = []
     # Without a model nothing moves, and the row says so rather than "running".
-    stalled = bool(_triggers and _triggers.waiting_for_model)
+    stalled = model_waits()
     reading, read_total = mail_agent.learning_progress(ctx)
     if mail_agent.learning_state(ctx) == "reading" and read_total:
         jobs.append(

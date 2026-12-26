@@ -2302,6 +2302,7 @@ export type Place2 = string;
 export type Answered = boolean;
 export type State5 = string | null;
 export type Waiting = boolean;
+export type Held = boolean;
 export type Question = number | null;
 export type Answer2 = string | null;
 export type Sources = SourceRef[];
@@ -4955,7 +4956,7 @@ export type Source23 = string;
 export type Sender22 = string;
 export type Text44 = string;
 export type SentAt3 = string;
-export type Held = ("first_import" | "old") | null;
+export type Held1 = ("first_import" | "old") | null;
 export type More = boolean;
 export type Mentions3 = number;
 export type MentionsMe3 = number;
@@ -8690,6 +8691,7 @@ export interface SessionLine {
   answered?: Answered;
   state?: State5;
   waiting?: Waiting;
+  held?: Held;
   question?: Question;
   answer?: Answer2;
   sources?: Sources;
@@ -12983,7 +12985,7 @@ export interface MessageTagged {
   sender: Sender22;
   text: Text44;
   sent_at?: SentAt3;
-  held?: Held;
+  held?: Held1;
   more?: More;
   [k: string]: unknown;
 }

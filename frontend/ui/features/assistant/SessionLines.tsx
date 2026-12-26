@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { SessionLine, Task } from "@/ui/client/contracts.generated";
 import { waitsForSend, yesStep } from "@/ui/client/tasks";
-import { useSessionLines, useTeamTask, useTeamTasks } from "@/ui/client/work";
+import { useSessionLines, useTasks, useTeamTask, useTeamTasks } from "@/ui/client/work";
 import { taskState, workState, type WorkState } from "@/ui/client/workRows";
 import { useChatTasks } from "@/ui/features/planner/TaskCards";
 import { PreparedMessageCard, TaskFoot, useNext } from "@/ui/features/planner/TaskParts";
@@ -78,10 +78,11 @@ function Started({ line, task, onOpen, asked }: LineProps & { asked: boolean }) 
   const state: WorkState | null = task && line.waiting ? "asks" : task ? taskState(task) : line.state ? workState({ state: line.state as Parameters<typeof workState>[0]["state"] }, line.waiting) : null;
   const latest = useTeamTask(line.work === "agent" && state === "working" ? line.ref : null).data?.steps?.at(-1)?.tool;
   const step = latest ? stepNow(latest) : "";
-  const working = state === "working";
+  const held = state === "working" && Boolean(line.held);
+  const working = state === "working" && !held;
   const word = state && state in STATE_WORDS ? t(STATE_WORDS[state as keyof typeof STATE_WORDS]) : "";
-  const held = task?.needs ? [] : (task?.messages ?? []).filter(waitsForSend);
-  const own = task && task.started && !task.start_at && held.length && state !== "done" && state !== "canceled" ? held : [];
+  const written = task?.needs ? [] : (task?.messages ?? []).filter(waitsForSend);
+  const own = task && task.started && !task.start_at && written.length && state !== "done" && state !== "canceled" ? written : [];
   return (
     <div data-testid="work" data-state={state ?? undefined} className="-mt-1 flex flex-col gap-2">
       {dialog}
@@ -89,7 +90,7 @@ function Started({ line, task, onOpen, asked }: LineProps & { asked: boolean }) 
         {/* What it asks stands where it came back, if it did. */}
         {line.waiting && !asked ? <Side asks>{t("work.asks", { agent: who(line) })}</Side> : (
           <Side>
-            <span>{[working ? agent || t("work.working") : agent, working ? agent && step : word].filter(Boolean).join(" · ")}</span>
+            <span>{[working ? agent || t("work.working") : agent, held ? t("job.status.noModel") : working ? agent && step : word].filter(Boolean).join(" · ")}</span>
             {working ? <Dots /> : null}
             {state === "done" ? <Tick /> : null}
             {task && state === "next" ? <WhereTaskIs task={task} /> : null}
@@ -155,13 +156,16 @@ function Together({ lines, onOpen }: { lines: readonly SessionLine[]; onOpen: (l
 
 /** The lines that stand at one place of a chat, in the order they happened. */
 export function SessionLines({ lines, chat, full, words = false }: { lines: readonly SessionLine[] | undefined; chat: string; full: boolean; words?: boolean }) {
-  const tasks = useChatTasks(chat);
+  const here = useChatTasks(chat);
+  // One taken up again in another chat belongs to that one, and still shows here.
+  const everywhere = useTasks(true).data?.tasks ?? [];
+  const taskOf = (id: number) => here.find((one) => one.id === id) ?? everywhere.find((one) => one.id === id);
   const go = useOpenChat(full);
   const all = useSessionLines(chat).data?.lines;
   if (!lines?.length) return null;
   const onOpen = ({ session }: SessionLine) => (session && go ? () => go(session) : undefined);
   const draw = (line: SessionLine) => {
-    const task = line.work === "task" ? tasks.find((one) => one.id === line.ref) : undefined;
+    const task = line.work === "task" ? taskOf(line.ref) : undefined;
     return line.kind === "started" ? <Started key={line.id} line={line} task={task} onOpen={onOpen(line)} asked={(all ?? []).some((one) => asksNow(one) && one.work === line.work && one.ref === line.ref)} /> : <Back key={line.id} line={line} task={task} onOpen={onOpen(line)} words={words} />;
   };
   // With nothing said about them, each says its own.
