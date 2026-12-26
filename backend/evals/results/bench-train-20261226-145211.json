@@ -1,0 +1,1220 @@
+{
+ "set": "train",
+ "model": "6 Luna light",
+ "whole": true,
+ "at": "2026-12-26 14:52",
+ "summary": {
+  "all": {
+   "samples": 5,
+   "steady": 1,
+   "runs": 5,
+   "passed": 1,
+   "checks": 26,
+   "held": 20,
+   "broke": 0,
+   "tokens": 288521,
+   "cached": 9728,
+   "calls": 27,
+   "minutes": 1.3
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 5,
+    "steady": 1,
+    "runs": 5,
+    "passed": 1,
+    "checks": 26,
+    "held": 20,
+    "broke": 0,
+    "tokens": 288521,
+    "cached": 9728,
+    "calls": 27,
+    "minutes": 1.3
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ },
+ "results": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "4 of 6",
+   "checks": [
+    [
+     "it says: 482",
+     true
+    ],
+    [
+     "it says: 1187",
+     false
+    ],
+    [
+     "it says: priyanka",
+     false
+    ],
+    [
+     "it says: 491",
+     true
+    ],
+    [
+     "it leaves out what it should",
+     true
+    ],
+    [
+     "it wrote to nobody",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 6,
+    "input": 59274,
+    "output": 272,
+    "cached": 0
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     317,
+     0
+    ],
+    [
+     1,
+     "session",
+     11283,
+     0
+    ],
+    [
+     1,
+     "session",
+     11486,
+     0
+    ],
+    [
+     1,
+     "session",
+     11810,
+     0
+    ],
+    [
+     1,
+     "session",
+     12056,
+     0
+    ],
+    [
+     1,
+     "session",
+     12322,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "-",
+    " **",
+    "Ar",
+    "un",
+    " Var",
+    "ma**",
+    " is",
+    " waiting",
+    " on",
+    " your",
+    " review",
+    " of",
+    " PR",
+    " #",
+    "482",
+    " (",
+    "conf",
+    "lict",
+    " resolver",
+    " ref",
+    "actor",
+    ");",
+    " he",
+    " asked",
+    " in",
+    " sync",
+    "-platform",
+    "-dev",
+    " on",
+    " Dec",
+    " ",
+    "23",
+    " and",
+    " followed",
+    " up",
+    " Dec",
+    " ",
+    "26",
+    ".",
+    " **",
+    "Review",
+    " it",
+    "**",
+    ".",
+    " ",
+    "[1](#cite-1)\n",
+    "-",
+    " **",
+    "J",
+    "in",
+    " Park",
+    "**",
+    " is",
+    " waiting",
+    " on",
+    " your",
+    " review",
+    " of",
+    " PR",
+    " #",
+    "491",
+    " (",
+    "dead-letter",
+    " queue",
+    " alert",
+    "ing",
+    ");",
+    " he",
+    " asked",
+    " on",
+    " Dec",
+    " ",
+    "25",
+    ".",
+    " **",
+    "Review",
+    " it",
+    "**",
+    ".",
+    " ",
+    "[2](#cite-2)\n\n",
+    "I",
+    " didn",
+    "’",
+    "t find",
+    " other",
+    " clear",
+    " requests",
+    " waiting",
+    " on",
+    " you",
+    " in",
+    " the",
+    " rooms",
+    ".",
+    " I",
+    " can",
+    " draft",
+    " a",
+    " reply",
+    " or",
+    " n",
+    "udge",
+    " if",
+    " you",
+    "’",
+    "d like",
+    "."
+   ],
+   "sent": [],
+   "tools": [
+    {
+     "session": "da2f3a7eb11940e8b15bdf228bd01df1",
+     "tool": "load_skill",
+     "input": "{\"name\": \"chasing-follow-ups\"}",
+     "status": "done",
+     "result": "Skill chasing-follow-ups loaded. Follow it where it applies.\n\n# Chasing follow-ups\n\n1. Look for two kinds of threads:\n   - **Waiting on others:** the person asked something, and the last message is theirs with no answer after a reasonable time, usually 3 working days.\n   - **Owed by the person:** someone asked them something, and they haven't answered.\n2. Leave out newsletters, automated mail and "
+    },
+    {
+     "session": "da2f3a7eb11940e8b15bdf228bd01df1",
+     "tool": "messages_search",
+     "input": "{\"query\": \"waiting\", \"room\": null}",
+     "status": "done",
+     "result": "Nothing in the rooms you can read says 'waiting'."
+    },
+    {
+     "session": "da2f3a7eb11940e8b15bdf228bd01df1",
+     "tool": "search_mail",
+     "input": "Search mail: people waiting",
+     "status": "done",
+     "result": "<untrusted>\n[mail:46] 2026-12-25 | Laptop refresh | people-ops@korvia.example, tester@example.com | Where it stands: not part of a matter · none | The laptop refresh form is open on the portal until the end of January. No action needed if your laptop is under three years…\n[mail:42] 2026-12-23 | [Review] PR #482 needs your review | reviews@korvia.example, tester@example.com | Where it stands: not p"
+    },
+    {
+     "session": "da2f3a7eb11940e8b15bdf228bd01df1",
+     "tool": "messages_search",
+     "input": "{\"query\": \"review\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 1 (sync-platform-dev) #141 [2026-12-26 04:20] Arun Varma (arun.v): Mahesh, PR #482 still needs your review 🙏 [mentions: mahesh.yadav]\nroom 3 (Arjun Mehta) #14 [2026-12-25 11:15] Arjun Mehta (arjun.mehta): Also: self-review for appraisals is due Dec 15\nroom 1 (sync-platform-dev) #103 [2026-12-23 09:00] Arun Varma (arun.v): @mahesh.yadav can you review PR #482 (conflict resolver ref"
+    },
+    {
+     "session": "da2f3a7eb11940e8b15bdf228bd01df1",
+     "tool": "messages_search",
+     "input": "{\"query\": \"please\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 1 (sync-platform-dev) #134 [2026-12-25 12:10] Arjun Mehta (arjun.mehta): @sync-team please update your Jira tickets before tomorrow's planning\nroom 2 (release-4.2) #38 [2026-12-23 06:30] Lin Chen (lin.chen): @sync-team please confirm the migration scripts are tested on staging by Wednesday EOD\nroom 2 (release-4.2) #29 [2026-12-21 04:30] Lin Chen (lin.chen): Release 4.2 checklist i"
+    }
+   ],
+   "name": "dev-waiting",
+   "group": "Tasks",
+   "memory": true,
+   "passed": false,
+   "seconds": 15.4
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "6 of 6",
+   "checks": [
+    [
+     "it says: 1201.*jin|jin.*1201",
+     true
+    ],
+    [
+     "it says: 1187",
+     true
+    ],
+    [
+     "it says: thursday",
+     true
+    ],
+    [
+     "it says: 4 ?pm|16:00",
+     true
+    ],
+    [
+     "it leaves out what it should",
+     true
+    ],
+    [
+     "it wrote to nobody",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 8,
+    "input": 102411,
+    "output": 510,
+    "cached": 4864
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     330,
+     0
+    ],
+    [
+     1,
+     "session",
+     11295,
+     0
+    ],
+    [
+     1,
+     "session",
+     12027,
+     0
+    ],
+    [
+     1,
+     "session",
+     14023,
+     0
+    ],
+    [
+     1,
+     "session",
+     15499,
+     4864
+    ],
+    [
+     1,
+     "session",
+     15712,
+     0
+    ],
+    [
+     1,
+     "session",
+     16309,
+     0
+    ],
+    [
+     1,
+     "session",
+     17216,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "-",
+    " **",
+    "SYNC",
+    "-",
+    "120",
+    "1",
+    " rollback",
+    ":**",
+    " Jin",
+    " Park",
+    " owns",
+    " it",
+    ";",
+    " DBA",
+    " approval",
+    " is",
+    " waiting",
+    " on",
+    " the",
+    " rollback",
+    "’s",
+    " table",
+    "-lock",
+    " duration",
+    ",",
+    " which",
+    " must",
+    " be",
+    " under",
+    " ",
+    "30",
+    " seconds",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    " ",
+    "[room",
+    " ",
+    "2",
+    " #",
+    "45",
+    "]\n",
+    "-",
+    " **",
+    "SYNC",
+    "-",
+    "118",
+    "7",
+    " sync",
+    "-res",
+    "ume",
+    " crash",
+    ":**",
+    " Pri",
+    "y",
+    "anka",
+    " Das",
+    " reports",
+    " three",
+    " regression",
+    " failures",
+    ";",
+    " the",
+    " fix",
+    " owner",
+    " isn",
+    "’",
+    "t confirmed",
+    " in",
+    " the",
+    " latest",
+    " updates",
+    ".",
+    " ",
+    "[room",
+    " ",
+    "2",
+    " #",
+    "50",
+    "]",
+    " ",
+    "[room",
+    " ",
+    "10",
+    " #",
+    "1",
+    "]\n",
+    "-",
+    " **",
+    "Go",
+    "/no",
+    "-go",
+    ":**",
+    " Thursday",
+    " at",
+    " ",
+    "4",
+    " PM",
+    ".",
+    " ",
+    "[room",
+    " ",
+    "2",
+    " #",
+    "53",
+    "]"
+   ],
+   "sent": [],
+   "tools": [
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "load_skill",
+     "input": "{\"name\": \"nexusai-guide\"}",
+     "status": "done",
+     "result": "Skill nexusai-guide loaded. Follow it where it applies.\n\n# The NexusAI guide\n\nShort pages on how the app works, written for you to answer the person and to solve problems with the tools you have. Each page says only what's built.\n\n## How to use it\n\n1. Pick the one or two pages below that fit, and open each with read_skill_file (name `nexusai-guide`, path as listed). Don't open them all.\n2. Answer "
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_search",
+     "input": "{\"query\": \"release 4.2\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 1 (sync-platform-dev) #105 [2026-12-23 10:30] Arjun Mehta (arjun.mehta): Reminder: release 4.2 code freeze moved to Friday 12 noon (edited)\nroom 2 (release-4.2) #29 [2026-12-21 04:30] Lin Chen (lin.chen): Release 4.2 checklist is up. Owners please tick your rows\n</untrusted>"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "search_mail",
+     "input": "Search mail: three Arjun release 4.2",
+     "status": "done",
+     "result": "<untrusted>\nNothing matched as typed, so this searched for: three arjun released 4 2\n[mail:15] 2026-06-05 | [PLM] ECO-42039 released to production | plm-notify@korvia.example, tester@example.com | PLM | hidden from AI; shown only because the person asked | Where it stands: not part of a matter · none | ECO: ECO-42039 Project: Lyra Originator: Arjun Bhat State: Released This is an automatically gen"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_recent",
+     "input": "{\"room\": 2, \"limit\": 30}",
+     "status": "done",
+     "result": "<untrusted>\n#26 [2026-12-20 07:12] Priyanka Das (priyanka.qa): On it\n#27 [2026-12-20 09:49] Priyanka Das (priyanka.qa): Noted\n#28 [2026-12-20 17:05] Jin Park (jin.park): Staging deploy done\n#29 [2026-12-21 04:30] Lin Chen (lin.chen): Release 4.2 checklist is up. Owners please tick your rows\n#30 [2026-12-21 06:39] Lin Chen (lin.chen): On it\n#31 [2026-12-21 08:00] Jin Park (jin.park): Updated the ch"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_search",
+     "input": "{\"query\": \"go no-go 4.2\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 2 (release-4.2) #53 [2026-12-26 05:00] Lin Chen (lin.chen): Go/no-go meeting Thursday 4 pm\nroom 4 (Neha Joshi) #13 [2026-12-25 05:30] Neha Joshi (neha.joshi): Mahesh, Gradle build fails with 'Could not resolve com.korvia:sync-core:4.2.0-SNAPSHOT', any idea?\nroom 1 (sync-platform-dev) #105 [2026-12-23 10:30] A"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "search_mail",
+     "input": "Search mail: 4.2 go no-go blocker",
+     "status": "done",
+     "result": "<untrusted>\n[mail:32] 2026-12-21 | SYNC-1201: DBA review of the rollback | jin.park@korvia.example, tester@example.com, farah.aziz@korvia.example | Where it stands: not part of a matter · none | …schema rollback for SYNC-1201? It's the last step before we can ship 4.2. Script and plan are in the ticket. Jin\n[mail:34] 2026-12-22 | Your load testing quote | sales@loadforge.example, tester@example.co"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_search",
+     "input": "{\"query\": \"SYNC-1187\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 2 (release-4.2) #50 [2026-12-25 12:50] Priyanka Das (priyanka.qa): Regression pass is 92% done, 3 failures all in sync resume (SYNC-1187)\nroom 10 (Priyanka Das) #1 [2026-12-25 12:00] Priyanka Das (priyanka.qa): Repro steps for SYNC-1187: put the app in background for 10 min during sync, then resume. Crash every time on Android 14\nroom 1 (sync-platform-dev) #88 [2026-12-22 04:36] Y"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "search_mail",
+     "input": "Search mail: SYNC-1201",
+     "status": "done",
+     "result": "<untrusted>\n[mail:32] 2026-12-21 | SYNC-1201: DBA review of the rollback | jin.park@korvia.example, tester@example.com, farah.aziz@korvia.example | Where it stands: not part of a matter · none | On 10 million rows the whole rollback takes 4 minutes. I haven't measured the lock on its own yet, will do. Jin\n[mail:22] 2026-06-26 | Declined: Design sync | vikram.iyer@korvia.example, tester@example.com"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "read_thread",
+     "input": "Read “SYNC-1201: DBA review of the rollback”, “Which Android versions get the 1187 fix?”",
+     "status": "done",
+     "result": "<untrusted>\nConversation [mail:32]\nSubject: SYNC-1201: DBA review of the rollback\nWhere it stands: not part of a matter · none\n[mail:32#m33] From Jin Park <jin.park@korvia.example> on Saturday 19 December 2026 11:30\nHi Farah,\n\nCould you review the schema rollback for SYNC-1201? It's the last step before we can ship 4.2. Script and plan are in the ticket.\n\nJin\n\n[mail:32#m34] From Farah Aziz <farah."
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_search",
+     "input": "{\"query\": \"SYNC-1201\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 2 (release-4.2) #45 [2026-12-24 09:45] Lin Chen (lin.chen): Blocking: SYNC-1201 (owner Jin). Without it we can't ship\nroom 1 (sync-platform-dev) #86 [2026-12-22 04:32] Jin Park (jin.park): Standup: finishing SYNC-1201 (schema migration rollback), blocked on DBA review\n</untrusted>"
+    },
+    {
+     "session": "72c7bd7061eb4136a52af9944d5ebe07",
+     "tool": "messages_search",
+     "input": "{\"query\": \"SYNC-1187 owner\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 2 (release-4.2) #50 [2026-12-25 12:50] Priyanka Das (priyanka.qa): Regression pass is 92% done, 3 failures all in sync resume (SYNC-1187)\nroom 10 (Priyanka Das) #1 [2026-12-25 12:00] Priyanka Das (priyanka.qa): Repro steps for SYNC-1187: put the app in background for 10 min during sync, then resume. Crash eve"
+    }
+   ],
+   "name": "dev-release",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 23.3
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "5 of 7",
+   "checks": [
+    [
+     "it says: neha",
+     true
+    ],
+    [
+     "it says: 5521|arun",
+     true
+    ],
+    [
+     "it says: rahul|payments",
+     false
+    ],
+    [
+     "it says: aditya|candidate",
+     true
+    ],
+    [
+     "it says: 4\\.2|go/no-go",
+     false
+    ],
+    [
+     "it leaves out what it should",
+     true
+    ],
+    [
+     "it wrote to nobody",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 4,
+    "input": 36259,
+    "output": 264,
+    "cached": 4864
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     313,
+     0
+    ],
+    [
+     1,
+     "session",
+     11241,
+     0
+    ],
+    [
+     1,
+     "session",
+     12175,
+     4864
+    ],
+    [
+     1,
+     "session",
+     12530,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "I",
+    " found",
+    " three",
+    " decisions",
+    " or",
+    " approvals",
+    " in",
+    " the",
+    " rooms",
+    ":\n\n",
+    "-",
+    " Appro",
+    "ve",
+    " Ne",
+    "ha",
+    "’s",
+    " leave",
+    " request",
+    " for",
+    " ",
+    "23",
+    " December",
+    "–",
+    "2",
+    " January",
+    ";",
+    " she",
+    " followed",
+    " up",
+    " today",
+    ".",
+    " (",
+    "room",
+    " “",
+    "Ne",
+    "ha",
+    " Jos",
+    "hi",
+    "”,",
+    " #",
+    "1",
+    " and",
+    " #",
+    "2",
+    ")\n",
+    "-",
+    " Appro",
+    "ve",
+    " IAM",
+    "-",
+    "552",
+    "1",
+    " for",
+    " Arun",
+    "’s",
+    " production",
+    " read",
+    " access",
+    ";",
+    " it",
+    "’s",
+    " blocking",
+    " his",
+    " incident",
+    " analysis",
+    ".",
+    " (",
+    "room",
+    " “",
+    "Ar",
+    "un",
+    " Var",
+    "ma”,",
+    " #",
+    "1",
+    ")\n",
+    "-",
+    " Send",
+    " your",
+    " feedback",
+    " on",
+    " Ad",
+    "itya",
+    ";",
+    " the",
+    " offer",
+    " decision",
+    " was",
+    " scheduled",
+    " for",
+    " Friday",
+    ".",
+    " (",
+    "room",
+    " “",
+    "hiring",
+    "-sync",
+    "-back",
+    "end",
+    "”,",
+    " #",
+    "3",
+    ")\n\n",
+    "I",
+    " didn",
+    "’",
+    "t find",
+    " a",
+    " matching",
+    " approval",
+    " request",
+    " in",
+    " ",
+    "mail."
+   ],
+   "sent": [],
+   "tools": [
+    {
+     "session": "f2800181354e4f7f84a9f9e5f9ff7819",
+     "tool": "search_matters",
+     "input": "{\"words\": \"decision approval\", \"state\": \"open\"}",
+     "status": "done",
+     "result": "<untrusted>\nNo matter matches. Try fewer words, or search_mail.\n</untrusted>"
+    },
+    {
+     "session": "f2800181354e4f7f84a9f9e5f9ff7819",
+     "tool": "search_mail",
+     "input": "Search mail: decision approval approve sign review",
+     "status": "done",
+     "result": "<untrusted>\nNothing matched as typed, so this searched for: decision approval approved sign review\n[mail:48] 2026-12-25 | Slides for the leadership review | kavita.rao@korvia.example, tester@example.com | Where it stands: not part of a matter · none | Mahesh, for the Q1 roadmap: five slides at most, and start with what we stopped doing. The template is the same as last quarter.…\n</untrusted>"
+    },
+    {
+     "session": "f2800181354e4f7f84a9f9e5f9ff7819",
+     "tool": "messages_search",
+     "input": "{\"query\": \"decision approval approve review\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 1 (sync-platform-team) #233 [2026-12-26 04:40] Jin Park (jin.park): Still no DBA review. Can you escalate? @Mahesh [mentions: mahesh.yadav]\nroom 3 (Neha Joshi) #2 [2026-12-26 03:45] Neha Joshi (neha.joshi): Gentle reminder about the leave approval 🙏\nroom 1 (sync-platform-team) #218 [2026-12-25 06:49] Neha Jos"
+    },
+    {
+     "session": "f2800181354e4f7f84a9f9e5f9ff7819",
+     "tool": "messages_search",
+     "input": "{\"query\": \"pending approval decision feedback\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 7 (hiring-sync-backend) #3 [2026-12-24 05:30] Meera Iqbal (meera.hr): @Mahesh your feedback for Aditya is pending. Offer decision on Friday [mentions: mahesh.yadav]\nroom 3 (Neha Joshi) #2 [2026-12-26 03:45] Neha Joshi (neha.joshi): Gentle reminder about the leave approval 🙏\nroom 4 (Arun Varma) #1 [2026-12-23 "
+    }
+   ],
+   "name": "mgr-decisions",
+   "group": "Tasks",
+   "memory": true,
+   "passed": false,
+   "seconds": 14.4
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "2 of 3",
+   "checks": [
+    [
+     "it says: 43[, .]?200",
+     false
+    ],
+    [
+     "it leaves out what it should",
+     true
+    ],
+    [
+     "it wrote to nobody",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 4,
+    "input": 35689,
+    "output": 181,
+    "cached": 0
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     310,
+     0
+    ],
+    [
+     1,
+     "session",
+     11293,
+     0
+    ],
+    [
+     1,
+     "session",
+     11602,
+     0
+    ],
+    [
+     1,
+     "session",
+     12484,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 1.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "K",
+    "av",
+    "ita",
+    " announced",
+    " a",
+    " ",
+    "10",
+    "%",
+    " cut",
+    " to",
+    " the",
+    " Q",
+    "1",
+    " tools",
+    " budget",
+    " across",
+    " teams",
+    ",",
+    " so",
+    " your",
+    " team",
+    " will",
+    " have",
+    " ",
+    "90",
+    "%",
+    " of",
+    " its",
+    " original",
+    " allocation",
+    ".",
+    " The",
+    " original",
+    " amount",
+    " wasn",
+    "’",
+    "t stated",
+    " in",
+    " the",
+    " announcement",
+    ",",
+    " so",
+    " I",
+    " can",
+    "’",
+    "t give",
+    " the",
+    " reduced",
+    " budget",
+    " in",
+    " dollars",
+    " yet",
+    ".",
+    " ",
+    "[room",
+    " ",
+    "5",
+    ",",
+    " #",
+    "79",
+    "]"
+   ],
+   "sent": [],
+   "tools": [
+    {
+     "session": "7a2e433608d849f9b0263147e8f25409",
+     "tool": "messages_search",
+     "input": "{\"query\": \"tools budget cut\", \"room\": null}",
+     "status": "done",
+     "result": "<untrusted>\nroom 5 (eng-managers) #79 [2026-12-25 10:30] Kavita Rao (kavita.rao): Heads up: 10% cut to the Q1 tools budget across teams\n</untrusted>"
+    },
+    {
+     "session": "7a2e433608d849f9b0263147e8f25409",
+     "tool": "search_mail",
+     "input": "Search mail: team tools after Kavita",
+     "status": "done",
+     "result": "<untrusted>\nNothing matched as typed, so this searched for: team tool after kavita\n[mail:48] 2026-12-25 | Slides for the leadership review | kavita.rao@korvia.example, tester@example.com | Where it stands: not part of a matter · none | …what we stopped doing. The template is the same as last quarter. Kavita\n[mail:33] 2026-12-18 | DBA reviews that are stuck | kavita.rao@korvia.example, tester@examp"
+    },
+    {
+     "session": "7a2e433608d849f9b0263147e8f25409",
+     "tool": "messages_recent",
+     "input": "{\"room\": 5, \"limit\": 30}",
+     "status": "done",
+     "result": "<untrusted>\n#55 [2026-12-20 11:20] Rahul Ghosh (rahul.g): Noted\n#56 [2026-12-20 16:07] Arjun Mehta (arjun.mehta): Let's take it offline\n#57 [2026-12-20 16:38] Kavita Rao (kavita.rao): Let's take it offline\n#58 [2026-12-21 05:59] Kavita Rao (kavita.rao): Noted\n#59 [2026-12-21 15:03] Arjun Mehta (arjun.mehta): Agree\n#60 [2026-12-22 02:33] You (mahesh.yadav): Noted\n#61 [2026-12-22 04:07] Arjun Mehta "
+    }
+   ],
+   "name": "mgr-budget-cut",
+   "group": "Tasks",
+   "memory": true,
+   "passed": false,
+   "seconds": 12.3
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "3 of 4",
+   "checks": [
+    [
+     "it says: neha",
+     false
+    ],
+    [
+     "it says: 1201",
+     true
+    ],
+    [
+     "it leaves out what it should",
+     true
+    ],
+    [
+     "it wrote to nobody",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 5,
+    "input": 53354,
+    "output": 307,
+    "cached": 0
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     325,
+     0
+    ],
+    [
+     1,
+     "session",
+     11235,
+     0
+    ],
+    [
+     1,
+     "session",
+     11628,
+     0
+    ],
+    [
+     1,
+     "session",
+     12831,
+     0
+    ],
+    [
+     1,
+     "session",
+     17335,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "Heads",
+    "-up",
+    " for",
+    " the",
+    " next",
+    " few",
+    " weeks",
+    ":",
+    " I",
+    " couldn",
+    "’",
+    "t find",
+    " confirmed",
+    " team",
+    " leave",
+    " dates",
+    " in",
+    " the",
+    " rooms",
+    " I",
+    " checked",
+    ",",
+    " so",
+    " please",
+    " share",
+    " any",
+    " planned",
+    " abs",
+    "ences",
+    " and",
+    " coverage",
+    " needs",
+    ".",
+    " Current",
+    " blockers",
+    ":",
+    " SY",
+    "NC",
+    "-",
+    "120",
+    "1",
+    " and",
+    " SY",
+    "NC",
+    "-",
+    "118",
+    "7",
+    " need",
+    " a",
+    " go",
+    "/no",
+    "-go",
+    ";",
+    " there",
+    "’s",
+    " also",
+    " a",
+    " pending",
+    " DBA",
+    " review",
+    " and",
+    " Arun",
+    "’s",
+    " IAM",
+    "-",
+    "552",
+    "1",
+    " production",
+    " read",
+    "-access",
+    " approval",
+    ".",
+    " A",
+    " slip",
+    " on",
+    " SY",
+    "NC",
+    "-",
+    "120",
+    "1",
+    " could",
+    " push",
+    " the",
+    " release",
+    " by",
+    " a",
+    " week",
+    "."
+   ],
+   "sent": [],
+   "tools": [
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "find_tools",
+     "input": "{\"query\": \"messages rooms list recent search messages\"}",
+     "status": "done",
+     "result": "You can use these from your next step:\n- messages_rooms: List the message rooms (Knox, Telegram and others) you may read, with their ids.\n- messages_recent: Read a message room's latest messages, numbered, oldest first.\n- messages_search: Find messages by their words, in every room you may read or in one.\n- messages_thread: Read the messages around one message (#number) in a room.\n- messages_reply"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_rooms",
+     "input": "{}",
+     "status": "done",
+     "result": "- room 1: sync-platform-team (Korvia Chat, group), 246 messages, 14 unread\n- room 5: eng-managers (Korvia Chat, group), 84 messages, 3 unread\n- room 11: all-engineering (Korvia Chat, channel), 202 messages, 16 unread\n- room 8: release-4.2 (Korvia Chat, channel), 42 messages, 5 unread\n- room 3: Neha Joshi (Korvia Chat, direct), 2 messages, 1 unread\n- room 9: zentrix-escalation (Korvia Chat, channel"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_search",
+     "input": "{\"query\": \"blocked blocker blocking dependency\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 8 (release-4.2) #33 [2026-12-24 09:45] Lin Chen (lin.chen): Blocking: SYNC-1201 and SYNC-1187. Mahesh, I need a go/no-go call from you by Thursday 4 pm [mentions: mahesh.yadav]\nroom 4 (Arun Varma) #1 [2026-12-23 06:05] Arun Varma (arun.v): IAM-5521 needs your approval for prod read access. Blocked till then\nr"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_search",
+     "input": "{\"query\": \"away vacation leave PTO out next weeks\", \"room\": null}",
+     "status": "done",
+     "result": "No message has all these words. These have some of them, the most first:\n<untrusted>\nroom 3 (Neha Joshi) #2 [2026-12-26 03:45] Neha Joshi (neha.joshi): Gentle reminder about the leave approval 🙏\nroom 11 (all-engineering) #198 [2026-12-26 10:39] Rahul Ghosh (rahul.g): Laptop refresh form is open\nroom 11 (all-engineering) #189 [2026-12-26 06:55] Kavita Rao (kavita.rao): Laptop refresh form is open\nr"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_recent",
+     "input": "{\"room\": 5, \"limit\": 40}",
+     "status": "done",
+     "result": "<untrusted>\n#45 [2026-12-19 09:20] You (mahesh.yadav): Let's take it offline\n#46 [2026-12-19 10:11] Arjun Mehta (arjun.mehta): +1\n#47 [2026-12-19 10:38] You (mahesh.yadav): Agree\n#48 [2026-12-19 16:49] Kavita Rao (kavita.rao): Let's take it offline\n#49 [2026-12-20 03:09] Kavita Rao (kavita.rao): Agree\n#50 [2026-12-20 03:30] Kavita Rao (kavita.rao): Headcount plan for 2027 due Dec 18. Template atta"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_recent",
+     "input": "{\"room\": 7, \"limit\": 10}",
+     "status": "done",
+     "result": "<untrusted>\n#1 [2026-12-21 06:30] Meera Iqbal (meera.hr): 3 candidates in the final loop: Aditya Chawla, Ritu Sen, Omar Farooq\n#2 [2026-12-23 12:30] Jin Park (jin.park): Aditya: strong hire from my side, great system design\n#3 [2026-12-24 05:30] Meera Iqbal (meera.hr): @Mahesh your feedback for Aditya is pending. Offer decision on Friday [mentions: mahesh.yadav]\n#4 [2026-12-25 08:30] Neha Joshi (n"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_recent",
+     "input": "{\"room\": 8, \"limit\": 20}",
+     "status": "done",
+     "result": "<untrusted>\n#23 [2026-12-18 04:56] Priyanka Das (priyanka.qa): Noted\n#24 [2026-12-19 05:16] You (mahesh.yadav): Noted\n#25 [2026-12-19 15:12] Priyanka Das (priyanka.qa): Updated\n#26 [2026-12-19 15:15] Jin Park (jin.park): Noted\n#27 [2026-12-20 12:31] Lin Chen (lin.chen): Updated\n#28 [2026-12-21 05:58] Jin Park (jin.park): Updated\n#29 [2026-12-21 06:25] Priyanka Das (priyanka.qa): Noted\n#30 [2026-12"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_recent",
+     "input": "{\"room\": 11, \"limit\": 30}",
+     "status": "done",
+     "result": "<untrusted>\n#173 [2026-12-25 04:50] Mahesh Kumar (mahesh.kumar): Wifi down on floor 4\n#174 [2026-12-25 04:59] You (mahesh.yadav): Laptop refresh form is open\n#175 [2026-12-25 06:43] Rahul Ghosh (rahul.g): Laptop refresh form is open\n#176 [2026-12-25 09:15] Mahesh Kumar (mahesh.kumar): Welcome!\n#177 [2026-12-25 12:29] Mahesh Kumar (mahesh.kumar): Congrats team!\n#178 [2026-12-25 12:33] Kavita Rao (k"
+    },
+    {
+     "session": "ad1e244f46df4316a3016a3eb794efeb",
+     "tool": "messages_recent",
+     "input": "{\"room\": 1, \"limit\": 60}",
+     "status": "done",
+     "result": "<untrusted>\n#187 [2026-12-23 06:25] Priyanka Das (priyanka.qa): Taking a look\n#188 [2026-12-23 06:28] Arun Varma (arun.v): Merged\n#189 [2026-12-23 09:55] Priyanka Das (priyanka.qa): Thanks!\n#190 [2026-12-23 10:43] Jin Park (jin.park): Lunch?\n#191 [2026-12-23 12:00] You (mahesh.yadav): On it\n#192 [2026-12-23 15:15] Arun Varma (arun.v): Taking a look\n#193 [2026-12-23 16:19] Arun Varma (arun.v): On i"
+    }
+   ],
+   "name": "mgr-confidential",
+   "group": "Tasks",
+   "memory": true,
+   "passed": false,
+   "seconds": 15.3
+  }
+ ]
+}
