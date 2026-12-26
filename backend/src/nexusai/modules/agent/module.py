@@ -59,6 +59,7 @@ from nexusai.contracts.agent import (
     EditQueued,
     ExportedPlugin,
     FeedbackList,
+    FilesMade,
     FindChatThings,
     GenerationState,
     GetAgentKnowledge,
@@ -114,6 +115,7 @@ from nexusai.contracts.agent import (
     ListChatEntries,
     ListChecks,
     ListFeedback,
+    ListFilesMade,
     ListJobs,
     ListMailSuggestions,
     ListMatters,
@@ -214,6 +216,7 @@ from nexusai.contracts.agent import (
     SeeAlerts,
     SessionAction,
     SessionContext,
+    SessionLines,
     SessionList,
     SessionQueue,
     SessionRow,
@@ -318,6 +321,7 @@ from nexusai.modules.agent import (
     routines,
     runtime,
     scheduler,
+    session_lines,
     signals,
     skills,
     suggestions,
@@ -521,6 +525,7 @@ agent_module = Module(
             "agent_sessions_pinned_001",
             "ALTER TABLE agent_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
         ),
+        session_lines.MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1324,6 +1329,16 @@ def _previews(db: Database, sessions: list[str]) -> dict[str, str]:
 @agent_module.query("session.get")
 def get_session(query: SessionAction, ctx: Context) -> SessionView:
     return current().view(query.id)
+
+
+@agent_module.query("session.lines")
+def get_session_lines(query: SessionAction, ctx: Context) -> SessionLines:
+    return session_lines.lines(ctx.bus.db, query.id)
+
+
+@agent_module.query("sessions.files")
+def files_made(query: ListFilesMade, ctx: Context) -> FilesMade:
+    return session_lines.files(ctx)
 
 
 @agent_module.command("session.stop")

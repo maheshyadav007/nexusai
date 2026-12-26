@@ -66,6 +66,7 @@ from nexusai.modules.agent import (
     prompts_builder,
     results,
     routines,
+    session_lines,
     signals,
     skills,
     sources,
@@ -2231,9 +2232,12 @@ def build_tools(
         summary = f"Write {sources.place(ctx, session, target)}"
 
         def work() -> str:
+            new = not target.exists()
             _snapshot(ctx, session, target, summary)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, "utf-8")
+            if new:
+                session_lines.made(ctx, session, [target])
             return f"Wrote {len(content)} characters to {target}.{_to_link(ctx, [target])}"
 
         return _guarded(
@@ -2336,6 +2340,7 @@ def build_tools(
                 )
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(origin), str(target))
+            session_lines.moved(ctx, origin, target)
             return f"Moved to {target}.{_to_link(ctx, [target])}"
 
         # Both ends have to be allowed, so a file can't be walked out of where it may be written.
@@ -2403,7 +2408,9 @@ def build_tools(
             began = time.time()
             said = run_shell(command, cwd, ctx.config.agent.command_timeout_seconds, control)
             # First, so a long output that's cut still says it.
-            made = _to_link(ctx, _made_since(ctx, cwd, command, began)).strip()
+            files = _made_since(ctx, cwd, command, began)
+            session_lines.made(ctx, session, files)
+            made = _to_link(ctx, files).strip()
             return f"{made}\n{said}" if made else said
 
         return _guarded(

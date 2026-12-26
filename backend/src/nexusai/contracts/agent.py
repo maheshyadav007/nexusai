@@ -299,6 +299,50 @@ class SessionView(BaseModel):
     task: int | None = None
 
 
+class SessionLine(BaseModel):
+    """One line in a chat about a session its agent started: that it started, or what came back."""
+
+    id: int
+    kind: Literal["started", "told", "said", "asked", "finished", "failed", "stopped"]
+    # Posty's own task, or work given to an agent, and its number.
+    work: Literal["task", "agent"]
+    ref: int
+    agent: str | None = None
+    # None once its chat was deleted.
+    session: str | None = None
+    title: str
+    text: str = ""
+    time: str
+    # The turn of this chat it belongs to, none while the chat's agent hasn't heard yet; and the
+    # tool call it follows, or "start" or "end".
+    turn: int | None = None
+    place: str = "end"
+    answered: bool = False
+    # Where given work is now, and whether its chat waits for the person.
+    state: str | None = None
+    waiting: bool = False
+
+
+class SessionLines(BaseModel):
+    lines: list[SessionLine]
+
+
+class ListFilesMade(BaseModel):
+    pass
+
+
+class FileMade(BaseModel):
+    session: str
+    name: str
+    path: str
+
+
+class FilesMade(BaseModel):
+    """Files sessions made, each hanging under the work it came from."""
+
+    files: list[FileMade]
+
+
 class ApprovalPreview(BaseModel):
     """What's being approved, briefly, with all of it a click away."""
 

@@ -725,13 +725,21 @@ def _assign_self(
 
 
 def _message(
-    tx: Any, task: int | None, kind: str, sender: str, recipient: str | None, text: str, flag: bool
+    tx: Any,
+    task: int | None,
+    kind: str,
+    sender: str,
+    recipient: str | None,
+    text: str,
+    flag: bool,
+    run: int | None = None,
 ) -> None:
+    """`run` is the turn it was said in, so the giver's chat shows it (session_lines.py)."""
     tx.execute(
         "INSERT INTO agent_channel (sender, recipient, topic, text, time, untrusted, kind, task,"
-        " sender_agent, recipient_agent, state)"
-        " VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'note')",
-        (sender, text, _iso(_now()), int(flag), kind, task, sender, recipient),
+        " sender_agent, recipient_agent, state, run)"
+        " VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'note', ?)",
+        (sender, text, _iso(_now()), int(flag), kind, task, sender, recipient, run),
     )
 
 
@@ -1312,6 +1320,8 @@ def take_back(tx: Any, turn: int) -> None:
         return
     whose = {TASK_ORIGIN: OWNER, "task-report": ASSIGNER}.get(run["origin"])
     if whose is not None:
+        # Its giver hasn't heard after all.
+        tx.execute("UPDATE session_lines SET turn = NULL, place = 'end' WHERE turn = ?", (turn,))
         tx.execute(
             "UPDATE team_tasks SET wake = COALESCE(wake, ?), updated = ? WHERE id = ?"
             " AND state NOT IN ('verified','rejected','canceled')",
@@ -1382,7 +1392,7 @@ def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str
     else:
         return "kind must be ask, answer or note."
     with ctx.bus.unit_of_work() as work:
-        _message(work.tx, task, kind, sender, recipient, text, is_untrusted)
+        _message(work.tx, task, kind, sender, recipient, text, is_untrusted, _open_run(db, session))
         work.tx.execute(
             "UPDATE team_tasks SET state = ?, wake = COALESCE(?, wake), untrusted = MAX(untrusted, ?),"
             " updated = ? WHERE id = ?",
@@ -1455,6 +1465,8 @@ def wait_for(
                         "UPDATE agent_sessions SET untrusted = 1 WHERE id = ?",
                         (row["assigner_session"],),
                     )
+                if taken:
+                    work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
             if taken:
                 return report_text(db, get(db, task) or row)
             return None
@@ -1570,7 +1582,7 @@ def _close(
                 "or rejected. Wait for the report."
             )
         if action == "reject" and not _rejected_before(db, task):
-            return _send_back(ctx, row, sender, outcome)
+            return _send_back(ctx, row, sender, outcome, _open_run(db, session))
         state = "verified" if action == "verify" else "rejected"
         with ctx.bus.unit_of_work() as work:
             work.tx.execute(
@@ -1593,7 +1605,7 @@ def _rejected_before(db: Database, task: int) -> bool:
     )
 
 
-def _send_back(ctx: Context, row: Any, sender: str, why: str) -> str:
+def _send_back(ctx: Context, row: Any, sender: str, why: str, run: int | None) -> str:
     """The first reject sends the work back with the reason, as a giver rejecting expects a redo.
     A second reject closes the task."""
     why = why.strip()
@@ -1607,7 +1619,7 @@ def _send_back(ctx: Context, row: Any, sender: str, why: str) -> str:
             " updated = ? WHERE id = ?",
             (OWNER, due, _iso(_now()), task),
         )
-        _message(work.tx, task, "reject", sender, row["owner"], why[:2000], False)
+        _message(work.tx, task, "reject", sender, row["owner"], why[:2000], False, run)
         work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
     return (
         f"Sent back to {cards.name(ctx.bus.db, row['owner'])} to redo, with your reason. Wait for "
