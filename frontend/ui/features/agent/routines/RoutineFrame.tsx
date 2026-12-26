@@ -34,7 +34,7 @@ export function RoutineColumn({ children }: { children: ReactNode }) {
 
 /** The name, the fields and the buttons of a routine's form: a stack in the New panel, or in place
  *  on its page, under the same header. */
-export function RoutineFrame({ inPlace, name, nameLabel, onName, ready, pending, error, submit, onSubmit, remove, children }: { inPlace?: InPlace | undefined; name: string; nameLabel: string; onName: (name: string) => void; ready: boolean; pending: boolean; error?: Error | null; submit: string; onSubmit: () => void; remove?: ReactNode; children: ReactNode }) {
+export function RoutineFrame({ inPlace, name, nameLabel, onName, ready, pending, error, submit, onSubmit, remove, children }: { inPlace?: InPlace | undefined; name: string; nameLabel?: string; onName?: (name: string) => void; ready: boolean; pending: boolean; error?: Error | null; submit: string; onSubmit: () => void; remove?: ReactNode; children: ReactNode }) {
   const submitted = (event: FormEvent) => {
     event.preventDefault();
     if (ready && !pending) onSubmit();
@@ -53,8 +53,10 @@ export function RoutineFrame({ inPlace, name, nameLabel, onName, ready, pending,
           }
         />
         <RoutineColumn>
-          {/* The name keeps its size and place; only its border says it can be typed in. */}
-          <BareTextarea autoFocus rows={1} aria-label={nameLabel} value={name} maxLength={1000} onChange={(event) => onName(event.target.value.replace(/\n/g, " "))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="focus-ring -mx-3 rounded-md border border-line-strong px-3 py-2 font-serif text-title" />
+          {/* The name keeps its size and place; only its border says it can be typed in. One that
+              comes with the app has a name of its own, which stays. */}
+          {onName ? <h1 className="sr-only">{name}</h1> : null}
+          {onName ? <BareTextarea autoFocus rows={1} aria-label={nameLabel} value={name} maxLength={1000} onChange={(event) => onName(event.target.value.replace(/\n/g, " "))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="focus-ring -mx-3 rounded-md border border-line-strong px-3 py-2 font-serif text-title" /> : <h1 className="font-serif text-title py-2 text-ink-primary">{name}</h1>}
           {problem}
           <FieldRows>{children}</FieldRows>
           {inPlace.below}
@@ -64,7 +66,7 @@ export function RoutineFrame({ inPlace, name, nameLabel, onName, ready, pending,
   }
   return (
     <form className="flex flex-col gap-4" onSubmit={submitted}>
-      <Field label={nameLabel}>{({ invalid, ...control }) => <Input invalid={invalid} value={name} maxLength={200} onChange={(event) => onName(event.target.value)} {...control} />}</Field>
+      {onName ? <Field label={nameLabel ?? ""}>{({ invalid, ...control }) => <Input invalid={invalid} value={name} maxLength={200} onChange={(event) => onName(event.target.value)} {...control} />}</Field> : null}
       {children}
       {problem}
       <div className="flex items-center justify-between gap-3">

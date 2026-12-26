@@ -4,7 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-26
 
+**New**
+- Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now from its right-click menu.
+
 **Changed**
+- Every routine opens the same way: yours, the daily prep, wake-ups, the built-in ones and the paused ones. A click opens its page, with when it runs, what it does and its recent runs. Before, some opened a side panel, some a chat and some nothing.
+- The built-in ones have the same right-click menu as yours (Edit, Run now, Pause), and the time of Every morning can be changed.
+- What you pause is all in one place on Routines, built-in ones too.
 - Loom's icon at the top left is now the final one: the woven disc in a thin ring. The name beside it is drawn with a broad pen, like the left bar's icons.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 

@@ -2,63 +2,24 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import type { RoutineDetail, RoutineRunRow } from "@/ui/client/contracts.generated";
-import { useRelativeTime, useRunTime } from "@/ui/client/format";
-import { useUnreadAnswers } from "@/ui/client/sessions";
-import { useChecks, useRestoreRoutine, useRoutine, useRoutineSeen, useRunAgain, useSchedules, useTriggers } from "@/ui/client/work";
-import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
-import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import type { RoutineDetail } from "@/ui/client/contracts.generated";
+import { useRelativeTime } from "@/ui/client/format";
+import { useChecks, useRestoreRoutine, useRoutine, useRoutineSeen, useSchedules, useTriggers } from "@/ui/client/work";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { EmptyState } from "@/ui/primitives/EmptyState";
-import { ListRow } from "@/ui/primitives/List";
-import { NewMark } from "@/ui/primitives/NewMark";
 import { PageBar } from "@/ui/primitives/Page";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { CheckForm } from "./CheckForm";
-import { runWord } from "./RoutineParts";
 import { ScheduleForm } from "./ScheduleForm";
 import { TriggerForm } from "./TriggerForm";
-import { Folded, Section } from "@/ui/primitives/Section";
 import { BackToRoutines, RoutineColumn, type InPlace } from "./routines/RoutineFrame";
+import { Recent, RunList } from "./routines/Recent";
 import { Fact, RoutineView } from "./routines/RoutineView";
 import { useStarts } from "./routines/useCadence";
 import { useRoutineActions } from "./routines/useRoutineActions";
-
-const RUNS_FIRST = 8;
-
-function RunRow({ run }: { run: RoutineRunRow }) {
-  const time = useRunTime();
-  const again = useRunAgain();
-  const toast = useToast();
-  const assistant = useAssistant();
-  const { session, result } = run;
-  const fresh = (useUnreadAnswers().data?.items ?? []).some((item) => item.session === session);
-  const bad = result === "failed" || result === "needs_you";
-  const items: MenuItem[] = bad && !run.trial ? [{ id: "again", label: t("routine.run.again"), icon: "play", onSelect: () => again.mutate(run.id, { onError: (error) => toast({ title: error.message, tone: "danger" }) }) }] : [];
-  const word = run.trial ? t("routine.run.try") : bad || !result ? runWord(run) : "";
-  return (
-    <ContextMenu items={items}>
-      <ListRow
-        plain
-        testid="routine-run"
-        leadWidth="day"
-        lead={<span className="w-full text-left text-md tabular-nums text-ink-muted">{time(run.time, t("routines.section.today"))}</span>}
-        title={<span title={run.summary ?? undefined}>{run.summary || runWord(run)}</span>}
-        trailing={
-          <span className="flex items-center gap-3 text-md">
-            {/* A run with nothing to say shows its word in its place already. */}
-            {word && run.summary ? <span className={bad ? "font-medium text-status-warning" : "text-ink-muted"}>{word}</span> : null}
-            {fresh ? <NewMark /> : null}
-          </span>
-        }
-        {...(session ? { onOpen: () => assistant.openSession(session) } : {})}
-      />
-    </ContextMenu>
-  );
-}
 
 /** Its form, in place: the one it was made with. */
 function EditRoutine({ detail, onDone, below }: { detail: RoutineDetail; onDone: () => void; below: ReactNode }) {
@@ -117,13 +78,7 @@ export function RoutinePage({ id }: { id: number }) {
   const menu: MenuItem[] = [...rest, ...(older.length ? [{ id: "versions", label: t("routines.menu.versions"), icon: "retry" as const, items: older }] : []), remove];
   const given = Object.entries(routine.arguments).filter(([, value]) => value);
   const state = routine.over ? t("routines.view.over") : !routine.enabled ? t("routine.paused") : routine.next_run && routine.kind === "time" ? t(routine.skipped ? "routines.view.skipped" : "routine.next", { when: relative(routine.next_run) }) : "";
-  const recent = (
-    <div className="-mx-3">
-      <Section title={t("routines.recent")}>
-        {runs.length ? <Folded rows={runs} first={RUNS_FIRST}>{(run) => <RunRow key={run.id} run={run} />}</Folded> : <p className="px-3 text-md text-ink-muted">{t("routine.runs.none")}</p>}
-      </Section>
-    </div>
-  );
+  const recent = <Recent><RunList runs={runs} /></Recent>;
   return (
     <section data-page aria-label={routine.name} className="page-frame">
       {editing ? (

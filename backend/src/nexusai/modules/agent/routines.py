@@ -578,16 +578,31 @@ def _run_row(row: Any) -> RoutineRunRow:
     )
 
 
+def latest_runs(
+    db: Database, limit: int, *, schedule: int | None = None, trigger: str | None = None
+) -> list[RoutineRunRow]:
+    """The latest runs of a schedule or a trigger, newest first, for the ones that aren't kept as
+    a routine: the daily prep and those that come with the app."""
+    if schedule is None and not trigger:
+        return []
+    column, value = ("schedule", schedule) if schedule is not None else ("trigger", trigger)
+    rows = db.fetch_all(
+        "SELECT r.*, m.subject AS mail FROM trigger_runs r LEFT JOIN messages m ON m.id = r.message"
+        f" WHERE r.{column} = ? ORDER BY r.id DESC LIMIT ?",  # noqa: S608
+        (value, limit),
+    )
+    found = []
+    for row in rows:
+        run = _run_row(row)
+        # One that read a mail and said nothing more is known by that mail.
+        found.append(run.model_copy(update={"summary": run.summary or row["mail"]}))
+    return found
+
+
 def last_run(
     db: Database, *, schedule: int | None = None, trigger: str | None = None
 ) -> RoutineRunRow | None:
-    """The latest run of a schedule or a trigger, for the ones that come with the app."""
-    column, value = ("schedule", schedule) if schedule is not None else ("trigger", trigger)
-    rows = db.fetch_all(
-        f"SELECT * FROM trigger_runs WHERE {column} = ? ORDER BY id DESC LIMIT 1",  # noqa: S608
-        (value,),
-    )
-    return _run_row(rows[0]) if rows else None
+    return next(iter(latest_runs(db, 1, schedule=schedule, trigger=trigger)), None)
 
 
 def row_of(db: Database, routine: Routine) -> RoutineRow | None:

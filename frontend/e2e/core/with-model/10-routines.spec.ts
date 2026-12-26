@@ -120,10 +120,12 @@ test("PC-18 Every routine and wake-up is on one page and one day line, in groups
   await expect(section(page, "Needs you").filter({ hasText: "Vendor portal check" })).toHaveCount(0);
 });
 
-test("PC-14 Wake-ups and waits from every chat are on the page: a click opens the chat, and Cancel, Run now and Edit are on right-click", async ({ page, request }) => {
+test("PC-14 Wake-ups and waits from every chat are on the page: a click opens its page, with its chat, and Cancel, Run now and Edit are on right-click", async ({ page, request }) => {
   await open(page);
   const notes = page.getByTestId("wakeup").filter({ hasText: "Prepare notes for the design review" });
   await notes.click();
+  await expect(page).toHaveURL(/\/wakeup\/\d+$/);
+  await page.getByRole("main").getByRole("button", { name: "Design review", exact: true }).click();
   await expect(page.getByTestId("assistant-dock").getByTestId("wakeup-marker")).toContainText("Prepare notes");
   await open(page);
   await menu(page, "Prepare notes for the design review", "Cancel");
@@ -241,32 +243,44 @@ test("PC-27 the night shift is among the built-in ones, with its switch and what
   await expect(night).toContainText("Night shift");
   await expect(night).toContainText("AM");
   await night.getByRole("button", { name: "Night shift" }).click();
-  const sheet = page.getByRole("dialog", { name: "Night shift" });
-  await expect(sheet).toContainText(/Learns about you|Not run yet/);
+  await expect(page).toHaveURL(/\/built-in\/night-shift$/);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Learns about you");
   // How often, and at what time.
-  await sheet.getByRole("combobox", { name: "How often" }).click();
+  const edit = () => page.getByRole("button", { name: "Edit", exact: true }).click();
+  await edit();
+  await page.getByRole("combobox", { name: "How often" }).click();
   await expect(page.getByRole("option")).toHaveText(["Off", "Daily", "Every 2 days", "Every 3 days", "Every 4 days", "Every 5 days", "Every 6 days", "Every 7 days"]);
   await page.getByRole("option", { name: "Every 3 days" }).click();
-  await sheet.getByRole("combobox", { name: "Time" }).fill("9am");
-  await page.keyboard.press("Enter");
-  await expect(sheet).toContainText(/Next: .*9:00 AM/);
+  await page.getByRole("combobox", { name: "Time" }).fill("9am");
+  await page.keyboard.press("Tab");
+  await shot(page, "PC-27-edit");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(main).toContainText(/Every 3 days at 9:00 AM\s*next/);
   const saved = async () => { const list = await post(request, "/api/queries/schedules.list", {}); return [list.night_shift_enabled, list.night_shift_every, list.night_shift_time]; };
   await expect.poll(saved).toEqual([true, 3, "09:00"]);
   await shot(page, "PC-27");
-  await sheet.getByRole("combobox", { name: "How often" }).click();
+  await edit();
+  await page.getByRole("combobox", { name: "How often" }).click();
   await page.getByRole("option", { name: "Off" }).click();
-  await expect(sheet.getByRole("combobox", { name: "Time" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Time" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(main).toContainText("Paused");
   await expect.poll(saved).toEqual([false, 3, "09:00"]);
-  await sheet.getByRole("combobox", { name: "How often" }).click();
+  await edit();
+  await page.getByRole("combobox", { name: "How often" }).click();
   await page.getByRole("option", { name: "Daily" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
   await expect.poll(saved).toEqual([true, 1, "09:00"]);
-  await page.keyboard.press("Escape");
+  // Its switch pauses it, and it goes with the other paused ones.
+  await open(page);
   await night.hover();
   await night.getByRole("switch").click();
-  await expect(section(page, "Paused").or(night)).toContainText("Night shift");
-  await expect(night.getByRole("switch")).not.toBeChecked();
-  await night.getByRole("switch").click();
-  await expect(night.getByRole("switch")).toBeChecked();
+  const paused = section(page, "Paused").getByTestId("night-shift");
+  await expect(paused).toBeVisible();
+  await paused.hover();
+  await paused.getByRole("switch").click();
+  await expect(night).toBeVisible();
 });
 
 test("IL-55 each night lists what it learned, and Undo takes one back", async ({ page, request }) => {
@@ -277,7 +291,9 @@ test("IL-55 each night lists what it learned, and Undo takes one back", async ({
     const response = await route.fetch();
     const body = await response.json();
     const rows = ((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).filter((row) => row.id === kept.id);
-    body.nights = [{ id: 1, time: new Date().toISOString(), state: "done", notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
+    const [chat] = (await post(request, "/api/queries/sessions.list", {})).sessions;
+    const at = Date.now();
+    body.nights = [{ id: 1, time: new Date(at - 95_000).toISOString(), finished: new Date(at).toISOString(), state: "done", read: 14, tidied: 2, chats: [{ session: chat.id, title: "Orion report" }], notes: rows.map(({ id }) => ({ id, text: note, before: null, can_undo: true })) }];
     await route.fulfill({ response, json: body });
   });
   await open(page);
@@ -290,8 +306,87 @@ test("IL-55 each night lists what it learned, and Undo takes one back", async ({
   await shot(page, "IL-55");
   await undo.click();
   await expect(line).toHaveCount(0);
-  await expect(page.getByTestId("night")).toContainText("Nothing new");
+  const run = page.getByTestId("night");
+  await expect(run).toContainText("Nothing new");
+  // The run itself, like any routine's: what it read, tidied and how long it took.
+  for (const said of ["14 items", "2 notes", "2 min"]) await expect(run).toContainText(said);
+  await run.getByRole("button", { name: /Nothing new/ }).click();
+  await expect(run.getByText("14 items")).toHaveCount(0);
+  await run.getByRole("button", { name: /Nothing new/ }).click();
+  await run.getByRole("button", { name: "Orion report" }).click();
+  await expect(page.getByTestId("assistant-dock")).toContainText("Look for the parcel");
   expect(((await post(request, "/api/queries/memory.list", { status: "active" })).rows as { id: number }[]).some((row) => row.id === kept.id)).toBe(false);
+});
+
+test("PC-30 the night shift runs now, and its run opens on what it did", async ({ page, request }) => {
+  await open(page);
+  const night = section(page, "Built in").getByTestId("night-shift");
+  await night.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Run now" }).click();
+  await night.getByRole("button", { name: "Night shift" }).click();
+  const sheet = page.getByRole("main");
+  test.setTimeout(220_000);
+  // It keeps out of the way for two minutes after the person writes in a chat.
+  await expect(sheet).toContainText(/Waiting to run|Running|Today/);
+  await expect.poll(async () => (await post(request, "/api/queries/schedules.list", {})).nights[0]?.finished ?? "", { timeout: 170_000, intervals: [2000] }).not.toBe("");
+  const run = sheet.getByTestId("night").first();
+  await expect(run).toContainText(/Took/);
+  await shot(page, "PC-30");
+});
+
+test("PC-31 every routine opens the same page: theirs, the daily prep, a wake-up, each built-in one and the paused ones", async ({ page, request }) => {
+  const save = (title: string, more: Record<string, unknown>) => post(request, "/api/commands/schedules.save", { title, prompt: "", every: "day", kind: "daily-prep", ...more });
+  await save("Morning prep", { time: "06:00" });
+  await save("Evening prep", { time: "18:00", enabled: false });
+  const asleep = await schedule(request, "Paper news", { time: "07:30" });
+  await post(request, "/api/commands/routines.setEnabled", { id: asleep, enabled: false });
+  await say(page, await chat(request, "Lunch"), "When mail comes from lunch.example: Pick a place");
+  await post(request, "/api/commands/schedules.setBuiltIn", { name: "every-morning", enabled: false });
+  await open(page);
+  // Paused is paused, whoever made it.
+  for (const name of ["Evening prep", "Paper news", "Every morning"]) await expect(section(page, "Paused")).toContainText(name);
+  await shot(page, "PC-31-list");
+  const kinds = [
+    { name: "Morning prep", runs: /Every day at 6:00 AM\s*next in/, menu: ["Edit", "Run now", "Pause", "Remove"] },
+    { name: "Evening prep", runs: /Every day at 6:00 PM\s*Paused/, menu: ["Edit", "Run now", "Resume", "Remove"] },
+    { name: "Paper news", runs: /Every day at 7:30 AM\s*Paused/, menu: ["Edit", "Run now", "Resume", "Remove"] },
+    { name: "Pick a place", runs: /Mail from lunch\.example/, menu: ["Edit", "Run now", "Cancel"] },
+    { name: "Night shift", runs: /Every day at/, menu: ["Edit", "Run now", "Pause"] },
+    { name: "Every morning", runs: /Every day at 8:30 AM\s*Paused/, menu: ["Edit", "Run now", "Resume"] },
+    { name: "On new mail", runs: /When mail comes/, menu: ["Edit", "Pause"] },
+    { name: "Mail sync", runs: /Every minute/, menu: ["Run now", "Pause"] },
+    { name: "Reminders and deadlines", runs: /All day/, menu: ["Pause"] },
+  ];
+  for (const { name, runs, menu: wanted } of kinds) {
+    await open(page);
+    for (const more of await page.getByRole("main").getByRole("button", { name: /^\d+ more$/ }).all()) await more.click();
+    await named(page, name).click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(wanted);
+    await page.keyboard.press("Escape");
+    await named(page, name).getByRole("button", { name, exact: true }).click();
+    const title = page.getByRole("heading", { level: 1, name, exact: true });
+    await expect(title).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("main")).toContainText(runs);
+    await expect(section(page, "Recent")).toBeVisible();
+    await shot(page, `PC-31-${name.toLowerCase().replaceAll(" ", "-")}`);
+    // The same menu on its name as on its row.
+    await title.click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(wanted);
+    await page.keyboard.press("Escape");
+  }
+  await open(page);
+  await menu(page, "Every morning", "Edit");
+  await page.getByRole("combobox", { name: "Time" }).fill("7:15");
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("main")).toContainText("Every day at 7:15 AM");
+  await page.getByRole("heading", { level: 1 }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Resume" }).click();
+  await expect(page.getByRole("main")).toContainText(/7:15 AM\s*next/);
+  // Mail sync's run is there, like any other's.
+  await open(page, `${HOME}/built-in/mail-sync`);
+  await expect(page.getByTestId("routine-run")).toContainText("Done");
 });
 
 test("PC-21 A routine's page shows when, what and how its runs went, and its rows turn into fields in place", async ({ page, request }) => {
