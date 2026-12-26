@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-27
+
+**Fixed**
+- When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message, or when Posty is set to ask first.
+- A task is only done when it has something to show. If its last try failed, it says so instead of ending without an answer.
+- When the model sends a broken instruction, Posty asks it to send it again, instead of the whole answer failing.
+- Work given to another agent starts again by itself when the model was away for a moment.
+- A step that writes to someone must name that person, one person for each step.
+- A question like "is it done?" no longer leaves a note in what Posty remembers.
+- A wake-up that failed for a task that's already finished no longer waits on you in Agents.
+
 ## 2026-12-26
 
 **New**

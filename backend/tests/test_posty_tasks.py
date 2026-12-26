@@ -745,7 +745,6 @@ def test_one_that_stops_with_a_step_open_asks_for_the_person_once(
     found = set_up(client, script, {
         "title": "Sort the desk", "done_when": "It's sorted", "steps": [{"text": "Sort it"}],
     })  # fmt: skip
-    do(client, "tasks.start", id=found["id"])
     wait(lambda: task(client, found["id"])["needs"] and idle(), "it to give up")
     runs = len(script.runs)
     assert runs == 3 and task(client, found["id"])["stage"] == "waiting_you"
@@ -754,6 +753,58 @@ def test_one_that_stops_with_a_step_open_asks_for_the_person_once(
     # Told to go on, it does.
     do(client, "tasks.hand", id=found["id"], to="posty")
     wait(lambda: len(script.runs) > runs, "it to go on")
+
+
+def test_one_that_broke_before_its_report_isnt_called_done(
+    client: TestClient, script: Posty
+) -> None:
+    """A real run ticked "Write the report", then failed before writing it, and was called done
+    with nothing to show (2026-12-26)."""
+
+    def breaks(run: Run) -> list[Any]:
+        if "update_plan" not in run.called:
+            return [script.call("update_plan", steps=[{"text": t, "state": "done"} for t, _ in run.steps])]  # fmt: skip
+        return [ValueError("broken")]
+
+    script.plays["Four topics"] = breaks
+    number = set_up(client, script, {
+        "title": "Four topics", "done_when": "One report", "steps": [{"text": "Write the report"}],
+    })["id"]  # fmt: skip
+    wait(lambda: task(client, number)["needs"] and idle(), "it to fail")
+    now = task(client, number)
+    assert (now["status"], now["stage"]) == ("in_progress", "waiting_you") and not now["result"]
+    # Told to go on, it writes it, and that's what it's done with.
+    script.plays["Four topics"] = lambda _: [TextChunk("The report: all four.")]
+    do(client, "tasks.hand", id=number, to="posty")
+    wait(lambda: task(client, number)["status"] == "done" and idle(), "the report")
+    assert task(client, number)["result"] == "The report: all four."
+    # Today's list says the same as the task: a run that failed on the way needs nobody now.
+    everywhere = ask(client, "wakeups.list")["wakeups"]
+    assert not [one for one in everywhere if one["task"] == number]
+    [mark] = [m for m in ask(client, "routines.day")["marks"] if m["task"] == number]
+    assert mark["state"] == "done"
+
+
+def test_a_step_that_asks_someone_names_them(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI, ANA)
+    session = new_session(client)
+
+    def tried(**given: Any) -> str:
+        call = script.call("propose_task", title="Numbers", done_when="All are here", **given)
+        say_all(client, script, session, "Get the numbers from Ravi and Ana", [call], [TextChunk("Hm.")])  # fmt: skip
+        return next(m.text for m in reversed(script.chats[-1].messages) if m.role == "tool")
+
+    assert "isn't in people" in tried(steps=[{"text": "Ask Ravi for his number"}])
+    people = [{"name": "Ravi"}, {"name": "Ana"}]
+    both = tried(steps=[{"text": "Ask Ravi and Ana for their numbers"}], people=people)
+    assert "a step of their own" in both
+    assert not db().fetch_all("SELECT 1 FROM tasks")
+    # Agents aren't people to write to, and a named one is fine.
+    steps = [{"text": "Ask Mail agent for the thread"}, {"text": "Ask Ravi for his number", "person": "Ravi"}]  # fmt: skip
+    assert "Saved" in tried(steps=steps, people=people[:1])
 
 
 def test_a_model_error_keeps_the_answer_for_the_next_run(

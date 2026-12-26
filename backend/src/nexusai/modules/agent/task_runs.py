@@ -271,7 +271,10 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
     if task.chat is not None and runtime.active_turn(task.chat) is not None:
         return
     if task.steps and all(step.state == "done" for step in task.steps):
-        finish(ctx, task)
+        # Ticked before the work was written down, and then the run failed: there's nothing to
+        # show, so it isn't done. The person is told, and can have it go on.
+        if not (task.needs and not task.result and _failed(db, task)):
+            finish(ctx, task)
         return
     if task.start_at:
         _set_start(ctx, runtime, task, live)
@@ -508,6 +511,15 @@ def _last_words(db: Database, task: int, session: str) -> str:
     )
     if not last or last[0]["by"] != "posty":
         return ""
+    ticked = db.fetch_all(
+        "SELECT t.failure FROM agent_parts p JOIN agent_turns t ON t.id = p.turn WHERE"
+        " t.session = ? AND json_extract(p.part, '$.toolName') = 'update_plan'"
+        " ORDER BY p.turn DESC LIMIT 1",
+        (session,),
+    )
+    if ticked and ticked[0]["failure"]:
+        # That run broke before it said what came of it; the one after it did.
+        return _last_said(db, session)
     return _closing(
         db,
         "SELECT part FROM agent_parts WHERE turn = (SELECT MAX(p.turn) FROM agent_parts p"

@@ -1672,9 +1672,10 @@ class SessionRuntime:
                 "UPDATE trigger_runs SET status = 'pending', turn = NULL, session = NULL WHERE turn = ?",
                 (turn,),
             )
-            from nexusai.modules.agent import rooms
+            from nexusai.modules.agent import rooms, team
 
             rooms.take_back(tx, turn)
+            team.take_back(tx, turn)
             tx.execute("DELETE FROM agent_parts WHERE turn = ?", (turn,))
             tx.execute("DELETE FROM agent_turns WHERE id = ?", (turn,))
         self.notifier.wake(turn)

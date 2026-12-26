@@ -17,7 +17,12 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import cards, gateway, plugins, team
 from nexusai.modules.agent import module as agent
-from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
+from nexusai.modules.agent.providers import (
+    ModelRequest,
+    ModelUnavailable,
+    TextChunk,
+    ToolCall,
+)
 from nexusai.modules.mail import folders
 
 SOURCE = Path(__file__).parents[1] / "src" / "nexusai"
@@ -499,6 +504,27 @@ def test_a_run_that_ends_without_a_report_blocks_and_wakes_the_giver(
     wait(lambda: task_row(task)["state"] == "blocked" or None, "blocked", 20)
     assert task_row(task)["failure"] == "ended_without_report"
     wait(lambda: any("is blocked" in t for t in script.told(lead())), "giver woken", 20)
+
+
+def test_work_whose_run_never_got_a_model_starts_again(
+    client: TestClient, script: TeamScript, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ChatGPT dropped as the Mail agent began: the run took itself back, and nothing started it
+    again until its lease ran out (2026-12-26)."""
+    stream, down = script.stream, list[int]()
+
+    def once_down(request: ModelRequest) -> Iterator[Any]:
+        if f"Your name is {mail()} (@" in request.instructions and not down:
+            down.append(1)
+            raise ModelUnavailable("The model server is down.")
+        yield from stream(request)
+
+    monkeypatch.setattr(script, "stream", once_down)
+    session = post(client, "session.create")["id"]
+    script.say(lead(), [ToolCall("a", "team_assign", ASSIGN)], [TextChunk("ok")])
+    chat(client, session, "Go")
+    wait(lambda: script.told(mail()), "it to run again")
+    assert down and ASSIGN["objective"] in script.told(mail())[0]
 
 
 def test_ask_and_answer_wake_each_side(client: TestClient, script: TeamScript) -> None:

@@ -286,7 +286,6 @@ def test_one_that_stopped_at_their_yes_before_tasks_could_wait_for_it_asks_now(
             number = set_up(client, script, spend(title=title), f"my {title}", new_session(client))[
                 "id"
             ]
-            do(client, "tasks.start", id=number)
             wait(lambda n=number: task(client, n)["needs"] and idle(), "it to ask")  # type: ignore[misc]
             numbers.append(number)
         old, other = numbers

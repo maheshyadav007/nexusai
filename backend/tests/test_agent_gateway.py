@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -11,7 +12,7 @@ from nexusai.kernel.database import Database
 from nexusai.kernel.event_bus import EventBus
 from nexusai.kernel.home import create_home
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import gateway, guard
+from nexusai.modules.agent import context, gateway, guard, providers
 from nexusai.modules.agent.gateway import DailyCapReached, Layer, call_model
 from nexusai.modules.agent.guard import (
     DAMAGED_KEY,
@@ -21,6 +22,7 @@ from nexusai.modules.agent.guard import (
     default_rules,
 )
 from nexusai.modules.agent.providers import (
+    UNREADABLE_KEY,
     ChatGptProvider,
     Message,
     ModelFlagged,
@@ -245,6 +247,25 @@ def test_a_damaged_tool_argument_marks_the_call_and_isnt_guessed(
     arguments = result.tool_calls[0].arguments
     assert arguments[DAMAGED_KEY] == [value]
     assert ctx.bus.db.fetch_all("SELECT status FROM model_calls")[0]["status"] == "done"
+
+
+def test_a_call_that_cant_be_read_is_marked_and_the_rest_of_the_reply_stays(
+    ctx: Context, provider: FakeProvider
+) -> None:
+    """One broken call ended a whole run (2026-12-26)."""
+    provider.script = [TextChunk("Saving."), providers._call("c", "save", '{"summary": "## Rep')]
+    found = list(
+        gateway.stream_model(ctx, agent="a", session=None, layers=[Layer("S", "x")], messages=[])
+    )
+    assert found[:2] == [TextChunk("Saving."), ToolCall("c", "save", {UNREADABLE_KEY: '{"summary": "## Rep'})]  # fmt: skip
+    told = context.Placeholders().wrap_tool_call(
+        SimpleNamespace(tool_call={"id": "c", "name": "save", "args": found[1].arguments}),
+        lambda _: pytest.fail("it must not run"),
+    )
+    assert told.status == "error" and "one JSON object" in told.content
+    # Work nobody watches still hears that the reply was no good, and asks again itself.
+    with pytest.raises(providers.ModelResponseInvalid):
+        call_model(ctx, agent="a", session=None, layers=[Layer("S", "x")], messages=[])
 
 
 def test_plain_angle_brackets_are_not_placeholders(ctx: Context) -> None:

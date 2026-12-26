@@ -77,12 +77,18 @@ def _sentences(answer: str) -> list[str]:
     ]
 
 
+# How a piece of work stands: "is the report done?"
+STANDS = re.compile(
+    r"^\W*(?:is|are|has|have|did)\b.*\b(?:done|finish(?:ed)?|complete[d]?|ready)\b", re.I
+)
+
+
 def _lasts(question: str) -> bool:
     """Whether some sentence of it asks for what's worth knowing again."""
     if len(question) > QUESTION_CHARS or not first_look.asks(question):
         return False
     return any(
-        first_look.QUESTION.search(part) and not PASSING.search(part)
+        first_look.QUESTION.search(part) and not PASSING.search(part) and not STANDS.search(part)
         for part in re.split(r"(?<=[.!?])\s+", question)
     )
 
@@ -96,6 +102,9 @@ def fact_in(question: str, answer: str, shown: str) -> str | None:
     if not _lasts(question) or not answer or len(answer) > ANSWER_CHARS:
         return None
     asked = night_shift.content(question) - first_look.ASKING - recall.STOP
+    if not asked:
+        # "?" asks about the chat itself, such as how its work stands.
+        return None
     there = night_shift.tokens(shown)
     kept: list[str] = []
     new = 0

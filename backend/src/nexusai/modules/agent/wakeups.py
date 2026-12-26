@@ -48,7 +48,7 @@ LOOKED_BACK = 50
 TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, s.title, r.set_by, r.set_in_turn, r.created, r.status AS state,
-  r.updated, r.waits_for, r.arrived, r.task, k.title AS task_title, s.id AS schedule,
+  r.updated, r.waits_for, r.arrived, r.task, k.title AS task_title, k.status AS task_status, s.id AS schedule,
   CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
   t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref
@@ -88,6 +88,9 @@ def _view(db: Database, row: Any) -> WakeUp:
     status = row["state"]
     if status == "waiting" and row["run"] is not None:
         status = _RUN_WORDS.get(row["run"], row["run"])
+    if status == "failed" and row["task_status"] in {"done", "stopped"}:
+        # The task is over, so a run of it that failed on the way needs nobody.
+        status = "done"
     wait = _wait(row)
     return WakeUp(
         id=row["id"],

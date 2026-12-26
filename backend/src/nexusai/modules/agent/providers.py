@@ -286,9 +286,7 @@ class ChatGptProvider:
                 elif kind == "response.output_item.done":
                     item = event.get("item", {})
                     if item.get("type") == "function_call":
-                        yield ToolCall(
-                            item["call_id"], item["name"], _arguments(item.get("arguments", "{}"))
-                        )
+                        yield _call(item["call_id"], item["name"], item.get("arguments", "{}"))
                 elif kind == "response.completed":
                     usage = (event.get("response") or {}).get("usage") or {}
                     yield Usage(
@@ -312,6 +310,18 @@ class ChatGptProvider:
                 yield from self.stream(replace(request, must=None))
                 return
             raise ModelUnavailable(str(error)) from error
+
+
+# On a call whose arguments couldn't be read: what came, so the model can be told to send it again.
+UNREADABLE_KEY = "__unreadable__"
+
+
+def _call(identifier: str, name: str, text: str) -> ToolCall:
+    """One bad call isn't a lost run: it's marked, never runs, and the model tries it again."""
+    try:
+        return ToolCall(identifier, name, _arguments(text))
+    except ModelResponseInvalid:
+        return ToolCall(identifier, name, {UNREADABLE_KEY: text})
 
 
 def _arguments(text: str) -> dict[str, Any]:
@@ -632,7 +642,7 @@ class OpenAiCompatibleProvider:
         if reader.saw_unopened_close:
             _THINKING_OPENED_BY_SERVER.add((self.base_url, request.model))
         for slot in calls.values():
-            yield ToolCall(slot["id"], slot["name"], _arguments(slot["arguments"]))
+            yield _call(slot["id"], slot["name"], slot["arguments"])
 
 
 def active_provider(ctx: Context) -> tuple[ModelProvider, str]:

@@ -1305,6 +1305,20 @@ def after_run(ctx: Context, session: str, turn: int, said: str, error: str | Non
             work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
 
 
+def take_back(tx: Any, turn: int) -> None:
+    """A run that never got a model is gone: whoever it was started for is woken again."""
+    run = tx.execute("SELECT origin, cause FROM agent_turns WHERE id = ?", (turn,)).fetchone()
+    if run is None or not str(run["cause"] or "").startswith("task:"):
+        return
+    whose = {TASK_ORIGIN: OWNER, "task-report": ASSIGNER}.get(run["origin"])
+    if whose is not None:
+        tx.execute(
+            "UPDATE team_tasks SET wake = COALESCE(wake, ?), updated = ? WHERE id = ?"
+            " AND state NOT IN ('verified','rejected','canceled')",
+            (whose, _iso(_now()), int(run["cause"].removeprefix("task:"))),
+        )
+
+
 def mark_news_seen(tx: Any, task: int, newest: int) -> None:
     tx.execute("UPDATE team_tasks SET news_seen = MAX(news_seen, ?) WHERE id = ?", (newest, task))
 
@@ -1909,8 +1923,8 @@ def report_text(db: Database, row: Any) -> str:
     head = {
         "reported": f"{owner} reported task {row['id']}. Check it against its done criteria with your own tools, then call team_close with verify or reject, and tell the person what matters.",
         "input_required": f"{owner} asked a question on task {row['id']}. Answer it with team_message kind answer, or ask the person if only they know.",
-        "blocked": f"Task {row['id']} given to {owner} is blocked: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Decide whether to retry it yourself, give it again, or tell the person.",
-        "failed": f"Task {row['id']} given to {owner} failed: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Tell the person if it matters.",
+        "blocked": f"Task {row['id']} given to {owner} is blocked: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Decide whether to retry it yourself, give it again, or tell the person. An answer without its part says which part is missing.",
+        "failed": f"Task {row['id']} given to {owner} failed: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Tell the person which part is missing.",
     }.get(row["state"], f"Task {row['id']} changed: {row['state']}.")
     body = "\n".join(
         [

@@ -28,12 +28,14 @@ from nexusai.modules.agent import claude_cli, gemini_api, pictures
 from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
+    UNREADABLE_KEY,
     Chunk,
     Message,
     ModelFlagged,
     ModelProvider,
     ModelRateLimited,
     ModelRequest,
+    ModelResponseInvalid,
     ModelServerError,
     RawText,
     ReasoningChunk,
@@ -336,6 +338,7 @@ class CallPacer:
 
 
 CALL_WINDOW_SECONDS = 60.0
+UNREADABLE_SHOWN = 200
 PACER_CHECK_SECONDS = 1.0
 pacer = CallPacer()
 
@@ -544,6 +547,12 @@ def stream_model(
         for call in raw_calls:
             # A miscopied value no longer fails the whole run: the call is marked, the tool
             # doesn't run, and the model is told to copy the value exactly (context.Placeholders).
+            broken = call.arguments.get(UNREADABLE_KEY)
+            if broken is not None:
+                # All of it is in the kept reply; the model needs only the start of it back.
+                log.info("tool_call_unreadable", agent=agent, tool=call.name, chars=len(broken))
+                yield ToolCall(call.id, call.name, {UNREADABLE_KEY: broken[:UNREADABLE_SHOWN]})
+                continue
             yield ToolCall(call.id, call.name, guard.restore_call(call.arguments))
     except Exception as error:
         status = "flagged" if isinstance(error, ModelFlagged) else "failed"
@@ -592,6 +601,8 @@ def call_model(
             if on_text:
                 on_text(chunk.text)
         elif isinstance(chunk, ToolCall):
+            if UNREADABLE_KEY in chunk.arguments:
+                raise ModelResponseInvalid("The model sent an unreadable tool call.")
             result.tool_calls.append(chunk)
         elif isinstance(chunk, Usage):
             result.usage = chunk
