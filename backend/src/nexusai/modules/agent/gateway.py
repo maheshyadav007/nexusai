@@ -161,6 +161,8 @@ class Layer:
     text: str
     # On the first layer of a run: the memory rows pushed and cut (recall.record), for its record.
     record: dict[str, Any] | None = field(default=None, compare=False)
+    # New in each run, such as the time, so it's kept out of what the server can reuse.
+    fresh: bool = field(default=False, compare=False)
 
 
 # A run's record (IL-7): each call and tool call knows its turn, and a call the rows it was pushed.
@@ -424,12 +426,18 @@ def stream_model(
     effort = effort or EFFORT_OVERRIDE
     # Pictures go as they are, never masked or held back (the person, 2026-12-23).
     messages = pictures.added(ctx, session, messages, sees=getattr(provider, "sees", False))
-    masked_layers = [Layer(layer.name, guard.mask(layer.text)) for layer in layers]
+    masked_layers = [
+        Layer(layer.name, guard.mask(layer.text), fresh=layer.fresh) for layer in layers
+    ]
     masked_messages = [_mask_message(guard, message) for message in messages]
     masked_tools = [_mask_tool(guard, tool) for tool in tools or []]
     request = ModelRequest(
         model=model,
         instructions=instructions_text(masked_layers),
+        lasting=instructions_text([layer for layer in masked_layers if not layer.fresh]),
+        fresh="\n\n".join(
+            f"# {layer.name}\n{layer.text}" for layer in masked_layers if layer.fresh
+        ),
         messages=masked_messages,
         tools=masked_tools,
         effort=effort,

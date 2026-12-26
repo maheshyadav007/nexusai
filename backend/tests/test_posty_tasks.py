@@ -3,6 +3,7 @@
 and back (HAND_IT_OVER_PLAN, part B). Scripted model and fake servers only."""
 
 import threading
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -624,6 +625,9 @@ def test_a_model_error_keeps_the_answer_for_the_next_run(
     script.plays[BUDGET["title"]] = lambda _: [ValueError("broken")]
     answer(fake, RAVI, "NUMBER Ravi 240,500")
     wait(lambda: task(client, number)["needs"] and idle(), "it to fail")
+    # It waits for the person then, rather than failing again and again.
+    time.sleep(0.5)
+    assert sum("NUMBER Ravi" in run.asked for run in script.runs) == 1
     script.plays[BUDGET["title"]] = script.collect
     do(client, "tasks.hand", id=number, to="posty")
     wait(lambda: states(client, number)[0] == "done", "Ravi's number")

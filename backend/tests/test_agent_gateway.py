@@ -751,3 +751,31 @@ def test_what_the_server_had_cached_is_kept(ctx: Context, monkeypatch: pytest.Mo
     assert cached() == (None, None)
     usage["input_tokens_details"] = {"cached_tokens": 700}
     assert cached() == (700, 700)
+
+
+def test_chatgpt_gets_what_is_new_beside_the_question(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The instructions stay the same from run to run, so ChatGPT needn't read them again."""
+    sent: list[dict[str, Any]] = []
+
+    def events(ctx: Context, body: dict[str, Any]) -> Iterator[dict[str, Any]]:
+        sent.append(body)
+        return iter([])
+
+    monkeypatch.setattr(models, "chatgpt_events", events)
+    monkeypatch.setattr(gateway, "resolve_provider", lambda ctx: (ChatGptProvider(ctx), "m"))
+    talk = [Message("user", "Hi"), Message("assistant", "Hello."), Message("user", "And now?")]
+    for time in ("10:42", f"10:43, {SECRET}"):
+        layers = [Layer("S", "Rules."), Layer("This run", f"Now: {time}", fresh=True)]
+        call_model(ctx, agent="a", session=None, layers=layers, messages=talk)
+    assert [body["instructions"] for body in sent] == ["Rules.", "Rules."]
+    said = [(item["role"], item["content"][0]["text"]) for item in sent[0]["input"]]
+    assert said == [
+        ("user", "Hi"),
+        ("assistant", "Hello."),
+        ("developer", "# This run\nNow: 10:42"),
+        ("user", "And now?"),
+    ]
+    # It's masked like the rest.
+    assert "10:43" in str(sent[1]) and SECRET not in str(sent[1])

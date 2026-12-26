@@ -178,7 +178,7 @@ def build_layers(
     if mailbox:
         layers.append(Layer("What the mailbox shows", mailbox))
     if memory:
-        layers.append(Layer("Memory", memory))
+        layers.append(Layer("Memory", memory, fresh=True))
     if brief_now:
         layers.append(Layer("The brief on Today now", brief_now))
     return in_order(layers, context)
