@@ -7,6 +7,7 @@ import { useWhen } from "@/ui/client/format";
 import { useWakeUpAction } from "@/ui/client/sessions";
 import { Icon, type IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
+import { chatCard } from "@/ui/primitives/ChatCard";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useToast } from "@/ui/primitives/Toast";
@@ -29,7 +30,7 @@ function useStart() {
 /** One marker, one place. Filled while there's something to press; plain once it ran. */
 function Marker({ icon = "time", when, agent, state, purpose, error, action, status }: { icon?: IconName; when: string; agent: string; state?: ReactNode; purpose: string; error?: string | null; action?: ReactNode; status?: string }) {
   return (
-    <div role="note" data-testid="wakeup-marker" data-status={status} className={`flex items-center gap-3 px-3 ${action ? "rounded-lg bg-surface-sunken py-2 pr-2" : ""}`}>
+    <div role="note" data-testid="wakeup-marker" data-status={status} className={action ? chatCard("line") : "flex items-center gap-3 px-4"}>
       <Icon name={icon} className="h-4 w-4 shrink-0 text-ink-muted" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm tabular-nums text-ink-muted">{agent} · {when}{state ? <> · {state}</> : null}</span>
@@ -100,7 +101,7 @@ export function WaitingWakeUps({ wakeups }: { wakeups: readonly WakeUp[] }) {
   const { act, isPending } = useAct();
   const [open, setOpen] = useState(false);
   return (
-    <section aria-label={t("wakeup.list")} data-testid="wakeups-waiting" className="flex flex-col gap-1 rounded-lg bg-surface-sunken p-2">
+    <section aria-label={t("wakeup.list")} data-testid="wakeups-waiting" className="flex flex-col gap-1 rounded-lg bg-surface-card p-2">
       <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="focus-ring flex items-center gap-2 rounded-sm px-1 text-left text-sm text-ink-muted">
         <Icon name="time" className="h-3 w-3" />
         {t("wakeup.waiting", { count: wakeups.length })}

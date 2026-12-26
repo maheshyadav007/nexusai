@@ -11,8 +11,8 @@ export function RoomPostyReply({ turn, agent, preview, mustShow, children }: { t
   const id = useId();
   const open = mustShow || expanded;
   return (
-    <section data-testid="room-posty-reply" data-turn={turn} className="rounded-lg border border-line-subtle bg-surface-raised">
-      <div className="flex items-center gap-2 px-3 pt-3 text-sm text-ink-muted">
+    <section data-testid="room-posty-reply" data-turn={turn} >
+      <div className="flex items-center gap-2 text-sm text-ink-muted">
         <Icon name="agent" className="h-4 w-4" />
         <span className="font-medium text-ink-primary">{agent}</span>
         <span className="min-w-0 flex-1 truncate">{t("rooms.agentOnly")}</span>
@@ -21,8 +21,8 @@ export function RoomPostyReply({ turn, agent, preview, mustShow, children }: { t
           <Icon name={open ? "chevronDown" : "chevronRight"} className="h-3 w-3" />
         </Pressable> : null}
       </div>
-      {!open ? <div className="px-3 pb-3 pt-2"><p className="line-clamp-2 break-words text-md text-ink-secondary">{preview.replace(/\s+/g, " ").trim() || t("rooms.reply.noText")}</p></div> : null}
-      <div id={id} hidden={!open} className="p-3">{children}</div>
+      {!open ? <div className="pt-2"><p className="line-clamp-2 break-words text-md text-ink-secondary">{preview.replace(/\s+/g, " ").trim() || t("rooms.reply.noText")}</p></div> : null}
+      <div id={id} hidden={!open} className="pt-2">{children}</div>
     </section>
   );
 }

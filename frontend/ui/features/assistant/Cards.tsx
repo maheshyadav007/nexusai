@@ -11,7 +11,7 @@ import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox, ChoiceMark } from "@/ui/primitives/Checkbox";
 import { TextView } from "@/ui/primitives/TextView";
-import { Rise } from "@/ui/primitives/Motion";
+import { ChatCard, ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { ApprovalPreviewView } from "@/ui/shell/ApprovalPreviewView";
@@ -25,9 +25,7 @@ import { mailSource } from "@/ui/features/sources/kinds";
 
 export function Shell({ children, testid }: { children: ReactNode; testid?: string }) {
   return (
-    <Rise as="section" data-testid={testid} className="flex flex-col gap-3 rounded-lg border border-accent-default bg-surface-raised p-4 shadow-raised">
-      {children}
-    </Rise>
+    <ChatCard data-testid={testid}>{children}</ChatCard>
   );
 }
 
@@ -110,7 +108,7 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
                 const on = (picked[step] ?? []).includes(option);
                 const detail = current.details?.[index];
                 return (
-                  <Pressable key={option} type="button" role={current.multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className={`focus-ring flex w-full items-start gap-3 rounded-md border p-2 text-left text-md text-ink-primary transition-colors duration-fast disabled:opacity-60 ${on ? "border-transparent bg-selected" : "border-line-subtle hover:bg-hover"}`}>
+                  <Pressable key={option} type="button" role={current.multiple ? "checkbox" : "radio"} aria-checked={on} disabled={pending} onClick={() => choose(option)} className={`focus-ring -mx-2 flex items-start gap-3 rounded-md p-2 text-left text-md text-ink-primary transition-colors duration-fast disabled:opacity-60 ${on ? "bg-selected" : "hover:bg-hover"}`}>
                     <span className="mt-1"><ChoiceMark multiple={current.multiple} checked={on} /></span>
                     <span className="flex min-w-0 flex-col gap-px">
                       <span className={on ? "font-medium" : ""}>{option}</span>
@@ -127,27 +125,26 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
             value={other[step] ?? ""}
             disabled={pending}
             onChange={(event) => setOther(withAnswer(other, step, event.target.value, ""))}
-            className="focus-ring w-full rounded-md border border-line-subtle bg-surface-page p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
+            className="focus-ring w-full rounded-md border border-line-subtle !bg-surface-raised p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
           />
           {/* Enter in the box goes on; the buttons below do the rest. */}
           <Pressable type="submit" hidden />
         </form>
       ) : null}
       {error ? <p role="alert" className="text-sm text-status-danger">{error}</p> : null}
-      <div className="flex items-center gap-2 border-t border-line-subtle pt-3">
-        {many && !reviewing ? (
-          <Button variant="quiet" disabled={pending} onClick={() => { setPicked(withAnswer(picked, step, [], [])); setOther(withAnswer(other, step, "", "")); next(); }}>{t("chat.question.skipOne")}</Button>
-        ) : !many && onSkip ? (
-          <Button variant="quiet" disabled={pending} onClick={onSkip}>{t("channel.skip")}</Button>
-        ) : null}
-        <span className="flex-1" />
-        {many && step > 0 ? <Button disabled={pending} onClick={() => setStep(step - 1)}>{t("chat.question.back")}</Button> : null}
+      <ChatCardActions>
         {many && !reviewing ? (
           <Button variant="primary" disabled={pending} onClick={next}>{t(step === questions.length - 1 ? "chat.question.toReview" : "chat.question.next")}</Button>
         ) : (
           <Button variant="primary" loading={pending ?? false} disabled={many ? answers.every((item) => !item) : !answers[0]} onClick={send}>{t(many ? "chat.question.send" : "chat.question.continue")}</Button>
         )}
-      </div>
+        {many && step > 0 ? <Button disabled={pending} onClick={() => setStep(step - 1)}>{t("chat.question.back")}</Button> : null}
+        {many && !reviewing ? (
+          <Button variant="quiet" disabled={pending} onClick={() => { setPicked(withAnswer(picked, step, [], [])); setOther(withAnswer(other, step, "", "")); next(); }}>{t("chat.question.skipOne")}</Button>
+        ) : !many && onSkip ? (
+          <Button variant="quiet" disabled={pending} onClick={onSkip}>{t("channel.skip")}</Button>
+        ) : null}
+      </ChatCardActions>
     </Shell>
   );
 }
@@ -158,7 +155,7 @@ export function AnsweredQuestion({ question, answer }: { question: string; answe
   const lines = (answer ?? "").split("\n").filter(Boolean);
   const several = lines.length > 1;
   return (
-    <div data-testid="answered-question" className="flex flex-col gap-1 rounded-md bg-surface-sunken px-3 py-2 text-md">
+    <div data-testid="answered-question" className={`${chatCard("line")} flex-col !items-stretch justify-center !gap-1`}>
       <Pressable aria-expanded={several ? open : undefined} disabled={!several} onClick={() => setOpen(!open)} className="focus-ring flex w-full items-center gap-2 rounded-sm text-left">
         <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" />
         <span className="min-w-0 truncate text-ink-secondary">{question}</span>
@@ -177,19 +174,19 @@ function Decisions({ approval, allow, deny }: { approval: ToolApproval; allow: s
   return (
     <>
       {refused ? <p role="alert" className="text-sm text-status-danger">{refused}</p> : null}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "deny" })}>
-          {deny}
+      <ChatCardActions>
+        <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
+          {allow}
         </Button>
         {approval.can_remember ? (
           <Button disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "session" })}>
             {t("approvals.session")}
           </Button>
         ) : null}
-        <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
-          {allow}
+        <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "deny" })}>
+          {deny}
         </Button>
-      </div>
+      </ChatCardActions>
     </>
   );
 }
@@ -220,7 +217,7 @@ export function ApprovalGroupCard({ approvals }: { approvals: readonly ToolAppro
         <p className="text-md font-medium text-ink-primary">{tn("approvals.group", approvals.length, { label: first.tool_label ?? first.tool })}</p>
         <p className="text-sm text-ink-muted">{first.reason}</p>
       </div>
-      <ul aria-label={first.tool_label ?? first.tool} className="flex max-h-popover flex-col gap-1 overflow-y-auto rounded-md bg-surface-sunken p-2">
+      <ul aria-label={first.tool_label ?? first.tool} className="flex max-h-popover flex-col gap-1 overflow-y-auto">
         {approvals.map((item) => (
           <li key={item.id}>
             <Checkbox
@@ -241,19 +238,19 @@ export function ApprovalGroupCard({ approvals }: { approvals: readonly ToolAppro
         ))}
       </ul>
       {refused ? <p role="alert" className="text-sm text-status-danger">{refused}</p> : null}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ deny: approvals.map((item) => item.id) })}>
-          {t("approvals.denyAll")}
+      <ChatCardActions>
+        <Button variant="primary" loading={decide.isPending} disabled={!allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined })}>
+          {t("approvals.allowCount", { count: allowed.length })}
         </Button>
         {first.can_remember ? (
           <Button disabled={decide.isPending || !allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined, remember: true })}>
             {t("approvals.session")}
           </Button>
         ) : null}
-        <Button variant="primary" loading={decide.isPending} disabled={!allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined })}>
-          {t("approvals.allowCount", { count: allowed.length })}
+        <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ deny: approvals.map((item) => item.id) })}>
+          {t("approvals.denyAll")}
         </Button>
-      </div>
+      </ChatCardActions>
     </Shell>
   );
 }
@@ -279,14 +276,14 @@ export function MailCard({ part, approval }: { part: ToolPart; approval?: ToolAp
   const checks = approval ? approval.detail.split("\n").filter((line) => line.startsWith("- ") && /NEW|outside|https?:\/\//.test(line)).map((line) => line.slice(2)) : [];
   return (
     <Shell testid="mail-card">
-      <dl className="flex flex-col gap-1 border-b border-line-subtle pb-2">
+      <dl className="flex flex-col gap-1">
         <Field label={t("mail.to")} value={to} />
         {cc ? <Field label={t("mail.cc")} value={cc} /> : null}
         <Field label={t("mail.subject")} value={String(input.subject ?? "")} />
       </dl>
       <p className="max-h-popover overflow-y-auto whitespace-pre-wrap break-words text-md text-ink-primary">{String(input.body ?? "")}</p>
       {checks.length ? (
-        <div data-testid="send-checks" className="flex flex-col gap-1 rounded-md bg-surface-sunken p-2 text-sm">
+        <div data-testid="send-checks" className="flex flex-col gap-1 text-sm">
           <p className="font-medium text-status-warning">{t("chat.mail.check")}</p>
           <ul className="flex flex-col gap-px text-ink-primary">
             {checks.map((line) => <li key={line} className="break-words">{line}</li>)}
@@ -426,7 +423,7 @@ export function TriageCard({ part, thread }: { part: ToolPart; thread: number | 
       {input.reason ? <p className="break-words text-sm text-ink-muted">{t("chat.triage.why", { reason: String(input.reason) })}</p> : null}
       {unsure ? <p className="text-sm text-status-warning">{t("chat.triage.unsure", { why: unsure })}</p> : null}
       {hasRows ? (
-        <dl className="grid grid-cols-1 gap-x-4 gap-y-1 border-t border-line-subtle pt-3 text-md sm:grid-cols-4 sm:gap-y-2">
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-md sm:grid-cols-4 sm:gap-y-2">
           {deadlines.map((item, index) => <TriageRow key={`d${index}`} label={t("chat.triage.deadline")}>{[text(item.what), text(item.due) ? day(text(item.due)) : ""].filter(Boolean).join(" · ")}</TriageRow>)}
           {text(input.follow_up_on) ? <TriageRow label={t("chat.triage.followUp")}>{day(text(input.follow_up_on))}</TriageRow> : null}
           {matter !== null ? <TriageRow label={t("chat.triage.matter")}><MatterLink id={matter} /></TriageRow> : null}
@@ -436,7 +433,7 @@ export function TriageCard({ part, thread }: { part: ToolPart; thread: number | 
         </dl>
       ) : null}
       {tasks.length || reminders.length || draft ? (
-        <div aria-label={t("chat.triage.suggested")} className="flex flex-col gap-2 border-t border-line-subtle pt-3">
+        <div aria-label={t("chat.triage.suggested")} className="flex flex-col gap-2">
           <span className="text-sm text-ink-muted">{t("chat.triage.suggested")}</span>
           {tasks.map((item, index) => <Suggestion key={`t${index}`} kind="task" title={text(item.title)} detail={text(item.due) ? day(text(item.due)) : ""} thread={thread} />)}
           {reminders.map((item, index) => <Suggestion key={`r${index}`} kind="reminder" title={text(item.title)} detail={text(item.when) ? moment(text(item.when)) : ""} thread={thread} />)}
@@ -452,7 +449,7 @@ export function TriageCard({ part, thread }: { part: ToolPart; thread: number | 
         </div>
       ) : null}
       {text(input.question) ? (
-        <div className="flex flex-col gap-1 rounded-md border border-line-strong p-3">
+        <div className="flex flex-col gap-1">
           <span className="text-sm font-medium text-ink-secondary">{t("chat.triage.question")}</span>
           <span className="break-words text-md text-ink-primary">{text(input.question)}</span>
         </div>
@@ -505,9 +502,7 @@ export function ResultCard({ parts }: { parts: readonly ToolPart[] }) {
         const refused = part.state === "output-denied" || saidNotDone(part.output);
         return (
           <div key={key} className="flex items-center gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-sunken text-ink-secondary">
-              <Icon name={RESULT[name]?.icon ?? "check"} />
-            </span>
+            <Icon name={RESULT[name]?.icon ?? "check"} className="h-4 w-4 shrink-0 text-ink-secondary" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-md font-medium text-ink-primary">{title}</p>
               <p className="text-sm tabular-nums text-ink-muted">{refused ? t("chat.result.notDone") : !isFinished(part) ? t("chat.result.working") : name.startsWith("propose_") ? t("chat.result.proposed") : when ?? t("chat.result.done")}</p>

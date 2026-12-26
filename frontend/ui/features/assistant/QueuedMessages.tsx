@@ -22,7 +22,7 @@ export function QueuedMessages({ session, agent }: { session: string; agent: str
     setEditing(null);
   };
   return (
-    <section aria-label={t("chat.queue.label")} data-testid="chat-queue" className="flex flex-col gap-1 rounded-lg bg-surface-sunken p-2">
+    <section aria-label={t("chat.queue.label")} data-testid="chat-queue" className="flex flex-col gap-1 rounded-lg bg-surface-card p-2">
       <header className="flex items-center justify-between gap-3 px-1">
         <span className="text-sm text-ink-muted">{t("chat.queue.hint", { agent })}</span>
         <Button variant="quiet" size="inline" disabled={sendNow.isPending} onClick={() => sendNow.mutate(session)}>{t("chat.queue.sendNow")}</Button>
