@@ -91,29 +91,6 @@ def to_messages(messages: Sequence[BaseMessage]) -> tuple[list[Message], list[La
     return converted, extra
 
 
-def slim(schema: Any, names: bool = False) -> Any:
-    """The same schema without what tells the model nothing: generated titles, empty defaults and
-    "or null" on what may be left out. It's sent with every call, for every tool."""
-    if isinstance(schema, list):
-        return [slim(item) for item in schema]
-    if not isinstance(schema, dict):
-        return schema
-    if names:
-        return {name: slim(value) for name, value in schema.items()}
-    kept = dict(schema)
-    either = kept.get("anyOf")
-    if "default" in kept and kept["default"] is None and isinstance(either, list):
-        real = [option for option in either if option != {"type": "null"}]
-        if len(real) == 1:
-            del kept["anyOf"]
-            kept = {**real[0], **kept}
-    if kept.get("default", 0) in (None, ""):
-        del kept["default"]
-    if isinstance(kept.get("title"), str):
-        del kept["title"]
-    return {key: slim(value, names=key == "properties") for key, value in kept.items()}
-
-
 class GatewayChatModel(BaseChatModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -144,7 +121,7 @@ class GatewayChatModel(BaseChatModel):
                     function.get("description", ""),
                     # A connector's tool describes itself, so its own schema goes as it came.
                     (getattr(tool, "metadata", None) or {}).get("parameters")
-                    or slim(function.get("parameters", {})),
+                    or function.get("parameters", {}),
                 )
             )
         return self.model_copy(

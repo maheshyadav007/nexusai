@@ -189,7 +189,8 @@ class _Page(_Call):
 
 
 REPEAT_HELP = (
-    "none, interval, day, week, month or year. More than once a day: interval with every_minutes."
+    "none, interval, day, week, month or year. For more than once a day use interval with"
+    " every_minutes, or words like hourly or every 2 hours."
 )
 
 
