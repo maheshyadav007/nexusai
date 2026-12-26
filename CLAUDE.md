@@ -43,7 +43,7 @@ npm run theme         # regenerate theme output (runs automatically before dev/b
 
 Desktop (from `desktop/`): `npm test`. Releases and Windows CI: `docs/WINDOWS_RELEASE_GUIDE.md`, `./desktop.sh ci-trigger`.
 
-**Evals** (`make eval-mail`, `make eval-skills`, `backend/evals/*.py`) run on the real model and spend the user's ChatGPT allowance. Don't run them without asking. Tests with the fake model are always fine. See `docs/EVALS.md`. Any throwaway backend or scratch Home must set `NEXUSAI_SECRETS_TEST_FILE`, or it reads the real Keychain sign-ins and spends the real allowance.
+**Evals** (`make eval-mail`, `make eval-skills`, `backend/evals/*.py`) run on the real model and spend the user's ChatGPT allowance. Don't run them without asking. Tests with the fake model are always fine. See `docs/EVALS.md`. Any throwaway backend or scratch Home must set `NEXUSAI_SECRETS_TEST_FILE`, or it reads the real Keychain sign-ins and spends the real allowance. The benchmark (`evals/bench.py`) has a train and a test set: change prompts and code by the train set only, never by the test set.
 
 ## Architecture
 

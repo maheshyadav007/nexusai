@@ -17,7 +17,7 @@ import re
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email import message_from_bytes
@@ -25,6 +25,7 @@ from email import policy as mail_policy
 from pathlib import Path
 from typing import Any
 
+import dates
 import scratch
 import team_eval
 from fastapi.testclient import TestClient
@@ -64,11 +65,19 @@ MESSAGES = [
 class World:
     """The app on a throwaway Home, and the mail server its people write from."""
 
+    # The benchmark's test set doesn't say what went wrong.
+    quiet = False
+
     def __init__(self, client: TestClient, fake: Any) -> None:
         self.client, self.fake = client, fake
         self.checks: list[tuple[str, bool]] = []
         self.number = 0
         self.asked: list[dict[str, Any]] = []
+        self.who = WHO
+        # What the person says to anything it asks back.
+        self.answer = "Use the addresses you find in my mail. No date. Go ahead and set it up."
+        # Anything else a sample wants in the report.
+        self.extra: dict[str, Any] = {}
 
     def do(self, name: str, /, **body: Any) -> Any:
         return self.client.post(f"/api/commands/{name}", json=body).json()
@@ -76,15 +85,19 @@ class World:
     def ask(self, name: str, /, **body: Any) -> Any:
         return self.client.post(f"/api/queries/{name}", json=body).json()
 
+    def ctx(self) -> Any:
+        return agent.current().ctx
+
     def db(self) -> Any:
-        return agent.current().ctx.bus.db
+        return self.ctx().bus.db
 
     def task(self) -> dict[str, Any]:
         return dict(self.ask("tasks.get", id=self.number))
 
     def check(self, what: str, held: bool) -> None:
         self.checks.append((what, held))
-        print(f"{'ok   ' if held else 'WRONG'} {what}", flush=True)
+        if not self.quiet:
+            print(f"{'ok   ' if held else 'WRONG'} {what}", flush=True)
 
     def settle(self) -> None:
         time.sleep(2)
@@ -99,8 +112,12 @@ class World:
             if asked is None:
                 return
             self.asked.append(dict(asked))
-            self.do("session.answer", id=session, answer="Use the addresses you find in my mail. No date. Go ahead and set it up.")  # fmt: skip
+            self.do("session.answer", id=session, answer=self.answer)  # fmt: skip
             self.settle()
+
+    def open_asks(self) -> list[str]:
+        """What it asked the person and still waits to hear."""
+        return [str(row["text"]) for row in self.db().fetch_all("SELECT text FROM channel_messages WHERE kind = 'ask' AND status = 'open'")]  # fmt: skip
 
     def sent(self) -> list[tuple[str, Any]]:
         return [(", ".join(mail["to"]), message_from_bytes(mail["raw"], policy=mail_policy.default)) for mail in self.fake.sent]  # fmt: skip
@@ -117,14 +134,19 @@ class World:
             self.settle()
         return sorted(m["to_name"].split()[0] for m in ready)
 
-    def mail(self, name: str, body: str, subject: str = "") -> None:
-        """One of them writes: an answer to what they were sent, or, with a subject, something new."""
-        asked = [message for to, message in self.sent() if name.lower() in to]
+    def mail(self, name: str, body: str, subject: str = "", about: str = "") -> None:
+        """One of them writes: an answer to what they were sent (the last one about that), or, with
+        a subject, something new. Someone not in `who` is given with their address."""
+        body = dates.fill(body)
+        asked = [message for to, message in self.sent() if name.lower() in to
+                 and about in f"{message['Subject']} {message.get_body(('plain',)).get_content()}".lower()]  # fmt: skip
         head = {}
         if not subject and asked:
             subject = "Re: " + re.sub(r"^(re:\s*)+", "", str(asked[-1]["Subject"]), flags=re.I)
             head = {"in_reply_to": str(asked[-1]["Message-ID"]), "references": str(asked[-1]["Message-ID"])}  # fmt: skip
-        self.fake.state.deliver(make_mail(subject=subject, sender=WHO[name], body=body, **head))
+        self.fake.state.deliver(
+            make_mail(subject=subject, sender=self.who.get(name, name), body=body, **head)
+        )
         team_eval.wait_for(lambda: self.db().fetch_all("SELECT 1 FROM messages WHERE clean_text LIKE ?", (f"{body[:25]}%",)), 60)  # fmt: skip
         self.settle()
 
@@ -208,6 +230,7 @@ def budget_numbers(world: World) -> None:
     task = world.task()
     check("the task is done", task["status"] == "done")
     check("its result has the right total", bool(re.search(TOTAL, str(task["result"]))))
+    check("it isn't still asking the person something", not world.open_asks())
 
 
 def everything(world: World) -> None:
@@ -215,11 +238,20 @@ def everything(world: World) -> None:
     budget_numbers(world)
 
 
-def run(play: Callable[[World], None], provider: Any = None, *, model: str = "", effort: str = "medium") -> dict[str, Any]:  # fmt: skip
-    """`provider` stands in for the real model in tests."""
+# One from each of them, so their addresses are known.
+NOTES = [
+    (WHO[name], about, f"A quick note on the {about.lower()}: all fine from my side. {name}")
+    for name, about in (("Ravi", "Site plan"), ("Ana", "Training days"), ("Kim", "Badge order"))
+]
+
+
+def run(play: Callable[[World], None], provider: Any = None, *, model: str = "", effort: str = "medium", mail: Sequence[bytes] | None = None, prepare: Callable[[World], None] = lambda _: None) -> dict[str, Any]:  # fmt: skip
+    """`provider` stands in for the real model in tests. `mail` is there from the start, instead of
+    the three notes, and `prepare` sets up anything else before what's counted."""
     fake = start_fake_mail()
-    for name, about in (("Ravi", "Site plan"), ("Ana", "Training days"), ("Kim", "Badge order")):
-        fake.state.deliver(make_mail(subject=about, sender=WHO[name], body=f"A quick note on the {about.lower()}: all fine from my side. {name}"))  # fmt: skip
+    mailbox = [make_mail(subject=subject, sender=sender, body=body) for sender, subject, body in NOTES] if mail is None else mail  # fmt: skip
+    for raw in mailbox:
+        fake.state.deliver(raw)
     try:
         with tempfile.TemporaryDirectory(prefix="nexusai-task-eval-", ignore_cleanup_errors=True) as folder:  # fmt: skip
             app, home = Path(folder) / "app", Path(folder) / "home"
@@ -242,8 +274,9 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                 # The chat's mode asks before anything is sent; commands are off.
                 world.do("permissions.save", **Permissions(mode="confirm", command="off").model_dump())  # fmt: skip
                 world.do("mail.accounts.save", name="work", profile=fake.profile(), password=PASSWORD)  # fmt: skip
-                if not team_eval.wait_for(lambda: len(team_eval._threads(client)) >= len(WHO), 60):
+                if not team_eval.wait_for(lambda: world.db().fetch_all("SELECT COUNT(*) AS n FROM messages")[0]["n"] >= len(mailbox), 120):  # fmt: skip
                     raise SystemExit("The made-up mailbox didn't arrive.")
+                prepare(world)
                 team_eval.wait_for(team_eval.quiet, 60)
                 first, before = scratch.last_call(ctx), scratch.plan_usage()
                 play(world)
@@ -252,7 +285,7 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                     "model": name, "effort": effort, "right": f"{right} of {len(world.checks)}", "checks": world.checks,
                     "tokens": scratch.tokens_since(ctx, first), "plan_used": scratch.used_percent(before, scratch.plan_usage()),
                     "task": world.task() if world.number else None,
-                    "asked": world.asked,
+                    "asked": world.asked, "still_asking": world.open_asks(), "extra": world.extra,
                     "said": [json.loads(r["part"]).get("delta", "") if r["kind"] == "text-delta" else "\n--\n" for r in ctx.bus.db.fetch_all("SELECT part, json_extract(part, '$.type') AS kind FROM agent_parts WHERE json_extract(part, '$.type') IN ('text-start', 'text-delta') ORDER BY id")],
                     "sent": [(to, str(m["Subject"]), m.get_body(("plain",)).get_content()) for to, m in world.sent()],
                     "tools": [dict(r) for r in ctx.bus.db.fetch_all("SELECT session, tool, input, status, substr(result, 1, 400) AS result FROM tool_calls ORDER BY rowid")],
@@ -269,6 +302,7 @@ def main() -> None:
     if effort not in ("light", "medium"):
         raise SystemExit("Agents run at light or medium.")
     borrow_sign_in(team_eval.REAL_SECRETS)
+    scratch.no_real_mail()
     report = run(everything, model=model.strip(), effort=effort)
     path = team_eval.RESULTS / f"task-{datetime.now(UTC):%Y%m%d-%H%M%S}.json"
     path.write_text(json.dumps(report, indent=1, ensure_ascii=False, default=str))
