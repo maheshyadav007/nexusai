@@ -15,6 +15,7 @@ from test_agent_work import (  # noqa: F401  (fixtures)
     connect,
     fake,
     script,
+    settle,
     triage_reply,
     triaged,
     wait,
@@ -238,9 +239,10 @@ def test_every_step_on_a_task_shows_on_the_week_in_order(
     task = query(client, "tasks.list", include_done=True)["tasks"][0]
     save = {"id": task["id"], "title": task["title"], "thread": task["thread"]}
     command(client, "tasks.save", **save, proposed=False)
-    command(client, "tasks.save", **save, status="done")
-    command(client, "tasks.save", **save, status="todo")
-    command(client, "tasks.save", **save, status="done")
+    # Each step's follow-ups land before the next, as at a person's pace.
+    for status in ("done", "todo", "done"):
+        settle()
+        command(client, "tasks.save", **save, status=status)
 
     def steps() -> list[str] | None:
         marks = query(client, "matters.week")["lanes"][0]["marks"]

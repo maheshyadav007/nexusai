@@ -32,6 +32,9 @@ class Pop3State:
 
 
 class _Handler(socketserver.StreamRequestHandler):
+    # As in fake_mail.py: without it each short answer waits about 40 ms.
+    disable_nagle_algorithm = True
+
     def reply(self, text: str) -> None:
         self.wfile.write(f"{text}\r\n".encode())
         self.wfile.flush()
@@ -92,6 +95,9 @@ class _Handler(socketserver.StreamRequestHandler):
 class _Threaded(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+    def serve_forever(self, poll_interval: float = 0.01) -> None:
+        super().serve_forever(poll_interval)
 
 
 @dataclass

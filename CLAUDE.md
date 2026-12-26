@@ -26,6 +26,7 @@ Backend (from `backend/`):
 uv run pytest -q tests/test_mail_sync.py              # one file
 uv run pytest -q tests/test_mail_sync.py::test_name   # one test
 uv run pytest -q -k folders                           # by keyword
+uv run pytest -q -n auto                              # everything, side by side (about 4 minutes; one at a time takes far longer)
 uv run ruff format . && uv run ruff check . && uv run mypy && uv run lint-imports
 ```
 

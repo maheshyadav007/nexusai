@@ -21,6 +21,7 @@ from test_agent_work import (  # noqa: F401  (fixtures)
     connect,
     fake,
     script,
+    settle,
     triage_reply,
     triaged,
     wait,
@@ -54,18 +55,6 @@ def matter_with_brief(client: TestClient, script: Script, fake: FakeMail, **judg
     wait(lambda: ask(client, "today.view")["prep_sections"], "brief")
     wait(lambda: current().active_turn(session) is None, "the brief run to finish")
     return int(matter)
-
-
-def settle() -> None:
-    """Every listener has seen every event so far."""
-    bus = current().ctx.bus
-    wait(
-        lambda: (
-            bus.db.fetch_all("SELECT MIN(seq) AS seq FROM event_cursors")[0]["seq"]
-            >= bus.latest_seq()
-        ),
-        "the events to be handled",
-    )
 
 
 def mark(client: TestClient) -> str | None:
