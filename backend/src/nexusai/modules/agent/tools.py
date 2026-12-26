@@ -1041,7 +1041,10 @@ class _RoomParticipants(BaseModel):
 
 
 class _RoomRecent(BaseModel):
-    room: int = Field(description="The room id, from messages_rooms.")
+    room: int | None = Field(
+        default=None,
+        description="The room id. Leave it out for what people wrote to the person in every room.",
+    )
     limit: int = Field(default=30, ge=1, le=200, description="How many of its latest messages.")
     tool_call_id: Annotated[str, InjectedToolCallId]
 
@@ -3309,10 +3312,15 @@ def build_tools(
             )
         )
 
-    def messages_recent(room: int, tool_call_id: str, limit: int = 30) -> str:
+    def messages_recent(tool_call_id: str, room: int | None = None, limit: int = 30) -> str:
         from nexusai.modules.agent import rooms
         from nexusai.modules.messages import store as messages_store
 
+        if room is None:
+            _mark_untrusted(ctx, session)
+            return rooms.to_person_text(
+                ctx.bus.db, rooms.by_hand(ctx.bus.db, session), min(limit, 30)
+            )
         refused = rooms.readable(ctx.bus.db, room, rooms.by_hand(ctx.bus.db, session, room))
         if refused:
             return refused
@@ -4442,7 +4450,8 @@ def build_tools(
         (
             messages_recent,
             _RoomRecent,
-            "Read a message room's latest messages, numbered, oldest first.",
+            "Read a message room's latest messages, numbered, oldest first. Without a room: what"
+            " people wrote to the person lately, in every room, for what's waiting on them.",
         ),
         (
             messages_thread,
