@@ -647,6 +647,11 @@ def _wait_from(db: Any, given: dict[str, Any]) -> WaitFor | None:
 
 
 class _WakeMe(_Wait):
+    title: str = Field(
+        default="",
+        description="Always give one. What the person sees: up to 7 words naming what you'll do, no time in it."
+        " 'Report, app summary, AI trends and trivia'",
+    )
     purpose: str = Field(
         min_length=1,
         max_length=1000,
@@ -678,6 +683,9 @@ class _ListWakeUps(_Call):
 
 class _ChangeWakeUp(_Wait):
     wakeup_id: int = Field(description="From list_wakeups.")
+    title: str | None = Field(
+        default=None, description="Its new title, up to 7 words, if what to do changes."
+    )
     purpose: str | None = Field(
         default=None, min_length=1, max_length=1000, description="What to do then, if that changes."
     )
@@ -2172,6 +2180,7 @@ def specs(
         when: str | None = None,
         minutes: int | None = None,
         person_asked: bool = False,
+        title: str = "",
         **waiting: Any,
     ) -> str:
         from nexusai.modules.agent import waits, wakeups
@@ -2205,6 +2214,7 @@ def specs(
                     wakeups.due_at(when, minutes) if wait is None else None,
                     person_asked,
                     waits.check(db, wait) if wait is not None else None,
+                    title,
                 )
             except CommandError as error:
                 return results.refused(error)
@@ -2220,7 +2230,14 @@ def specs(
             )
 
         at = f"on {clock.local(due.isoformat())}" if due is not None else f"when this comes: {what}"
-        return guard(tool_call_id, "wake_me", "data", f"Wake up here {at}", purpose, work)
+        return guard(
+            tool_call_id,
+            "wake_me",
+            "data",
+            f"Wake up here {at}: {wakeups.short(title or purpose)}",
+            purpose,
+            work,
+        )
 
     def _reachable_wakeup(identifier: int) -> tuple[Any, str | None]:
         """One of this chat's, or, in the person's own chat, any chat's. A room's chat holds other
@@ -2273,6 +2290,7 @@ def specs(
         minutes: int | None = None,
         run_now: bool = False,
         purpose: str | None = None,
+        title: str | None = None,
         **waiting: Any,
     ) -> str:
         from nexusai.modules.agent import waits, wakeups
@@ -2290,12 +2308,12 @@ def specs(
             return results.not_done(
                 "give one of a new time, something to wait for, or run_now", "bad_input"
             )
-        if not (run_now or timed or wait is not None or purpose):
+        if not (run_now or timed or wait is not None or purpose or title):
             return results.not_done("nothing to change was given", "bad_input")
 
         def work() -> str:
             try:
-                if purpose or not run_now:
+                if purpose or title or not run_now:
                     # The time again: the person may have taken a while to say yes.
                     changed = wakeups.change(
                         ctx,
@@ -2303,6 +2321,7 @@ def specs(
                         purpose,
                         wakeups.due_at(when, minutes) if timed else None,
                         waits.check(db, wait) if wait is not None else None,
+                        title,
                     )
                 if run_now:
                     wakeups.run_now(ctx, wakeup_id)
@@ -2321,7 +2340,7 @@ def specs(
             if wait is not None
             else "as set"
         )
-        said = f"Wake up {to}: {brief([purpose or found.purpose])}"
+        said = f"Wake up {to}: {brief([title or purpose or found.title])}"
         return guard(tool_call_id, "change_wakeup", "data", said, "", work)
 
     def cancel_wakeup(wakeup_id: int, tool_call_id: str) -> str:
@@ -2338,7 +2357,7 @@ def specs(
                 return results.refused(error)
             return f"Cancelled: {found.purpose}"
 
-        said = f"Cancel a wake-up: {brief([found.purpose])}"
+        said = f"Cancel a wake-up: {brief([found.title])}"
         return guard(tool_call_id, "cancel_wakeup", "data", said, "", work)
 
     def _routine_named(name: str, other_than: int | None = None) -> Any:

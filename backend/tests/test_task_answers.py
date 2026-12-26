@@ -267,6 +267,42 @@ def test_someone_in_a_room_nothing_can_be_sent_to_is_reached_by_mail(
 # Files
 
 
+@pytest.mark.parametrize("asks", ["allow", "question"])
+def test_what_a_task_waits_for_isnt_held_up_by_an_unanswered_ask(
+    client: TestClient, script: Posty, fake: FakeMail, asks: str
+) -> None:
+    """Its first run stopped at an Allow, so the mail it waited for woke nothing (benchmark,
+    2026-12-26)."""
+    connect(client, fake)
+    title = "Read the pen test"
+
+    def wait_or_read(run: Run) -> list[Any]:
+        if "PENTEST" not in run.asked:
+            if asks == "question":
+                return [script.call("ask_user", question="Which office?")]
+            return [script.call("run_command", command="echo hi")]
+        if "update_plan" not in run.called:
+            return [script.call("update_plan", steps=[{"text": t, "state": "done"} for t, _ in run.steps])]  # fmt: skip
+        if run.answers and "call save_checkpoint" in run.answers[-1]:
+            return [script.call("save_checkpoint", summary="3 findings")]
+        return [TextChunk("3 findings.")]
+
+    script.plays[title] = wait_or_read
+    found = set_up(client, script, {
+        "title": title, "done_when": "The findings are counted",
+        "steps": [{"text": "The result", "waits_for": {"on": "mail", "words": "pentest"}}],
+    })  # fmt: skip
+    do(client, "tasks.start", id=found["id"])
+    wait(lambda: task(client, found["id"])["needs"], "it to ask")
+    answer(fake, "Security <sec@example.com>", "PENTEST: 3 findings", subject="Pentest result")
+    wait(lambda: task(client, found["id"])["status"] == "done", "the mail to be read")
+    wait(idle, "nothing more")
+    assert task(client, found["id"])["needs"] == ""
+    assert not db().fetch_all("SELECT 1 FROM channel_messages WHERE kind = 'ask' AND status = 'open'")  # fmt: skip
+    assert not db().fetch_all("SELECT 1 FROM tool_approvals WHERE status = 'pending'")
+    assert not db().fetch_all("SELECT 1 FROM notifications WHERE detail = 'You stopped it.'")
+
+
 def test_a_new_file_wakes_only_the_task_that_waits_for_it(
     client: TestClient, script: Posty, app_config: Config
 ) -> None:

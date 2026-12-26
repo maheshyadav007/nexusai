@@ -3417,6 +3417,8 @@
   "today.brief.stamp": "{agent} · brief",
   "wakeup.list": "Wake-ups",
   "wakeup.waiting": "{count} waiting",
+  "wakeup.title": "Title",
+  "wakeup.starts": "starts {when}",
   "wakeup.queued": "Waiting to start",
   "wakeup.ranLate": "ran late, {time}",
   "wakeup.missed": "Missed",

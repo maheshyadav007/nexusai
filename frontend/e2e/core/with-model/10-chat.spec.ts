@@ -164,6 +164,14 @@ test("PC-6 Stop ends a running answer, and the chat carries on", async ({ page }
   expect(await last(page).innerText()).not.toContain("word29");
   await say(page, "Hello again");
   await expect(last(page)).toContainText("Hello from");
+
+  // Sent just as a wake-up started in this chat, a message was refused and lost (2026-12-26).
+  await page.route("**/api/sessions/chat", (route) => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "session.busy", message: "This session is still working. Wait for it, or stop it." }) }), { times: 1 });
+  await say(page, "Sent a moment too late");
+  await expect(page.getByTestId("user-message").last()).toContainText("Sent a moment too late");
+  await expect(last(page)).toContainText("Hello from");
+  await page.reload();
+  await expect(page.getByTestId("user-message").filter({ hasText: "Sent a moment too late" })).toHaveCount(1);
 });
 
 test("PC-7 the email or room you're in is attached as a chip you can remove", async ({ page, request }) => {

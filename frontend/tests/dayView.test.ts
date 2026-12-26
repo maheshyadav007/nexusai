@@ -9,7 +9,7 @@ const at = (hour: number, minute = 0, days = 0) => new Date(2026, 11, 24 + days,
 const run = (more: Partial<RoutineRunRow>): RoutineRunRow => ({ id: 1, time: at(8), status: "done", seen: false, ...more }) as RoutineRunRow;
 let ids = 0;
 const routine = (name: string, more: Partial<RoutineRow> = {}): RoutineRow => ({ id: ++ids, kind: "time", ref: String(ids), name, trigger: "", enabled: true, status: "kept", skills: [], arguments: {}, outcome: "", context: "", deliver_to: "chat", success_check: "", avoid: "", helpers: [], version: 1, ...more });
-const wakeup = (purpose: string, more: Partial<WakeUp> = {}): WakeUp => ({ id: ++ids, session: "chat", purpose, due: at(16), set_by: "person", set_at: "", set_in_turn: null, status: "waiting", late: false, error: null, turn: null, ...more });
+const wakeup = (purpose: string, more: Partial<WakeUp> = {}): WakeUp => ({ id: ++ids, session: "chat", title: purpose, purpose, due: at(16), set_by: "person", set_at: "", set_in_turn: null, status: "waiting", late: false, error: null, turn: null, ...more });
 const view = (parts: Partial<Parameters<typeof dayView>[0]>) => dayView({ routines: [], wakeups: [], schedules: [], checks: [], marks: [], now: NOW, ...parts });
 const names = (items: readonly { name: string }[]) => items.map((item) => item.name);
 

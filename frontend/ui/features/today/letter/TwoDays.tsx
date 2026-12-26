@@ -13,7 +13,7 @@ import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Reveal } from "@/ui/primitives/Motion";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import { More } from "./More";
 import { planOf } from "./needs";
 
@@ -34,6 +34,7 @@ interface Row {
   onOpen?: () => void;
 }
 
+const STANDS: Readonly<Record<Exclude<NonNullable<DayMark["task_state"]>, "open">, StringKey>> = { planned: "work.next", working: "work.working", waiting_you: "sessions.waitingOnYou", waiting_others: "matters.state.waiting_on_others", canceled: "work.state.canceled" };
 const TONES = { next: "font-medium text-time-now", ahead: "text-ink-muted", past: "text-ink-muted" } as const;
 
 function DayRow({ row }: { row: Row }) {
@@ -87,10 +88,15 @@ export function TwoDays({ agent, now, due, finished, next, todos, onOpenTodo, vi
     ...due.map((todo): Row => { const late = isLate(todo, now); return { key: todo.key, tick: circle(todo), late, at: late ? t("today.needs.late") : todo.time ? time(`${todo.day}T${todo.time}`) : "", name: todo.title, tone: todo === next ? "next" : "ahead", items: todos.items(todo), onOpen: () => onOpenTodo(todo) }; }),
     ...finished.filter((todo) => dayOf(todo.completed as string) === today).reverse().map((todo): Row => ({ key: todo.key, tick: circle(todo), at: time(todo.completed as string), name: todo.title, tone: "past", items: todos.items(todo), onOpen: () => onOpenTodo(todo) })),
   ];
-  const result = (mark: DayMark) => (mark.result === "nothing_new" ? t("routine.result.nothing_new") : t("today.day.done"));
+  // A run that ended hasn't finished its task, so a task says where it is.
+  const result = (mark: DayMark) => (mark.task_state ? (mark.task_state === "open" ? null : <span className={mark.task_state === "waiting_you" ? "text-agent-waiting" : undefined}>{t(STANDS[mark.task_state])}</span>) : mark.result === "nothing_new" ? t("routine.result.nothing_new") : t("today.day.done"));
+  // What waits for them comes first, so a long day never folds it away.
+  const asks = (mark: DayMark) => mark.task_state === "waiting_you";
+  const ran = (mark: DayMark): Row => { const { session } = mark; return { key: `${mark.run ?? mark.wakeup}-${mark.time}`, at: time(mark.time), name: mark.name, tone: asks(mark) ? "ahead" : "past", end: result(mark), ...(session ? { onOpen: () => assistant.openSession(session) } : {}) }; };
   const theirs: Row[] = [
+    ...view.done.filter(asks).map(ran),
     ...view.today.map((item): Row => ({ key: item.key, at: item.state === "upcoming" && item.at ? time(item.at) : t("today.day.running"), name: item.name, tone: item === nextRoutine ? "next" : "ahead", items: routineItems(item), onOpen: () => onOpenRoutine(item) })),
-    ...view.done.map((mark): Row => { const { session } = mark; return { key: `${mark.run ?? mark.wakeup}-${mark.time}`, at: time(mark.time), name: mark.name, tone: "past", end: result(mark), ...(session ? { onOpen: () => assistant.openSession(session) } : {}) }; }),
+    ...view.done.filter((mark) => !asks(mark)).map(ran),
   ];
   return (
     <div data-testid="two-days" className="flex gap-6 border-t border-line-subtle pt-7 max-sm:flex-col">

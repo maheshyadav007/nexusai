@@ -5,12 +5,14 @@ TASK: the assistant should get something done that it can't finish in this one a
 - "ask neha if friday works n book the room", "find out from hr when my leave gets approved"
 - "chase the vendors till all quotes are in", "when the visa mail comes, fill in the form"
 - "at 11 tonight add up what i spent in december n confirm it with me": later, in steps
+- "tonight at 10 make a report of my week, explain the new plan n find me some jokes": later, and several separate things
 - the assistant had offered to do such a thing, or asked something about it, and they agree or answer: "yes", "ok do it"
 - "set this up as a task for you"
 
-NOW: anything the assistant can finish in this answer.
+NOW: anything the assistant can finish in this answer, or in one go later.
 - a question, a search, a summary, a rewrite, a draft
 - "send this to Ravi", "tell Ana I'll be late": one message, with no answer to do something with
+- one short thing at a time: "say hi at 9", "at 11 tonight check if the build mail came"
 - a change in the app, a reminder, a folder, a rule
 
 MINE: something the person does themselves. "I have to call the bank on Friday"
