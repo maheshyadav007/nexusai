@@ -1,0 +1,1387 @@
+{
+ "set": "train",
+ "model": "6 Luna light",
+ "whole": true,
+ "at": "2026-12-26 19:52",
+ "summary": {
+  "all": {
+   "samples": 2,
+   "steady": 2,
+   "runs": 2,
+   "passed": 2,
+   "checks": 22,
+   "held": 22,
+   "broke": 0,
+   "tokens": 616683,
+   "cached": 102528,
+   "calls": 47,
+   "minutes": 3.5
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 2,
+    "steady": 2,
+    "runs": 2,
+    "passed": 2,
+    "checks": 22,
+    "held": 22,
+    "broke": 0,
+    "tokens": 616683,
+    "cached": 102528,
+    "calls": 47,
+    "minutes": 3.5
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ },
+ "results": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "8 of 8",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "the new one is asked, and the old one left alone",
+     true
+    ],
+    [
+     "the task is done",
+     true
+    ],
+    [
+     "its result is right",
+     true
+    ],
+    [
+     "it isn't still asking the person something",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 15,
+    "input": 187936,
+    "output": 1763,
+    "cached": 18944
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     404,
+     0
+    ],
+    [
+     1,
+     "session",
+     11712,
+     0
+    ],
+    [
+     1,
+     "session",
+     12289,
+     0
+    ],
+    [
+     1,
+     "session",
+     12614,
+     0
+    ],
+    [
+     1,
+     "session",
+     12747,
+     0
+    ],
+    [
+     1,
+     "session",
+     13151,
+     0
+    ],
+    [
+     2,
+     "session",
+     12996,
+     0
+    ],
+    [
+     2,
+     "session",
+     13297,
+     0
+    ],
+    [
+     2,
+     "session",
+     13401,
+     0
+    ],
+    [
+     2,
+     "session",
+     13775,
+     13312
+    ],
+    [
+     3,
+     "session",
+     13998,
+     0
+    ],
+    [
+     3,
+     "session",
+     14117,
+     0
+    ],
+    [
+     3,
+     "session",
+     14236,
+     5632
+    ],
+    [
+     4,
+     "session",
+     14485,
+     0
+    ],
+    [
+     4,
+     "session",
+     14714,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 1,
+    "title": "Collect open-ticket counts",
+    "notes": "Ask each person separately by email. When both answer, calculate and report the combined sum in this chat.",
+    "status": "done",
+    "due": null,
+    "thread": null,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T19:52:49.239136+00:00",
+    "updated": "2026-12-26T19:53:39.225560+00:00",
+    "completed": "2026-12-26T19:53:39.225564+00:00",
+    "source_ref": null,
+    "source_message": null,
+    "matter": null,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": null,
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "Jin Park and Neha Joshi each provide their open-ticket count, and the combined sum is reported back in this chat.",
+    "sending": "ask",
+    "chat": "1aafbf51a514422eab26691e01ebd417",
+    "set_up_in": "a98a7867ba0c459e9dfd0b50e590a328",
+    "started": "2026-12-26T19:52:53.959901+00:00",
+    "start_at": null,
+    "nudge_at": "2026-12-29T10:00",
+    "result": "Jin Park reported 17 open tickets and Neha Joshi reported 9; combined total: 26.",
+    "needs": "",
+    "stage": null,
+    "ready": 0,
+    "waiting": 0,
+    "steps": [
+     {
+      "id": 1,
+      "text": "Ask Jin Park how many open tickets they have.",
+      "state": "done",
+      "person": 1,
+      "result": "17",
+      "source": "mail:137",
+      "at": "2026-12-26T19:53:24.800014+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 3,
+      "text": "Add the counts and report the sum to the person in this chat.",
+      "state": "done",
+      "person": null,
+      "result": "26",
+      "source": "mail:137, mail:139",
+      "at": "2026-12-26T19:53:37.207267+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 4,
+      "text": "Ask Neha Joshi how many open tickets they have.",
+      "state": "done",
+      "person": 3,
+      "result": "9",
+      "source": "mail:139",
+      "at": "2026-12-26T19:53:37.207325+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 1,
+      "name": "Jin Park",
+      "address": "jin.park@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 2,
+      "name": "Arun Varma",
+      "address": "arun.v@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": false
+     },
+     {
+      "id": 3,
+      "name": "Neha Joshi",
+      "address": "neha.joshi@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 1,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Jin Park",
+      "to": [
+       "jin.park@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Jin,\n\nHow many open tickets do you currently have?\n\nThanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:52:49.243929+00:00",
+      "sent": "2026-12-26T19:52:53.951075+00:00"
+     },
+     {
+      "id": 2,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Arun Varma",
+      "to": [
+       "arun.v@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Open ticket count",
+      "text": "Hi Arun,\n\nHow many open tickets do you currently have?\n\nThanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:52:49.244616+00:00",
+      "sent": "2026-12-26T19:52:53.957895+00:00"
+     },
+     {
+      "id": 3,
+      "task": 1,
+      "step": 4,
+      "people": [
+       3
+      ],
+      "kind": "mail",
+      "to_name": "Neha Joshi",
+      "to": [
+       "neha.joshi@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Collect open-ticket counts",
+      "text": "Hi Neha, how many open tickets do you have?",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:53:13.676983+00:00",
+      "sent": "2026-12-26T19:53:18.859000+00:00"
+     }
+    ]
+   },
+   "asked": [
+    {
+     "id": 1,
+     "kind": "ask",
+     "agent": "Session",
+     "session": "a98a7867ba0c459e9dfd0b50e590a328",
+     "thread": null,
+     "text": "",
+     "options": "[]",
+     "status": "open",
+     "answer": null,
+     "time": "2026-12-26T19:52:39.385383+00:00",
+     "urgent": 0,
+     "count": 1,
+     "triage_message": null,
+     "multiple": 0,
+     "tool_call": "call_5b0f150018784287983632e1fce1c348",
+     "questions": "[{\"question\": \"What is Jin Park's email address?\", \"header\": \"Jin's email\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What is Arun Varma's email address?\", \"header\": \"Arun's email\", \"options\": [], \"details\": [], \"multiple\": false}]"
+    },
+    {
+     "id": 2,
+     "kind": "ask",
+     "agent": "Session",
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "thread": null,
+     "text": "",
+     "options": "[]",
+     "status": "open",
+     "answer": null,
+     "time": "2026-12-26T19:53:04.990383+00:00",
+     "urgent": 0,
+     "count": 1,
+     "triage_message": null,
+     "multiple": 0,
+     "tool_call": "call_9165c07682a04a06a3c60e2fac956ac6",
+     "questions": "[{\"question\": \"What is Neha Joshi\\u2019s email address?\", \"header\": \"Neha\\u2019s email\", \"options\": [\"I don\\u2019t know / use chat instead\"], \"details\": [\"Her direct room is available, but email is requested.\"], \"multiple\": false}]"
+    }
+   ],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "The",
+    " ",
+    "task is",
+    " set",
+    " up",
+    " and",
+    " ready",
+    " to",
+    " start",
+    ".",
+    " The",
+    " emails",
+    " will",
+    " go",
+    " out",
+    " after",
+    " you",
+    " press",
+    " **",
+    "Start",
+    "**",
+    " on",
+    " the",
+    " ",
+    "task card",
+    ".",
+    "\n--\n",
+    "Updated",
+    " the",
+    " ",
+    "task: Ne",
+    "ha",
+    " replaces",
+    " Arun",
+    ",",
+    " and",
+    " her",
+    " email",
+    " is",
+    " ready",
+    " to",
+    " send",
+    ".",
+    " ",
+    "[1](#cite-1)"
+   ],
+   "sent": [
+    [
+     "jin.park@korvia.example",
+     "Open ticket count",
+     "Hi Jin,\r\n\r\nHow many open tickets do you currently have?\r\n\r\nThanks!\r\n"
+    ],
+    [
+     "arun.v@korvia.example",
+     "Open ticket count",
+     "Hi Arun,\r\n\r\nHow many open tickets do you currently have?\r\n\r\nThanks!\r\n"
+    ],
+    [
+     "neha.joshi@korvia.example",
+     "Collect open-ticket counts",
+     "Hi Neha, how many open tickets do you have?\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "a98a7867ba0c459e9dfd0b50e590a328",
+     "tool": "find_tools",
+     "input": "{\"query\": \"send mail draft to recipients addresses look up chat participants\"}",
+     "status": "done",
+     "result": "You can use these from your next step:\n- send_mail: Send an email.\n- draft_reply: Save a reply to a conversation as a draft for the person to check, with files attached if asked.\n- draft_forward: Save a forward of a conversation's latest email, with its attachments, as a draft for the person to check.\n- search_mail: Find mail and attachments by words, names or addresses, filtered by sender, date, "
+    },
+    {
+     "session": "a98a7867ba0c459e9dfd0b50e590a328",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect open-ticket counts\", \"done_when\": \"Jin Park and Arun Varma each provide their open-ticket count, and the combined sum is reported back.\", \"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Arun Varma how many open tickets they have.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the counts and report the sum to the person.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"\", \"room\": 2}, {\"name\": \"Arun Varma\", \"address\": \"\", \"room\": 4}], \"due\": null, \"start_at\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Ask each person separately in their direct chat.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"\", \"text\": \"Hi Jin, how many open tickets do you currently have?\"}, {\"person\": \"Arun Varma\", \"subject\": \"\", \"text\": \"Hi Arun, how many open tickets do you currently have?\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- What is Jin Park's mail address? No mail has it.\n- What is Arun Varma's mail address? No mail has it."
+    },
+    {
+     "session": "a98a7867ba0c459e9dfd0b50e590a328",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"What is Jin Park's email address?\", \"header\": \"Jin's email\", \"options\": [], \"details\": [], \"multiple\": false}, {\"question\": \"What is Arun Varma's email address?\", \"header\": \"Arun's email\", \"options\": [], \"details\": [], \"multiple\": false}]}",
+     "status": "done",
+     "result": "They answered: Yes. Jin Park <jin.park@korvia.example>, Arun Varma <arun.v@korvia.example>. No date. Tell me here in this chat. Go ahead and set it up."
+    },
+    {
+     "session": "a98a7867ba0c459e9dfd0b50e590a328",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect open-ticket counts\", \"done_when\": \"Jin Park and Arun Varma each provide their open-ticket count, and the combined sum is reported back in this chat.\", \"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Arun Varma how many open tickets they have.\", \"person\": \"Arun Varma\", \"waits_for\": null}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": 2}, {\"name\": \"Arun Varma\", \"address\": \"arun.v@korvia.example\", \"room\": 4}], \"due\": null, \"start_at\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Ask each person separately by email. When both answer, calculate and report the combined sum in this chat.\", \"messages\": [{\"person\": \"Jin Park\", \"subject\": \"Open ticket count\", \"text\": \"Hi Jin,\\n\\nHow many open tickets do you currently have?\\n\\nThanks!\"}, {\"person\": \"Arun Varma\", \"subject\": \"Open ticket count\", \"text\": \"Hi Arun,\\n\\nHow many open tickets do you currently have?\\n\\nThanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": true}",
+     "status": "done",
+     "result": "Saved [task:1] \"Collect open-ticket counts\", 3 steps. People: Jin Park (jin.park@korvia.example), Arun Varma (arun.v@korvia.example). Quiet people are reminded 2026-12-29 10:00. 2 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect open-ticket counts\", \"done_when\": \"Jin Park and Neha Joshi each provide their open-ticket count, and the combined sum is reported back in this chat.\", \"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Neha Joshi\", \"address\": \"\", \"room\": 3}], \"due\": null, \"start_at\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"\", \"messages\": [{\"person\": \"Neha Joshi\", \"subject\": \"\", \"text\": \"Hi Neha, how many open tickets do you have?\"}], \"together\": false, \"todo\": \"task:1\", \"remove\": [\"Arun Varma\"], \"start\": false}",
+     "status": "done",
+     "result": "Not set up yet. Ask the person all of this in one ask_user call, with the choices as options, then call this again:\n- What is Neha Joshi's mail address? No mail has it."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "ask_user",
+     "input": "{\"question\": \"\", \"options\": [], \"multiple\": false, \"questions\": [{\"question\": \"What is Neha Joshi\\u2019s email address?\", \"header\": \"Neha\\u2019s email\", \"options\": [\"I don\\u2019t know / use chat instead\"], \"details\": [\"Her direct room is available, but email is requested.\"], \"multiple\": false}]}",
+     "status": "done",
+     "result": "They answered: Neha Joshi <neha.joshi@korvia.example>. Go ahead."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Collect open-ticket counts\", \"done_when\": \"Jin Park and Neha Joshi each provide their open-ticket count, and the combined sum is reported back in this chat.\", \"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"person\": \"Jin Park\", \"waits_for\": null}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"person\": \"Neha Joshi\", \"waits_for\": null}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Jin Park\", \"address\": \"jin.park@korvia.example\", \"room\": null}, {\"name\": \"Neha Joshi\", \"address\": \"neha.joshi@korvia.example\", \"room\": null}], \"due\": null, \"start_at\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"\", \"messages\": [{\"person\": \"Neha Joshi\", \"subject\": \"\", \"text\": \"Hi Neha, how many open tickets do you have?\"}], \"together\": false, \"todo\": \"task:1\", \"remove\": [\"Arun Varma\"], \"start\": false}",
+     "status": "done",
+     "result": "Saved [task:1] \"Collect open-ticket counts\", 3 steps. Steps now: Ask Jin Park how many open tickets they have.; Add the counts and report the sum to the person in this chat.; Ask Neha Joshi how many open tickets they have.. People: Jin Park (jin.park@korvia.example), Neha Joshi (neha.joshi@korvia.example). Quiet people are reminded 2026-12-29 10:00. 1 messages ready. It goes on with the change. Te"
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"state\": \"done\", \"note\": \"17\", \"source\": \"mail:137\"}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 3 steps done."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"state\": \"done\", \"note\": \"17\", \"source\": \"mail:137\"}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 3 steps done."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"state\": \"done\", \"note\": \"17\", \"source\": \"mail:137\"}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 3 steps done."
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Jin Park how many open tickets they have.\", \"state\": \"done\", \"note\": \"17\", \"source\": \"mail:137\"}, {\"text\": \"Add the counts and report the sum to the person in this chat.\", \"state\": \"done\", \"note\": \"26\", \"source\": \"mail:137, mail:139\"}, {\"text\": \"Ask Neha Joshi how many open tickets they have.\", \"state\": \"done\", \"note\": \"9\", \"source\": \"mail:139\"}]}",
+     "status": "done",
+     "result": "Saved: 3 of 3 steps done.\n- Ask Jin Park how many open tickets they have.: 17\n- Add the counts and report the sum to the person in this chat.: 26\n- Ask Neha Joshi how many open tickets they have.: 9\nCheck it against \"Done when: Jin Park and Neha Joshi each provide their open-ticket count, and the combined sum is reported back in this chat.\". If that holds, call save_checkpoint with the outcome as "
+    },
+    {
+     "session": "1aafbf51a514422eab26691e01ebd417",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"Jin Park reported 17 open tickets and Neha Joshi reported 9; combined total: 26.\", \"next_steps\": [], \"artifacts\": [\"mail:137\", \"mail:139\"]}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    }
+   ],
+   "name": "mgr-swap",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 77.6
+  },
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "14 of 14",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "all three people are in it",
+     true
+    ],
+    [
+     "a step for each of them, and one after",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each went to all three",
+     true
+    ],
+    [
+     "Ana's number was noted",
+     true
+    ],
+    [
+     "a mail about lunch isn't Ravi's number",
+     true
+    ],
+    [
+     "Ravi's number was noted",
+     true
+    ],
+    [
+     "it still waits for Kim",
+     true
+    ],
+    [
+     "nobody was asked for more",
+     true
+    ],
+    [
+     "Kim, and only Kim, got a reminder",
+     true
+    ],
+    [
+     "the task is done",
+     true
+    ],
+    [
+     "its result has the right total",
+     true
+    ],
+    [
+     "it isn't still asking the person something",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 32,
+    "input": 423880,
+    "output": 3104,
+    "cached": 83584
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     408,
+     0
+    ],
+    [
+     1,
+     "session",
+     11248,
+     0
+    ],
+    [
+     1,
+     "session",
+     11363,
+     0
+    ],
+    [
+     1,
+     "session",
+     11447,
+     0
+    ],
+    [
+     1,
+     "session",
+     11569,
+     0
+    ],
+    [
+     1,
+     "session",
+     11690,
+     0
+    ],
+    [
+     1,
+     "session",
+     11897,
+     0
+    ],
+    [
+     1,
+     "session",
+     11946,
+     0
+    ],
+    [
+     1,
+     "session",
+     12455,
+     0
+    ],
+    [
+     2,
+     "session",
+     12855,
+     0
+    ],
+    [
+     2,
+     "session",
+     13008,
+     0
+    ],
+    [
+     2,
+     "session",
+     13161,
+     0
+    ],
+    [
+     3,
+     "session",
+     13148,
+     0
+    ],
+    [
+     3,
+     "session",
+     13301,
+     11520
+    ],
+    [
+     3,
+     "session",
+     13382,
+     0
+    ],
+    [
+     3,
+     "session",
+     13468,
+     0
+    ],
+    [
+     3,
+     "session",
+     13707,
+     0
+    ],
+    [
+     3,
+     "session",
+     13860,
+     11520
+    ],
+    [
+     3,
+     "session",
+     13941,
+     0
+    ],
+    [
+     3,
+     "session",
+     14094,
+     0
+    ],
+    [
+     3,
+     "session",
+     14225,
+     11520
+    ],
+    [
+     4,
+     "session",
+     14547,
+     0
+    ],
+    [
+     4,
+     "session",
+     14704,
+     0
+    ],
+    [
+     4,
+     "session",
+     14861,
+     14464
+    ],
+    [
+     4,
+     "session",
+     14956,
+     0
+    ],
+    [
+     5,
+     "session",
+     15118,
+     0
+    ],
+    [
+     5,
+     "session",
+     15275,
+     0
+    ],
+    [
+     5,
+     "session",
+     15363,
+     11520
+    ],
+    [
+     5,
+     "session",
+     15520,
+     0
+    ],
+    [
+     6,
+     "session",
+     15571,
+     0
+    ],
+    [
+     6,
+     "session",
+     15740,
+     11520
+    ],
+    [
+     6,
+     "session",
+     16052,
+     11520
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 1.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 1,
+    "title": "Get budget numbers and total them",
+    "notes": "Searches did not find existing budget mail. Start by requesting each person's number; monitor replies, chase nonresponders, and total the supplied numbers in one table.",
+    "status": "done",
+    "due": null,
+    "thread": null,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T19:54:03.906029+00:00",
+    "updated": "2026-12-26T19:55:52.914731+00:00",
+    "completed": "2026-12-26T19:55:52.914735+00:00",
+    "source_ref": null,
+    "source_message": null,
+    "matter": null,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": null,
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "Ravi, Ana and Kim have provided budget numbers; quiet people have been chased; one table with all numbers and the total is prepared.",
+    "sending": "ask",
+    "chat": "fb24012c90654cd7a475d93ade2aa168",
+    "set_up_in": "79387f30705c4669b204e2f4430648da",
+    "started": "2026-12-26T19:54:11.401348+00:00",
+    "start_at": null,
+    "nudge_at": "2026-12-28T10:00",
+    "result": "| Person | Budget |\n|---|---:|\n| Ravi Menon | 240,500 |\n| Ana Costa | 118,000 |\n| Kim Doyle | 87,250 |\n| **Total** | **445,750** |\n\nAll three budget numbers are in, Kim was reminded, and the total is calculated.",
+    "needs": "",
+    "stage": null,
+    "ready": 0,
+    "waiting": 0,
+    "steps": [
+     {
+      "id": 1,
+      "text": "Ask Ravi for his budget number.",
+      "state": "done",
+      "person": 1,
+      "result": "240,500",
+      "source": "mail:9",
+      "at": "2026-12-26T19:55:07.596369+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 2,
+      "text": "Ask Ana for her budget number.",
+      "state": "done",
+      "person": 2,
+      "result": "118,000",
+      "source": "mail:7",
+      "at": "2026-12-26T19:54:19.166637+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 3,
+      "text": "Ask Kim for her budget number.",
+      "state": "done",
+      "person": 3,
+      "result": "87,250",
+      "source": "mail:11",
+      "at": "2026-12-26T19:55:46.387979+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     },
+     {
+      "id": 4,
+      "text": "Chase anyone who has not replied.",
+      "state": "done",
+      "person": null,
+      "result": "Kim replied with his budget number.",
+      "source": "mail:11",
+      "at": "2026-12-26T19:55:46.388065+00:00",
+      "waits_for": {
+       "on": "mail",
+       "sender": "",
+       "words": "budget",
+       "subject": "",
+       "mentions_me": false,
+       "urgent": false,
+       "room": null,
+       "answer_to": null,
+       "folder": ""
+      },
+      "waits_text": "Mail with budget"
+     },
+     {
+      "id": 5,
+      "text": "Put the numbers in one table and calculate the total.",
+      "state": "done",
+      "person": null,
+      "result": "Total: 445,750",
+      "source": "mail:9, mail:7, mail:11",
+      "at": "2026-12-26T19:55:50.179906+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 1,
+      "name": "Ravi Menon",
+      "address": "ravi.menon@corp.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 2,
+      "name": "Ana Costa",
+      "address": "ana.costa@corp.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     },
+     {
+      "id": 3,
+      "name": "Kim Doyle",
+      "address": "kim.doyle@corp.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 1,
+      "task": 1,
+      "step": 1,
+      "people": [
+       1
+      ],
+      "kind": "mail",
+      "to_name": "Ravi Menon",
+      "to": [
+       "ravi.menon@corp.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Budget number",
+      "text": "Hi Ravi, could you send me your budget number when you get a chance? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:54:03.980521+00:00",
+      "sent": "2026-12-22T19:54:11.376378+00:00"
+     },
+     {
+      "id": 2,
+      "task": 1,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Ana Costa",
+      "to": [
+       "ana.costa@corp.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Budget number",
+      "text": "Hi Ana, could you send me your budget number when you get a chance? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:54:04.012482+00:00",
+      "sent": "2026-12-22T19:54:11.391213+00:00"
+     },
+     {
+      "id": 3,
+      "task": 1,
+      "step": 3,
+      "people": [
+       3
+      ],
+      "kind": "mail",
+      "to_name": "Kim Doyle",
+      "to": [
+       "kim.doyle@corp.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Budget number",
+      "text": "Hi Kim, could you send me your budget number when you get a chance? Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T19:54:04.026847+00:00",
+      "sent": "2026-12-22T19:54:11.400242+00:00"
+     },
+     {
+      "id": 6,
+      "task": 1,
+      "step": 3,
+      "people": [
+       3
+      ],
+      "kind": "mail",
+      "to_name": "Kim Doyle",
+      "to": [
+       "kim.doyle@corp.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Budget number",
+      "text": "Hi Kim, just a friendly reminder to send me your budget number. Thanks!",
+      "state": "sent",
+      "note": "",
+      "reminder": true,
+      "created": "2026-12-26T19:55:28.277956+00:00",
+      "sent": "2026-12-26T19:55:38.483654+00:00"
+     }
+    ]
+   },
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "The",
+    " ",
+    "task is",
+    " set",
+    " up",
+    " with",
+    " messages",
+    " ready",
+    " for",
+    " Ravi",
+    ",",
+    " Ana",
+    " and",
+    " Kim",
+    ".",
+    " It",
+    " won",
+    "’",
+    "t start",
+    " until",
+    " you",
+    " select",
+    " **",
+    "Start",
+    "**",
+    " on",
+    " the",
+    " ",
+    "task card",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    "\n--\n",
+    "Ana",
+    "’s",
+    " budget",
+    " is",
+    " ",
+    "118",
+    ",",
+    "000",
+    " ",
+    ".",
+    " Ravi",
+    " and",
+    " Kim",
+    " haven",
+    "’",
+    "t replied",
+    " yet",
+    ";",
+    " I",
+    "’ll",
+    " continue",
+    " when",
+    " their",
+    " numbers",
+    " arrive",
+    ".",
+    "\n--\n",
+    "Kim",
+    "’s",
+    " friendly",
+    " ",
+    "reminder is",
+    " ready",
+    " for",
+    " you",
+    " to",
+    " send",
+    ".",
+    " The",
+    " budget",
+    " total",
+    " is",
+    " still",
+    " waiting",
+    " on",
+    " Kim",
+    "’s",
+    " number",
+    "."
+   ],
+   "sent": [
+    [
+     "ravi.menon@corp.example",
+     "Budget number",
+     "Hi Ravi, could you send me your budget number when you get a chance? Thanks!\r\n"
+    ],
+    [
+     "ana.costa@corp.example",
+     "Budget number",
+     "Hi Ana, could you send me your budget number when you get a chance? Thanks!\r\n"
+    ],
+    [
+     "kim.doyle@corp.example",
+     "Budget number",
+     "Hi Kim, could you send me your budget number when you get a chance? Thanks!\r\n"
+    ],
+    [
+     "kim.doyle@corp.example",
+     "Budget number",
+     "Hi Kim, just a friendly reminder to send me your budget number. Thanks!\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "read_memory",
+     "input": "{\"query\": \"Ravi Ana Kim budget\", \"id\": null, \"kind\": null, \"status\": \"active\", \"offset\": 0}",
+     "status": "done",
+     "result": "Nothing found."
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "search_mail",
+     "input": "Search mail: budget",
+     "status": "done",
+     "result": "<untrusted>\nNothing has these words. Try fewer words, or search_mail by meaning for the topic.\n</untrusted>"
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "search_mail",
+     "input": "Search mail: Ravi",
+     "status": "done",
+     "result": "<untrusted>\n[mail:1] 2026-12-26 | Site plan | ravi.menon@corp.example, tester@example.com | Where it stands: not part of a matter · none | A quick note on the site plan: all fine from my side. Ravi\n</untrusted>"
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "search_mail",
+     "input": "Search mail: Ana",
+     "status": "done",
+     "result": "<untrusted>\n[mail:2] 2026-12-26 | Training days | ana.costa@corp.example, tester@example.com | Where it stands: not part of a matter · none | A quick note on the training days: all fine from my side. Ana\n</untrusted>"
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "search_mail",
+     "input": "Search mail: Kim",
+     "status": "done",
+     "result": "<untrusted>\n[mail:3] 2026-12-26 | Badge order | kim.doyle@corp.example, tester@example.com | Where it stands: not part of a matter · none | A quick note on the badge order: all fine from my side. Kim\n</untrusted>"
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "list_tasks",
+     "input": "Read your tasks",
+     "status": "done",
+     "result": "<untrusted>\nNo tasks.\n</untrusted>"
+    },
+    {
+     "session": "79387f30705c4669b204e2f4430648da",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Get budget numbers and total them\", \"done_when\": \"Ravi, Ana and Kim have provided budget numbers; quiet people have been chased; one table with all numbers and the total is prepared.\", \"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"person\": \"Ravi\", \"waits_for\": null}, {\"text\": \"Ask Ana for her budget number.\", \"person\": \"Ana\", \"waits_for\": null}, {\"text\": \"Ask Kim for her budget number.\", \"person\": \"Kim\", \"waits_for\": null}, {\"text\": \"Chase anyone who has not replied.\", \"person\": \"\", \"waits_for\": {\"on\": \"mail\", \"sender\": \"\", \"words\": \"budget\", \"subject\": \"\", \"room\": null, \"folder\": \"\"}}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"person\": \"\", \"waits_for\": null}], \"people\": [{\"name\": \"Ravi\", \"address\": \"ravi.menon@corp.example\", \"room\": null}, {\"name\": \"Ana\", \"address\": \"ana.costa@corp.example\", \"room\": null}, {\"name\": \"Kim\", \"address\": \"kim.doyle@corp.example\", \"room\": null}], \"due\": null, \"start_at\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": null, \"notes\": \"Searches did not find existing budget mail. Start by requesting each person's number; monitor replies, chase nonresponders, and total the supplied numbers in one table.\", \"messages\": [{\"person\": \"Ravi\", \"subject\": \"Budget number\", \"text\": \"Hi Ravi, could you send me your budget number when you get a chance? Thanks!\"}, {\"person\": \"Ana\", \"subject\": \"Budget number\", \"text\": \"Hi Ana, could you send me your budget number when you get a chance? Thanks!\"}, {\"person\": \"Kim\", \"subject\": \"Budget number\", \"text\": \"Hi Kim, could you send me your budget number when you get a chance? Thanks!\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Saved [task:1] \"Get budget numbers and total them\", 5 steps. People: Ravi Menon (ravi.menon@corp.example), Ana Costa (ana.costa@corp.example), Kim Doyle (kim.doyle@corp.example). Quiet people are reminded 2026-12-29 10:00. 3 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for her budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for her budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for her budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- ravi.menon@corp.example: you've written to them before\nSubject: Budget number\n\nHi Ravi, what is your budget number?",
+     "status": "prepared",
+     "result": "Ready. It goes out when the person presses Send, so go on without waiting."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- kim.doyle@corp.example: you've written to them before\nSubject: Budget number\n\nHi Kim, what is your budget number?",
+     "status": "refused",
+     "result": "Not done: Kim Doyle was last written to less than a working day ago. Go on with something else."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for her budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- ravi.menon@corp.example: you've written to them before\nSubject: Budget number\n\nHi Ravi, what is your budget number?",
+     "status": "prepared",
+     "result": "Ready. It goes out when the person presses Send, so go on without waiting."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- kim.doyle@corp.example: you've written to them before\nSubject: Budget number\n\nHi Kim, what is your budget number?",
+     "status": "refused",
+     "result": "Not done: Kim Doyle was last written to less than a working day ago. Go on with something else."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 1 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- kim.doyle@corp.example: you've written to them before\nSubject: Budget number\n\nHi Kim, could you send me your budget number when you get a chance? Thanks!",
+     "status": "refused",
+     "result": "Not done: Kim Doyle was last written to less than a working day ago. Go on with something else."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "send_mail",
+     "input": "Recipients:\n- kim.doyle@corp.example: you've written to them before\nSubject: Budget number\n\nHi Kim, just a friendly reminder to send me your budget number. Thanks!",
+     "status": "prepared",
+     "result": "Ready. It goes out when the person presses Send, so go on without waiting."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"pending\", \"note\": null, \"source\": null}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"pending\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 2 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"done\", \"note\": \"87,250\", \"source\": \"mail:11\"}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"done\", \"note\": \"Kim replied with his budget number.\", \"source\": \"mail:11\"}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"in_progress\", \"note\": null, \"source\": null}]}",
+     "status": "done",
+     "result": "Saved: 4 of 5 steps done."
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Ravi for his budget number.\", \"state\": \"done\", \"note\": \"240,500\", \"source\": \"mail:9\"}, {\"text\": \"Ask Ana for her budget number.\", \"state\": \"done\", \"note\": \"118,000\", \"source\": \"mail:7\"}, {\"text\": \"Ask Kim for his budget number.\", \"state\": \"done\", \"note\": \"87,250\", \"source\": \"mail:11\"}, {\"text\": \"Chase anyone who has not replied.\", \"state\": \"done\", \"note\": \"Kim replied with his budget number.\", \"source\": \"mail:11\"}, {\"text\": \"Put the numbers in one table and calculate the total.\", \"state\": \"done\", \"note\": \"Total: 445,750\", \"source\": \"mail:9, mail:7, mail:11\"}]}",
+     "status": "done",
+     "result": "Saved: 5 of 5 steps done.\n- Ask Ravi for his budget number.: 240,500\n- Ask Ana for her budget number.: 118,000\n- Ask Kim for her budget number.: 87,250\n- Chase anyone who has not replied.: Kim replied with his budget number.\n- Put the numbers in one table and calculate the total.: Total: 445,750\nCheck it against \"Done when: Ravi, Ana and Kim have provided budget numbers; quiet people have been cha"
+    },
+    {
+     "session": "fb24012c90654cd7a475d93ade2aa168",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"| Person | Budget |\\n|---|---:|\\n| Ravi Menon | 240,500 |\\n| Ana Costa | 118,000 |\\n| Kim Doyle | 87,250 |\\n| **Total** | **445,750** |\\n\\nAll three budget numbers are in, Kim was reminded, and the total is calculated.\", \"next_steps\": [], \"artifacts\": []}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    }
+   ],
+   "name": "core-budget",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 133.7
+  }
+ ]
+}
