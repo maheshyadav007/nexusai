@@ -11,8 +11,9 @@ import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
 import { Checkbox, ChoiceMark } from "@/ui/primitives/Checkbox";
 import { TextView } from "@/ui/primitives/TextView";
+import { Input } from "@/ui/primitives/Input";
 import { ChatCard, ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
-import { BareInput, Pressable } from "@/ui/primitives/Pressable";
+import { Pressable } from "@/ui/primitives/Pressable";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { ApprovalPreviewView } from "@/ui/shell/ApprovalPreviewView";
 import { useAgentCards, useMatter, useReminders, useRemoveReminder, useRemoveTask, useSaveReminder, useSaveTask, useTasks } from "@/ui/client/work";
@@ -119,13 +120,12 @@ export function QuestionCard({ questions, asker, about, onAnswer, onSkip, pendin
               })}
             </div>
           ) : null}
-          <BareInput
+          <Input
             aria-label={t(current.options.length ? "chat.question.other" : "chat.question.answer")}
             placeholder={t(current.options.length ? "chat.question.other" : "chat.question.answer")}
             value={other[step] ?? ""}
             disabled={pending}
             onChange={(event) => setOther(withAnswer(other, step, event.target.value, ""))}
-            className="focus-ring w-full rounded-md border border-line-subtle !bg-surface-raised p-2 text-md text-ink-primary transition-colors duration-fast placeholder:text-ink-muted focus:border-line-strong"
           />
           {/* Enter in the box goes on; the buttons below do the rest. */}
           <Pressable type="submit" hidden />
@@ -155,15 +155,17 @@ export function AnsweredQuestion({ question, answer }: { question: string; answe
   const lines = (answer ?? "").split("\n").filter(Boolean);
   const several = lines.length > 1;
   return (
-    <div data-testid="answered-question" className={`${chatCard("line")} flex-col !items-stretch justify-center !gap-1`}>
-      <Pressable aria-expanded={several ? open : undefined} disabled={!several} onClick={() => setOpen(!open)} className="focus-ring flex w-full items-center gap-2 rounded-sm text-left">
-        <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" />
-        <span className="min-w-0 truncate text-ink-secondary">{question}</span>
-        <span className="shrink-0 text-ink-muted">→</span>
-        <span className="min-w-0 truncate font-medium text-ink-primary">{several ? tn("chat.question.answered", answeredCount(lines)) : answer ?? t("chat.question.skipped")}</span>
-        {several ? <Icon name={open ? "chevronDown" : "chevronRight"} className="ml-auto h-3 w-3 shrink-0 text-ink-muted" /> : null}
-      </Pressable>
-      {several && open ? <ul className="flex flex-col gap-1 pl-5 text-sm text-ink-secondary">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+    <div data-testid="answered-question" className={chatCard("line")}>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <Pressable aria-expanded={several ? open : undefined} disabled={!several} onClick={() => setOpen(!open)} className="focus-ring flex w-full items-center gap-2 rounded-sm text-left">
+          <Icon name="check" className="h-3 w-3 shrink-0 text-status-success" />
+          <span className="min-w-0 truncate text-ink-secondary">{question}</span>
+          <span className="shrink-0 text-ink-muted">→</span>
+          <span className="min-w-0 truncate font-medium text-ink-primary">{several ? tn("chat.question.answered", answeredCount(lines)) : answer ?? t("chat.question.skipped")}</span>
+          {several ? <Icon name={open ? "chevronDown" : "chevronRight"} className="ml-auto h-3 w-3 shrink-0 text-ink-muted" /> : null}
+        </Pressable>
+        {several && open ? <ul className="flex flex-col gap-1 pl-5 text-sm text-ink-secondary">{lines.map((line) => <li key={line}>{line}</li>)}</ul> : null}
+      </div>
     </div>
   );
 }

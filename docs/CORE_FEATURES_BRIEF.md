@@ -160,6 +160,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-27 ☑️ Night shift among the built-in ones: how often, what time, what it learned
 - PC-28 ☑️ A task for Posty set up in the chat, as one card with Start
 - PC-29 ☑️ Messages wait with Send, and never hold up the chat
+- PC-30 ❌ One look for every card in a chat
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

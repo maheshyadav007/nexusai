@@ -7,7 +7,7 @@ import { desktopApi } from "@/ui/client/desktop";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { fullChatPath } from "@/ui/features/assistant/newChat";
 import { Button } from "@/ui/primitives/Button";
-import { chatCard } from "@/ui/primitives/ChatCard";
+import { ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t } from "@/ui/strings";
@@ -45,11 +45,11 @@ function ProposalCard({ routine, session }: { routine: RoutineRow; session: stri
       ) : (
         <>
           <p className="text-sm text-ink-muted">{t("routine.card.safe")}</p>
-          <div className="flex flex-wrap gap-2">
+          <ChatCardActions>
             <Button variant="primary" loading={keep.isPending} onClick={() => keep.mutate(routine.id)}>{t("routine.card.keep")}</Button>
             <Button onClick={() => { if (assistant) assistant.fill(session, t("routine.change.prompt", { name: routine.name })); else void desktopApi()?.quick?.("open-in-app", fullChatPath(session)); }}>{t("routine.card.change")}</Button>
             <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(routine.id)}>{t("routine.card.decline")}</Button>
-          </div>
+          </ChatCardActions>
         </>
       )}
     </section>

@@ -5,7 +5,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **Changed**
+- Cards in Posty's chat share one look: a warm tone darker than the page, no borders, and the buttons always at the left with the main one first. White is left for what you type in or press. Tables, code and other people's messages in a room match.
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
+
+**Fixed**
+- A mail waiting for Send in a chat no longer shows its subject twice.
 
 ## 2026-12-25
 
