@@ -6,8 +6,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
+from nexusai.modules.agent.attached import resolve as resolve_context
 from nexusai.modules.agent.module import current
-from nexusai.modules.agent.runtime import resolve_context
 from test_agent_work import (  # noqa: F401
     Script,
     app_config,

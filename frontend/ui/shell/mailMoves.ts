@@ -3,12 +3,14 @@
 import type { DragEvent } from "react";
 import { useMoveThread, useSetCategory } from "@/ui/client/mail";
 import { useToast } from "@/ui/primitives/Toast";
+import { dragThings, mailThing } from "./things";
 import { t } from "@/ui/strings";
 
 /** Conversations being dragged: the row, or every ticked row when a ticked one is picked up. */
 export interface Dragged {
   id: number;
   subject: string;
+  sender_name?: string | null;
   category?: string | null;
   category_source?: string | null;
   why?: string | null;
@@ -26,16 +28,10 @@ export function draggedThreads(event: DragEvent): Dragged[] {
   }
 }
 
-/** Starts the drag with a small label of how many go, instead of a picture of the row. */
+/** Starts the drag: a folder or a bin takes the conversations, Posty takes them to ask about. */
 export function startDrag(event: DragEvent, items: readonly Dragged[]) {
+  dragThings(event, items.map(mailThing));
   event.dataTransfer.setData(THREADS, JSON.stringify(items));
-  event.dataTransfer.effectAllowed = "move";
-  const label = document.createElement("div");
-  label.textContent = items.length === 1 ? t("mail.drag.one") : t("mail.drag.many", { count: items.length });
-  label.className = "fixed -left-full top-0 rounded-md bg-surface-inverse px-3 py-1 text-sm text-ink-inverse";
-  document.body.append(label);
-  event.dataTransfer.setDragImage(label, 0, 0);
-  setTimeout(() => label.remove());
 }
 
 const one = (items: readonly Dragged[]) => (items.length === 1 ? items[0]?.subject || t("mail.noSubject") : null);

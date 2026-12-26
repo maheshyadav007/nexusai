@@ -5,6 +5,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **New**
+- Ask Posty about several things at once: mails, documents, Messenger rooms, files from your computer, screenshots and links, in any mix, up to 20 with one message.
+  - Drag them onto Posty, one or all the ticked ones. The button in the corner opens Posty when you drag something there.
+  - Right-click mail, a document or a room and pick Ask Posty, first in the menu. It goes into the chat you have open instead of starting a new one.
+  - Paste a screenshot or a link into the box, or use +, which now lists Mail, Documents and Messenger too.
+  - It works in the chats of agents you've given work to as well.
+- What you attach shows as small tiles inside the box. Once sent, they stand with your question, and a click opens them. A page or file that can't be read says so before you send.
+- Documents can be ticked, with Shift for a range, then asked about, dragged to Posty or moved to a folder together.
 - See your agents at work. Each piece of work Posty hands out is one line under a soft curve: what it is, who has it and what they're doing now. Click it to step into that agent's chat, and use the arrow at the top to step back out. An agent with a team of its own shows its team in its own chat, the same way.
 - Every agent's chat is its own. What you write there goes to that agent, not to Posty, and whoever gave it the work is told. It works after the agent has finished too: it picks the work up again and its new result comes back up. These chats are no longer locked.
 - Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now from its right-click menu.
@@ -22,6 +29,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- Attach to right panel on Messenger opens the room beside the page. Before, it opened an empty space.
+- A question sent while a file is still being read goes by itself as soon as it's done. Before, pressing Enter did nothing.
+- A new chat's box is empty again after you send from it.
+- Opening a chat at the moment its answer finishes shows the answer. Before, the chat could stay empty below your question.
 - An agent that leads others now always passes its final result up. Before, a result given after its team reported back could stay in its own chat.
 - A routine that comes due just as the app opens or closes now runs at the next start. Before, it could be skipped until its next time.
 - A long task no longer loses a subagent's report that arrives just as its last step ends, which left the task waiting for good.

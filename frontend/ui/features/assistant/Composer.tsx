@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode, type Ref } from "react";
 import { useRunSchedule } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { t } from "@/ui/strings";
@@ -8,7 +8,10 @@ import { SuggestList } from "@/ui/primitives/Menu";
 import { Swap } from "@/ui/primitives/Motion";
 import { BareTextarea, Pressable } from "@/ui/primitives/Pressable";
 import { useToast } from "@/ui/primitives/Toast";
-import type { Attached } from "./ChatControls";
+import { DropPlace } from "@/ui/primitives/ThingTile";
+import type { Attached } from "@/ui/shell/things";
+import { AttachedTiles, type Attaching } from "./Attaching";
+import { AttachMenu } from "./AttachMenu";
 import { SCREEN_ACTIONS, useSuggestions, type Pick } from "./ChatSuggest";
 import { typingAt } from "./typing";
 
@@ -84,11 +87,22 @@ function useSlashAt({ value, onChange, onPoint, onAction, field }: { value: stri
 
 const ACTION = "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-secondary transition-colors duration-fast hover:bg-hover hover:text-ink-primary disabled:cursor-not-allowed disabled:bg-transparent disabled:text-ink-faint";
 
-/** Where the person writes. Enter sends and Shift+Enter starts a new line. */
-export function Composer({ value, onChange, onSubmit, busy = false, onStop, stopping = false, disabled = false, holdSend = false, placeholder, label, autoFocus = false, inputRef, leading, trailing, notice, onPoint, onAction }: { value: string; onChange: (value: string) => void; onSubmit: () => void; busy?: boolean; onStop?: () => void; stopping?: boolean; disabled?: boolean; holdSend?: boolean; placeholder: string; label: string; autoFocus?: boolean; inputRef?: Ref<HTMLTextAreaElement>; leading?: ReactNode; trailing?: ReactNode; notice?: ReactNode; onPoint?: (items: readonly Attached[]) => void; onAction?: (action: ScreenAction) => void }) {
+/** Where the person writes, with what goes beside the words. Enter sends and Shift+Enter starts a
+ *  new line. Sent while something attached is still being read, it goes as soon as that's done. */
+export function Composer({ value, onChange, onSubmit, busy = false, onStop, stopping = false, disabled = false, attaching, placeholder, label, autoFocus = false, inputRef, leading, trailing, notice, onAction }: { value: string; onChange: (value: string) => void; onSubmit: () => void; busy?: boolean; onStop?: () => void; stopping?: boolean; disabled?: boolean; attaching?: Attaching | undefined; placeholder: string; label: string; autoFocus?: boolean; inputRef?: Ref<HTMLTextAreaElement>; leading?: ReactNode; trailing?: ReactNode; notice?: ReactNode; onAction?: (action: ScreenAction) => void }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const list = useId();
-  const suggest = useSlashAt({ value, onChange, field, ...(onPoint ? { onPoint } : {}), ...(onAction ? { onAction } : {}) });
+  const suggest = useSlashAt({ value, onChange, field, ...(attaching ? { onPoint: attaching.add } : {}), ...(onAction ? { onAction } : {}) });
+  const waiting = attaching?.waiting ?? false;
+  const [asked, setAsked] = useState(false);
+  const submit = () => (waiting ? setAsked(Boolean(value.trim())) : onSubmit());
+  const latest = useRef(onSubmit);
+  latest.current = onSubmit;
+  useEffect(() => {
+    if (!asked || waiting) return;
+    setAsked(false);
+    latest.current();
+  }, [asked, waiting]);
   const bind = (node: HTMLTextAreaElement | null) => {
     field.current = node;
     if (typeof inputRef === "function") inputRef(node);
@@ -99,10 +113,12 @@ export function Composer({ value, onChange, onSubmit, busy = false, onStop, stop
       className="relative flex flex-col gap-1 rounded-lg border border-line-subtle bg-surface-raised p-2 shadow-raised transition-colors duration-fast focus-within:border-line-strong"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit();
+        submit();
       }}
     >
       {suggest.open ? <SuggestList id={list} label={t(suggest.open.sign === "/" ? "suggest.slash" : "suggest.at")} groups={suggest.groups} active={suggest.active} onPick={(row) => { const chosen = suggest.picks.find((item) => item.row.id === row.id); if (chosen) suggest.pick(chosen); }} hint={t("suggest.hint")} /> : null}
+      {attaching ? <AttachedTiles attaching={attaching} /> : null}
+      {attaching?.over ? <DropPlace label={t("chat.attach.drop")} /> : null}
       <BareTextarea
         ref={bind}
         aria-label={label}
@@ -116,18 +132,20 @@ export function Composer({ value, onChange, onSubmit, busy = false, onStop, stop
         disabled={disabled || (busy && !onStop)}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- only when the person just opened the chat
         autoFocus={autoFocus}
-        onChange={(event) => { onChange(event.target.value); suggest.track(event.target); suggest.reset(); }}
+        {...(attaching ? { onPaste: attaching.onPaste } : {})}
+        onChange={(event) => { setAsked(false); onChange(event.target.value); suggest.track(event.target); suggest.reset(); }}
         onSelect={(event) => suggest.track(event.currentTarget)}
         onKeyDown={(event) => {
           if (suggest.onKeyDown(event)) return;
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            onSubmit();
+            submit();
           }
         }}
         className="chat-field w-full bg-transparent px-1 py-1 text-md text-ink-primary outline-none placeholder:text-ink-muted disabled:cursor-not-allowed disabled:opacity-50"
       />
       <div className="flex items-center gap-1">
+        {attaching ? <AttachMenu attaching={attaching} /> : null}
         {leading}
         <div className="flex min-w-0 flex-1 items-center justify-end gap-1">
           {trailing}
@@ -137,8 +155,8 @@ export function Composer({ value, onChange, onSubmit, busy = false, onStop, stop
                 <Icon name="stop" className="h-3 w-3" />
               </Pressable>
             ) : (
-              <Pressable type="submit" aria-label={t(busy ? "chat.queue.add" : "sessions.send")} disabled={disabled || holdSend || !value.trim()} className={ACTION}>
-                <Icon name="moveUp" className="h-4 w-4" />
+              <Pressable type="submit" aria-label={t(busy ? "chat.queue.add" : "sessions.send")} disabled={disabled || !value.trim()} aria-busy={asked || undefined} className={ACTION}>
+                <Icon name={asked ? "loading" : "moveUp"} className={asked ? "h-3 w-3 animate-spin motion-reduce:animate-none" : "h-4 w-4"} />
               </Pressable>
             )}
           </Swap>

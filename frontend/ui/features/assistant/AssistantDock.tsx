@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import light from "@/ui/theme/themes/nexus-light.json";
 import { useChatChoice, useChatDraft, useSaveChatChoice, useSessions, useUnreadAnswers } from "@/ui/client/sessions";
 import { useWaitingCount } from "@/ui/client/work";
@@ -15,7 +15,10 @@ import { NewMark } from "@/ui/primitives/NewMark";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { t, tn } from "@/ui/strings";
 import { useAssistant } from "./AssistantProvider";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached, type ModelChoice } from "./ChatControls";
+import { useFocusOnAdd } from "./useFocusOnAdd";
+import { canAsk, useDragging, type Attached } from "@/ui/shell/things";
+import { useAttaching } from "./Attaching";
+import { ModelPicker, type ModelChoice } from "./ChatControls";
 import { ChatViewActions } from "./ChatViewActions";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { Composer } from "./Composer";
@@ -34,15 +37,18 @@ export function NewChat() {
   const saveChoice = useSaveChatChoice();
   const setText = (text: string) => setDraft((current) => ({ ...current, text }));
   const setChoice = (choice: ModelChoice) => saveChoice.mutate(choice);
-  const setAttached = (attached: readonly Attached[]) => setDraft((current) => ({ ...current, attached }));
-  const reading = useAttachedReading(attached);
-  const attach = (items: readonly Attached[]) => setDraft((current) => ({ ...current, attached: [...current.attached, ...items.filter((item) => !current.attached.some((other) => other.ref === item.ref))] }));
+  const editor = useRef<HTMLTextAreaElement>(null);
+  useFocusOnAdd(editor);
+  const attaching = useAttaching({
+    items: attached,
+    add: (items) => setDraft((current) => ({ ...current, attached: [...current.attached, ...items] })),
+    remove: (ref) => setDraft((current) => ({ ...current, attached: current.attached.filter((item) => item.ref !== ref) })),
+  });
   const send = (words: string) => {
-    if (words.trim() && !reading.size && !assistant.starting) assistant.start({ text: words.trim(), title: words.trim().slice(0, TITLE_LENGTH), model, effort, context: attached.map((item) => item.ref) });
+    if (words.trim() && !assistant.starting) assistant.start({ text: words.trim(), title: words.trim().slice(0, TITLE_LENGTH), model, effort, context: attached.map((item) => item.ref), fromDraft: true });
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3">
-      <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-3 p-3" {...attaching.drop}>
       <Composer
         value={text}
         onChange={setText}
@@ -50,10 +56,9 @@ export function NewChat() {
         placeholder={t("sessions.prompt.placeholder", { agent: lead })}
         label={t("sessions.prompt")}
         busy={assistant.starting}
-        holdSend={reading.size > 0}
+        attaching={attaching}
         autoFocus
-        onPoint={attach}
-        leading={<AttachMenu onAttach={attach} />}
+        inputRef={editor}
         trailing={<ModelPicker value={{ model, effort }} onChange={setChoice} />}
       />
     </div>
@@ -159,19 +164,21 @@ export function AssistantDock() {
   // Answers the person hasn't seen; the pill opens the newest when nothing waits on them.
   const fresh = useUnreadAnswers().data?.items ?? [];
   const opens = waitingChat?.id ?? fresh[0]?.session;
+  const dragging = useDragging();
   // The session page already is this conversation, and two live views of one chat would fight.
-  // Sorting is one focused step, and the pill would sit on its "Sort my mail" button. Each room on
-  // Messages already has the lead agent in it, and the pill would sit on its message box (2026-12-08).
+  // Sorting is one focused step, and the pill would sit on its "Sort my mail" button. On Messenger
+  // the pill would sit on the room's message box (2026-12-08), so it shows only as a place to drop.
   // The Senders half of the Folders page is that same sorting.
-  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort" || (pathname === "/mail/folders" && view === "senders") || pathname === "/messages") return null;
+  if (pathname.startsWith("/agent/sessions/") || pathname === "/mail/sort" || (pathname === "/mail/folders" && view === "senders")) return null;
+  const pill = pathname !== "/messages" || dragging;
   return (
     <Presence>
       {assistant.open ? (
         <Panel key="panel" />
-      ) : (
+      ) : !pill ? null : (
         // Put away, the chat is a small pill in the corner again (2026-12-05: the bar under every page
         // was too much). It opens the panel, at the chat that waits on the person if any.
-        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
+        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} onDragEnter={(event) => { if (canAsk(event)) assistant.openDraft(); }} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
           <Icon name="chat" />
           {t("chat.pill", { agent: lead })}
           {fresh.length ? (

@@ -133,3 +133,13 @@ Agreed with the person on picture 7 of the agent runs round, after six others. B
 - **Amber only when it needs the person** ("Vendor lead asks", "Needs your answer").
 - **One level at a time.** A lead's own agents show in its chat, never in the chat above. The header says whose chat it is (face, name, work) and its arrow goes up one level.
 - **A chat belongs to the agent given the work.** The box says "Message Vendor lead". The owner's words carry no name; those of whoever gave the work do.
+
+## Things put beside a question (2026-12-26)
+
+Agreed with the person on two pictures. Anything Posty can be asked about (mail, a document, a room, a picture, a web page) is one tile, `ui/primitives/ThingTile.tsx`: `surface.card`, a small sheet, picture or ink nib icon, the name, and who or where it's from.
+
+- **In the box, two across**, above the words. x on hover. What can't be read says so in red in place of the second line.
+- **Sent, they stand with the question**, and the box is empty.
+- **The same three ways everywhere**: drag it (`ui/shell/things.ts`), right-click › Ask Posty first in the menu, or +. All of them add to the chat that's open. The whole chat takes a drop, and its box shows where with a dashed line.
+- **@ isn't for this**, and tasks aren't attached.
+- **Ticked rows** (mail, documents) act as one: dragging or right-clicking any of them takes all, and the header becomes `SelectionBar`.

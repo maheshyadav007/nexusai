@@ -135,6 +135,8 @@ rate_limit_wait_seconds = 10
 rate_limit_longest_wait = 60
 max_recent_thread_messages = 10
 max_thread_chars = 20000
+# Everything put beside one message, together. The longest are cut, and say how to read on.
+max_attached_chars = 80000
 memory_max_chars = 8000
 # Per-run token limits: Mail agent runs, learning batches, schedules and team tasks. Off for now,
 # so no run stops partway; the limits below are kept for when this is turned back on. The daily

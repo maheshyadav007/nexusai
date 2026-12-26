@@ -239,7 +239,7 @@ test("files can be attached from the box, and the chat carries them", async ({ p
   await page.getByTestId("attach").click();
   await page.getByTestId("attach-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Plain words") });
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("context-chip")).toContainText("notes.txt");
+  await expect(page.getByTestId("context-chip")).toContainText("notes");
   await expect(page.getByTestId("context-chip")).not.toContainText("Reading");
   await say(page, "Hello attached");
   await expect(page.getByTestId("agent-message")).toContainText("Hello from");
@@ -653,4 +653,26 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   await expect(page.getByTestId("assistant-dock")).toHaveAttribute("data-pinned", "true");
   await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toHaveText(title ?? "");
   await page.getByRole("button", { name: "Minimize" }).click();
+});
+
+test("a chat opened just as its answer ends shows the answer", async ({ page }) => {
+  await openFresh(page);
+  await say(page, "Say hello");
+  const answer = page.getByTestId("agent-message").last();
+  await expect(answer).toContainText("Hello from gpt-best");
+  // Read while the run was still open, so without its answer, and over by the time it's joined.
+  let early = true;
+  await page.route("**/api/queries/session.get", async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    if (early) Object.assign(view, { active: true, messages: view.messages.filter((message: { role: string }) => message.role === "user") });
+    await route.fulfill({ response, json: view });
+  });
+  await page.route("**/api/sessions/chat/*/stream", async (route) => {
+    early = false;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByTestId("user-message")).toContainText("Say hello");
+  await expect(answer).toContainText("Hello from gpt-best");
 });

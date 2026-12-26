@@ -1,4 +1,7 @@
-import type { PreviewAgent, GetPartVersions, PartVersions, EditAgentPart, RestoreAgentPart, GetRunView, RunView, TryAgent } from "./contracts.generated";
+import type { AttachToSession,
+  LinkRead,
+  ReadLink,
+  PreviewAgent, GetPartVersions, PartVersions, EditAgentPart, RestoreAgentPart, GetRunView, RunView, TryAgent } from "./contracts.generated";
 import type { ListRoutines, RestoreRoutine, RoutineDetail, RoutineId, RoutineList, SetRoutineEnabled, SetRoutineInputs } from "./contracts.generated";
 import type { AgentMap, CheckId, CheckList, GetAgentMap, GetRunTree, ListChecks, ListRoutineRuns, ListRuns, RoutineRuns, RunAgain, RunList, RunSpan, SaveCheck, SeeAlerts, SetBuiltInRoutine } from "./contracts.generated";
 import type { ExportData, ExportStarted, GetResources, Resources } from "./contracts.generated";
@@ -495,6 +498,8 @@ interface Commands {
   "thread.summarize": [SummarizeThread, ThreadSummary];
   "triage.existing": [TriageExisting, TriageEstimate];
   "session.setContext": [SetSessionContext, AgentDone];
+  "session.attach": [AttachToSession, SessionContext];
+  "chat.readLink": [ReadLink, LinkRead];
   "session.setModel": [SetSessionModel, AgentDone];
   "chat.choice.save": [ChatChoice, ChatChoice];
   "mail.accounts.probe": [ProbeServer, ServerProbe];

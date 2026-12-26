@@ -154,6 +154,25 @@ test("PC-34 what you write in an agent's chat goes to that agent, Posty is told,
   await expect(dock(page).getByTestId("work-returned")).toContainText("Compare the three vendors");
 });
 
+test("PC-34 a link pasted in an agent's chat goes with the message to that agent", async ({ page }) => {
+  await handOut(page, [{ to: "@buying:vendor-lead", objective: "Compare the three vendors" }]);
+  await expect(work(page, "Compare the three vendors")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
+  await work(page, "Compare the three vendors").getByRole("button").click();
+  await expect(whose(page)).toHaveText("Vendor lead");
+  const box = dock(page).getByRole("textbox", { name: "Message the agent" });
+  await box.evaluate((element, link) => {
+    const clipboard = new DataTransfer();
+    clipboard.setData("text/plain", link);
+    element.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true, cancelable: true }));
+  }, "http://127.0.0.1:9/shipping");
+  await expect(dock(page).getByTestId("context-chip")).toContainText("Couldn't open");
+  await shot(page, "PC-34-attached");
+  await send(dock(page), "Message Vendor lead", "Add shipping costs too.");
+  await expect(dock(page).getByTestId("context-chip")).toHaveCount(0);
+  await expect(dock(page).getByTestId("sent-thing")).toHaveCount(1);
+  await expect(dock(page).getByRole("log")).toContainText("Shipping is 12,000 with Contoso");
+});
+
 test("PC-34 a question an agent asks can be answered in its own chat", async ({ page, request }) => {
   await handOut(page, [{ to: "@buying:price-asker", objective: "Settle the Fabrikam price" }]);
   await expect(work(page, "Settle the Fabrikam price")).toContainText("Price asker asks");

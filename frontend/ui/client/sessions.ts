@@ -1,9 +1,9 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { SessionRow, CreateSession, DecideApproval, DecideApprovals, Permissions, SaveWakeUp, ToolApproval } from "./contracts.generated";
-import { useState } from "react";
+import type { SessionRow, CreateSession, DecideApproval, DecideApprovals, Permissions, SaveWakeUp, AttachToSession, ToolApproval } from "./contracts.generated";
+import { useState, useSyncExternalStore } from "react";
 import { useHomeReady } from "./home";
 
 export function useSessions(search: string) {
@@ -47,6 +47,18 @@ export const useSessionQueue = (session: string) => useQuery({ queryKey: ["sessi
 export const useQueueMessage = () => useSessionCommand((input: { session: string; text: string }) => command("session.queue.add", input));
 export const useEditQueued = () => useSessionCommand((input: { id: number; text: string }) => command("session.queue.edit", input));
 export const useRemoveQueued = () => useSessionCommand((id: number) => command("session.queue.remove", { id }));
+/** Adds to what's in a chat's box, whichever screen it comes from. */
+export function useAttach() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, refs }: { id: string; refs: readonly string[] }) => command("session.attach", { id, refs: refs as AttachToSession["refs"] }),
+    onSuccess: (context, { id }) => client.setQueryData(["session-context", id], context),
+  });
+}
+/** Web pages put in the box, opened once each: whether they can be read is known before sending. */
+export function useLinkPages(urls: readonly string[]) {
+  return useQueries({ queries: urls.map((url) => ({ queryKey: ["link", url], queryFn: () => command("chat.readLink", { url }), staleTime: Infinity, retry: false })) });
+}
 // A chat's wake-ups. Whatever changes them says so (wakeups.changed), so nothing asks again here.
 export const useWakeUps = (session: string) => useQuery({ queryKey: ["wakeups", session], queryFn: () => query("wakeups.list", { session }) });
 /** Every chat's that wait, run or need the person, for the Routines page. */
@@ -154,16 +166,26 @@ export const isManagedSession = (row: Pick<SessionRow, "agent"> | undefined) => 
 
 // Unsent drafts survive view changes, without writing their contents to browser storage.
 const drafts = new Map<string, unknown>();
-export const clearChatDraft = (id: string) => void drafts.delete(id);
-export const setChatDraft = (id: string, value: unknown) => void drafts.set(id, value);
+const draftReaders = new Set<() => void>();
+const onDrafts = (reader: () => void) => {
+  draftReaders.add(reader);
+  return () => void draftReaders.delete(reader);
+};
+const draftsChanged = () => draftReaders.forEach((reader) => reader());
+export const setChatDraft = (id: string, value: unknown) => {
+  drafts.set(id, value);
+  draftsChanged();
+};
+export const clearChatDraft = (id: string) => {
+  drafts.delete(id);
+  draftsChanged();
+};
 export const getChatDraft = (id: string): unknown => drafts.get(id);
 export function useChatDraft<T>(id: string, initial: T): [T, (value: T | ((current: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => (drafts.get(id) as T | undefined) ?? initial);
+  const [first] = useState(initial);
+  // Read from where it's kept, so what's put in it from elsewhere shows at once.
+  const saved = () => drafts.get(id) as T | undefined;
+  const value = useSyncExternalStore(onDrafts, saved, saved) ?? first;
   // An update function builds on the latest draft, so two changes in one go both stay.
-  return [value, (next) => {
-    const current = (drafts.get(id) as T | undefined) ?? value;
-    const updated = typeof next === "function" ? (next as (current: T) => T)(current) : next;
-    drafts.set(id, updated);
-    setValue(updated);
-  }];
+  return [value, (next) => setChatDraft(id, typeof next === "function" ? (next as (current: T) => T)(saved() ?? first) : next)];
 }

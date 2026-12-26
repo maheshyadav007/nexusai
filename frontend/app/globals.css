@@ -587,6 +587,8 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 .files { container: files / inline-size; }
 /* A line far off screen isn't laid out; one in use is, or its focus ring would be cut off. */
 .file-row:not(:focus-within) { content-visibility: auto; contain-intrinsic-size: auto 34px; }
+/* Its tick box stands in the gap a row is set in by, so the words stay where they are. */
+.file-row { margin-left: calc(-1 * theme(spacing.4)); padding-left: calc(theme(spacing.3) + theme(spacing.4)); }
 .file-from { width: var(--layout-railWide); }
 .file-type { width: var(--layout-countColumn); }
 .file-beside { display: none; right: 100%; margin-right: theme(spacing.4); width: var(--layout-beside); }

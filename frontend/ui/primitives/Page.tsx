@@ -2,6 +2,7 @@
 
 import { Children, createContext, isValidElement, useContext, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/ui/icons";
+import { Checkbox } from "./Checkbox";
 import { IconButton } from "./IconButton";
 import { Input } from "./Input";
 
@@ -100,6 +101,23 @@ export function PageBar({ title, children, end }: { title?: ReactNode; children?
       {children}
       {end ? <div className="-mr-2 ml-auto flex shrink-0 items-center gap-1">{end}</div> : null}
     </header>
+  );
+}
+
+/** In place of the page's header while rows are ticked: how many, and what can be done to all of them. */
+export function SelectionBar({ label, count, all, allLabel, onAll, clearLabel, onClear, children, actions }: { label: string; count: string; all: boolean; allLabel: string; onAll: () => void; clearLabel: string; onClear: () => void; children?: ReactNode; actions: ReactNode }) {
+  return (
+    <div role="toolbar" aria-label={label} className="beside-sidebar-buttons flex h-header shrink-0 items-center justify-between gap-2 border-b border-line-subtle pl-3 pr-2">
+      <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
+        <Checkbox label={allLabel} hideLabel checked={all} onChange={(checked) => (checked ? onAll() : onClear())} />
+        <span className="tabular-nums">{count}</span>
+      </span>
+      {children}
+      <span className="flex shrink-0 items-center">
+        {actions}
+        <IconButton icon="close" label={clearLabel} onClick={onClear} />
+      </span>
+    </div>
   );
 }
 

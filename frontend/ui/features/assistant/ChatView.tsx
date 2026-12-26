@@ -9,6 +9,7 @@ import { PreparedMessageCard } from "@/ui/features/planner/TaskParts";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, query } from "@/ui/client/api";
@@ -16,7 +17,7 @@ import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
+import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
 import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSetContext } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -41,7 +42,10 @@ import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
 import { NeedsAnswer, Returned, Said, useAgentCard, useChatTask, WorkLines } from "./Work";
 import { placeTalk } from "./workTalk";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
+import type { Attached } from "@/ui/shell/things";
+import { useFocusOnAdd } from "./useFocusOnAdd";
+import { SentTiles, useAttaching } from "./Attaching";
+import { ModelPicker } from "./ChatControls";
 import { useNewChatIfAny } from "./newChat";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
@@ -159,16 +163,17 @@ function MessageTime({ value }: { value: string | null }) {
 
 /** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
  *  left under their name, with the same bubble and the same actions (2026-12-06). */
-function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions, full = false }: { full?: boolean; verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string) => void; note?: React.ReactNode; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
+function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions, full = false }: { full?: boolean; verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string, attached: readonly Attached[]) => void; note?: React.ReactNode; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
-  const { origin } = factsOf(message);
+  const { origin, attached = [] } = factsOf(message);
   const source = origin ? ORIGIN_LABEL[origin] : undefined;
   // Work handed out came back: the giver's wake-up isn't words the person typed.
   if (origin === "task-report") return <Returned text={text} full={full} />;
   return (
     <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
+      <SentTiles items={attached} />
       {/* Yours in the accent's fill, theirs on raised paper, and one that names you edged in wax,
           so who said what reads at a glance (2026-12-08). */}
       <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-sm px-3 py-2 text-md ${side === "left" ? `bg-surface-card text-ink-primary ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
@@ -180,7 +185,7 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
       <div className={`flex items-center gap-1 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100 ${persistentTime ? "" : "opacity-0"}`}>
         <MessageTime value={timeOf(message)} />
         <CopyAction text={text} label={t("chat.copy")} />
-        {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text)}>
+        {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text, attached)}>
           <Icon name="edit" className="h-3 w-3" />
         </ActionButton> : null}
         {extra}
@@ -405,11 +410,21 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
   );
 }
 
+/** Says when there's no run to join after all, so what it left behind can be fetched. */
+class ChatTransport extends DefaultChatTransport<UIMessage> {
+  onEnded: () => void = () => {};
+  override async reconnectToStream(options: Parameters<DefaultChatTransport<UIMessage>["reconnectToStream"]>[0]) {
+    const stream = await super.reconnectToStream(options);
+    if (!stream) this.onEnded();
+    return stream;
+  }
+}
+
 /** The one conversation view: the dock, the session page and setup all use it. */
 export function ChatView({ id, initial, active, footer, full = false, autoFocus = false, at }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean; at?: OpenAt }) {
   const transport = useMemo(
     () =>
-      new DefaultChatTransport<UIMessage>({
+      new ChatTransport({
         api: "/api/sessions/chat",
         // The backend keeps the history, so it only needs what was just typed.
         prepareSendMessagesRequest: ({ messages, trigger }) => {
@@ -434,6 +449,8 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   // An agent's own chat. What's written here goes to that agent, whoever gave it the work.
   const work = useChatTask(id);
   const managed = isManagedSession(session.data?.session) || Boolean(work);
+  // An agent at work on a task is written to like Posty, so things go beside that too.
+  const takesThings = !managed || Boolean(work);
   const cardOf = useAgentCard();
   const giver = work && work.task.assigner !== "person" ? cardOf(work.task.assigner)?.name : undefined;
   const talk = useMemo(() => (work ? placeTalk(work.messages, messages.map((message) => ({ role: message.role, origin: factsOf(message).origin, time: timeOf(message), text: textOf(message) })), work.task.owner) : null), [work, messages]);
@@ -444,14 +461,21 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const chooseVersion = useChooseVersion();
   const context = useSessionContext(id);
   const setContext = useSetContext();
-  const attached: readonly Attached[] = context.data?.items ?? [];
-  const reading = useAttachedReading(attached);
+  const attach = useAttach();
+  const client = useQueryClient();
+  const toast = useToast();
+  const attaching = useAttaching({
+    items: context.data?.items ?? [],
+    add: (items) => attach.mutate({ id, refs: items.map((item) => item.ref) }, { onError: (error) => toast({ title: error.message, tone: "danger" }) }),
+    remove: (ref) => setContext.mutate({ id, context: (context.data?.items ?? []).map((item) => item.ref).filter((other) => other !== ref) }),
+  });
   const editor = useRef<HTMLTextAreaElement>(null);
   const answer = useAnswerSession();
   const approvals = useApprovals();
   const [text, setText] = useChatDraft(id, "");
   // Words put in this chat's box from elsewhere, such as a routine card's Change.
   const filled = useAssistantIfAny()?.draftRevision;
+  useFocusOnAdd(editor);
   useEffect(() => {
     const saved = getChatDraft(id);
     if (filled && typeof saved === "string" && saved !== text) setText(saved);
@@ -473,21 +497,30 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const anchorNext = useRef(false);
   const [anchored, setAnchored] = useState<string | null>(null);
 
+  // What was in the box goes with the message, and the box is empty for the next one.
+  const boxKey = useMemo(() => ["session-context", id], [id]);
   const say = (words: string) => {
     anchorNext.current = true;
-    void sendMessage({ text: words, metadata: { time: new Date().toISOString() } });
+    void sendMessage({ text: words, metadata: { time: new Date().toISOString(), attached: attaching.items } });
+    client.setQueryData(boxKey, { items: [] });
   };
   useEffect(() => {
     // useChat stops the chat when an effect is cleaned up, which React's checks do once on mount.
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const first = takeFirstMessage(id);
-      if (first) {
-        anchorNext.current = true;
-        void sendMessage({ text: first, metadata: { time: new Date().toISOString() } });
-      }
+      if (!first) return;
+      anchorNext.current = true;
+      const box = await client.ensureQueryData({ queryKey: boxKey, queryFn: () => query("session.context", { id }) }).catch(() => ({ items: [] }));
+      void sendMessage({ text: first, metadata: { time: new Date().toISOString(), attached: box.items } });
+      client.setQueryData(boxKey, { items: [] });
     }, 0);
     return () => clearTimeout(timer);
-  }, [id, sendMessage]);
+  }, [id, sendMessage, client, boxKey]);
+  // Not sent after all: what went with it is still in the box.
+  const refused = Boolean(chat.error);
+  useEffect(() => {
+    if (refused) void client.invalidateQueries({ queryKey: boxKey });
+  }, [refused, client, boxKey]);
 
   const working = status === "submitted" || status === "streaming";
 
@@ -511,6 +544,11 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     setMessages(view.messages as unknown as UIMessage[]);
     if (view.active) void resumeStream();
   }, [id, resumeStream, setMessages]);
+  // A run that ended between reading the chat and joining it left the chat without its answer.
+  useEffect(() => {
+    transport.onEnded = () => void catchUp();
+    return () => { transport.onEnded = () => {}; };
+  }, [transport, catchUp]);
   useEffect(() => {
     busy.current = working;
     if (!working && behind.current) void catchUp();
@@ -599,31 +637,27 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       setText("");
       return;
     }
-    if (reading.size) return;
+    if (attaching.waiting) return;
     // While the agent works, it waits its turn above the box, like a message to a busy person.
     if (working) {
-      queueMessage.mutate({ session: id, text: words });
+      queueMessage.mutate({ session: id, text: words }, { onSettled: () => void client.invalidateQueries({ queryKey: boxKey }) });
       setText("");
       return;
     }
     say(words);
     setText("");
   };
-  // Only fills the box. Sending it is a new message, and nothing earlier changes.
-  const edit = (words: string) => {
+  // Only fills the box, with what went along. Sending it is a new message, and nothing earlier changes.
+  const edit = (words: string, attached: readonly Attached[]) => {
     setText(words);
+    attaching.add(attached);
     requestAnimationFrame(() => {
       editor.current?.focus();
       editor.current?.setSelectionRange(words.length, words.length);
     });
   };
-  const attach = (items: readonly Attached[]) => {
-    const refs = attached.map((item) => item.ref);
-    setContext.mutate({ id, context: [...refs, ...items.map((item) => item.ref).filter((ref) => !refs.includes(ref))] });
-  };
   // What / does here by itself: a new chat, or room made in this one.
   const startNew = useNewChatIfAny(full);
-  const toast = useToast();
   const compact = useCompactSession();
   const [prompt, setPrompt] = useState(false);
   const screenAction = (action: ScreenAction) => {
@@ -727,7 +761,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" {...(takesThings ? attaching.drop : {})}>
       {/* Only in the side panel: on a page of its own a room has the chat's usual header (2026-12-08). */}
       {room && !full ? <RoomBar room={room} /> : null}
       <div className="relative min-h-0 flex-1">
@@ -788,7 +822,6 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
         </Presence>
       </div>
       <div className="flex flex-col gap-2 p-3">
-          {!managed ? <AttachedChips items={attached} reading={reading} onRemove={(ref) => setContext.mutate({ id, context: attached.filter((item) => item.ref !== ref).map((item) => item.ref) })} /> : null}
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           {outOfView.length ? <WaitingWakeUps wakeups={waitingWakeUps} /> : null}
           <QueuedMessages session={id} agent={agentName} />
@@ -800,14 +833,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             onStop={() => stop.mutate(id)}
             stopping={stop.isPending}
             disabled={deciding && !asking}
-            holdSend={reading.size > 0}
+            attaching={takesThings ? attaching : undefined}
             placeholder={t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : managed ? "work.message" : "sessions.prompt.placeholder", { agent: agentName })}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.
             autoFocus={autoFocus}
-            {...(!managed ? { onPoint: attach, onAction: screenAction } : {})}
-            leading={!managed ? <AttachMenu onAttach={attach} /> : null}
+            {...(!managed ? { onAction: screenAction } : {})}
             trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
           />
 
