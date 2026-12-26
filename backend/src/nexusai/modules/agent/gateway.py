@@ -34,6 +34,7 @@ from nexusai.modules.agent.providers import (
     ModelProvider,
     ModelRateLimited,
     ModelRequest,
+    ModelServerError,
     RawText,
     ReasoningChunk,
     TextChunk,
@@ -345,7 +346,8 @@ def _within_limits(
     request: ModelRequest,
     phase: Callable[[GenerationPhase], None],
 ) -> Iterator[Chunk]:
-    """Waits its turn, and tries again if told to slow down before anything came back."""
+    """Waits its turn, and tries again if told to slow down, or if the server
+    failed, before anything came back."""
     config = ctx.config.agent
     for attempt in range(config.rate_limit_retries + 1):
         phase("queued")
@@ -360,6 +362,11 @@ def _within_limits(
             log.info("model_rate_limited", attempt=attempt, wait=wait)
             if attempt == config.rate_limit_retries or wait > config.rate_limit_longest_wait:
                 raise
+        except ModelServerError:
+            log.info("model_server_failed", attempt=attempt)
+            if attempt == config.rate_limit_retries:
+                raise
+            time.sleep(config.server_error_wait_seconds * 2**attempt)
 
 
 def route(ctx: Context, model: str | None) -> tuple[ModelProvider, str]:

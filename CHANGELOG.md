@@ -47,6 +47,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A message you send just as Posty starts working in that chat by itself now waits its turn. Before, it was lost.
 - Today says where a task really is, such as Waiting on you. Before, it said Done as soon as one run of it ended.
 - A task from before today's update that stopped at the step for your OK now asks for it, with Confirm and Change. A step that says your name, such as "Wait for Dana's confirmation", counts as yours too.
+- When the model's server fails for a moment, Posty tries again after a few seconds, up to three times. Before, the chat stopped with an error.
+- Tell Posty that something moved, such as a call from Thursday to Monday, and it's told to note that before it asks you for more. Before, it could ask for the date and then forget the change.
 - A task is one row on Routines, Today and Tasks, by its name. Before, each time Posty went back to it was a row of its own.
 - When a task stops to ask you something, it says what. Before, it only said that it needed you.
 - A task that was finished except for your OK no longer runs again and says it stopped with a step still open.

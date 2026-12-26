@@ -16,6 +16,7 @@ from nexusai.modules.models import module as models
 from nexusai.modules.models.chatgpt import (
     ChatGptError,
     ChatGptLimited,
+    ChatGptServerError,
     SignInRequired,
     model_timeout,
 )
@@ -75,6 +76,10 @@ class ModelRateLimited(ModelUnavailable):
     def __init__(self, message: str, retry_after: float | None = None) -> None:
         super().__init__(message)
         self.retry_after = retry_after
+
+
+class ModelServerError(ModelUnavailable):
+    """The server failed before it answered (HTTP 5xx). The same call often works a moment later."""
 
 
 class ModelFlagged(Exception):
@@ -295,6 +300,8 @@ class ChatGptProvider:
             raise ModelNotConfigured(str(error)) from error
         except ChatGptLimited as error:
             raise ModelRateLimited(str(error)) from error
+        except ChatGptServerError as error:
+            raise ModelServerError(str(error)) from error
         except ChatGptError as error:
             if CONTEXT_EXCEEDED.search(str(error)):
                 raise ModelContextExceeded(CONTEXT_HELP) from error
@@ -586,7 +593,8 @@ class OpenAiCompatibleProvider:
                         _NO_EFFORT.add(server)
                         yield from self.stream(request)
                         return
-                    raise ModelUnavailable(
+                    failed = ModelServerError if response.status_code >= 500 else ModelUnavailable
+                    raise failed(
                         f"The model server returned an error (HTTP {response.status_code})."
                     )
                 for line in response.iter_lines():

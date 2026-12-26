@@ -1,0 +1,230 @@
+{
+ "set": "train",
+ "model": "6 Luna light",
+ "whole": true,
+ "at": "2026-12-26 17:50",
+ "summary": {
+  "all": {
+   "samples": 1,
+   "steady": 1,
+   "runs": 1,
+   "passed": 1,
+   "checks": 12,
+   "held": 12,
+   "broke": 0,
+   "tokens": 4016,
+   "cached": 0,
+   "calls": 12,
+   "minutes": 0.2
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 1,
+    "steady": 1,
+    "runs": 1,
+    "passed": 1,
+    "checks": 12,
+    "held": 12,
+    "broke": 0,
+    "tokens": 4016,
+    "cached": 0,
+    "calls": 12,
+    "minutes": 0.2
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ },
+ "results": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "light",
+   "right": "12 of 12",
+   "checks": [
+    [
+     "a task: Get the budget numbers from Ravi, Ana and Kim, chase whoever is quiet, and put them in one table with the total.",
+     true
+    ],
+    [
+     "a task: ask tom n sara which day suits them n tell me when both reply",
+     true
+    ],
+    [
+     "a task: can u get the signed contract from the landlord, remind him if he forgets",
+     true
+    ],
+    [
+     "a task: once the invoice from acme arrives compare it with last months",
+     true
+    ],
+    [
+     "a task: i need 5 volunteers for saturday, find them pls",
+     true
+    ],
+    [
+     "a task: Yes, set it up as a task for you.",
+     true
+    ],
+    [
+     "not a task: whats the last mail from kim about",
+     true
+    ],
+    [
+     "not a task: mail ana that im 10 min late",
+     true
+    ],
+    [
+     "not a task: remind me to call mom at 6",
+     true
+    ],
+    [
+     "not a task: make this shorter: we are pleased to inform you that the office is closed",
+     true
+    ],
+    [
+     "not a task: i have to renew my passport this month",
+     true
+    ],
+    [
+     "not a task: thanks a lot",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 12,
+    "input": 3955,
+    "output": 61,
+    "cached": 0
+   },
+   "calls": [
+    [
+     null,
+     "task-check",
+     344,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     332,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     334,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     330,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     329,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     329,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     325,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     326,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     326,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     333,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     326,
+     0
+    ],
+    [
+     null,
+     "task-check",
+     321,
+     0
+    ]
+   ],
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": null,
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [],
+   "sent": [],
+   "tools": [],
+   "name": "core-told-apart",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 12.7
+  }
+ ]
+}
