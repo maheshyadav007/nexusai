@@ -202,7 +202,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-27 | The night shift is among the built-in routines, with its switch. It opens on how often it runs (Off, Daily, every 2 to 7 days), at what time, when it's next, and what it learned each night | ☑️ |
 | PC-28 | A task for Posty is set up in the chat as one card: when it's done, people, files, matter, day, wake-ups, sending and steps. Nothing starts or goes out before Start | ☑️ |
 | PC-29 | A message asked for in a chat waits there with Send, and can be changed or not sent, without holding up the chat. Everything waiting for a Send is counted in the top bar and opens where it belongs | ☑️ |
-| PC-30 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ❌ |
+| PC-30 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ☑️ |
 
 ## 11. Posty on mail
 
