@@ -663,6 +663,63 @@ def test_swapping_someone_changes_the_task_not_only_the_plan(
     assert not any("Kim" in step["text"] for step in now["steps"])
 
 
+def test_a_change_sent_with_start_is_saved_and_nobody_let_off_is_written_to(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    """The change was dropped, and Posty said it was in (benchmark, 2026-12-26)."""
+    number = budget["id"]
+    know(client, fake, "Neha Rao <neha@example.com>")
+    chat = budget["set_up_in"]
+
+    def swap(**given: Any) -> Any:
+        return script.call(
+            "propose_task", title=BUDGET["title"], todo=f"task:{number}", start=True, **given
+        )
+
+    first = [{"person": n, "subject": "Budget", "text": f"{n}, your number?"} for n in ("Ravi", "Neha")]  # fmt: skip
+    said = say_all(
+        client, script, chat, "Take Neha instead of Ana and Kim, and start",
+        [swap(
+            people=[{"name": "Ravi"}, {"name": "Neha"}], messages=first,
+            steps=[{"text": f"{n}'s number", "person": n} for n in ("Ravi", "Neha")],
+        )],
+        [TextChunk("Changed.")],
+    )  # fmt: skip
+    # What Neha gets is new to the person, so it's still theirs to start.
+    assert "It hasn't started" in said and "Steps now: Ravi's number; Neha's number." in said
+    now = task(client, number)
+    assert [p["name"] for p in now["people"]] == ["Ravi Kumar", "Neha Rao"]
+    assert not now["started"] and not sent_to(fake)
+    said = say_all(client, script, chat, "Yes, start", [swap(notes="In euros")], [TextChunk("Started.")])  # fmt: skip
+    assert "Started." in said and "In euros" in task(client, number)["notes"]
+    wait(lambda: len(sent_to(fake)) == 2 and idle(), "both to be written to")
+    assert sorted(sent_to(fake)) == ["neha@example.com", "ravi@example.com"]
+    # The same while it's going on. Ravi has his message, so isn't sent it again.
+    said = say_all(
+        client, script, chat, "Ask Ana, not Neha",
+        [swap(
+            people=[{"name": "Ravi"}, {"name": "Ana"}], remove=["Neha Rao"],
+            messages=[first[0], {"person": "Ana", "subject": "Budget", "text": "Your number?"}],
+            steps=[{"text": f"{n}'s number", "person": n} for n in ("Ravi", "Ana")],
+        )],
+        [TextChunk("Ana is in.")],
+    )  # fmt: skip
+    assert "Steps now: Ravi's number; Ana's number." in said and "1 messages ready" in said
+    assert "neha@example.com" not in said.rpartition("People: ")[2]
+    wait(idle, "it to come to rest")
+    assert [s["text"] for s in task(client, number)["steps"]] == ["Ravi's number", "Ana's number"]
+
+
+def test_a_step_cant_wait_for_someones_answer_and_the_persons_yes(
+    client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
+) -> None:
+    steps = [{"text": "Ravi's number", "person": "Ravi", "waits_for": {"on": "you"}}]
+    call = script.call("propose_task", title=BUDGET["title"], todo=f"task:{budget['id']}", steps=steps)  # fmt: skip
+    said = say_all(client, script, budget["set_up_in"], "Only Ravi", [call], [TextChunk("Ok.")])
+    assert "can't also wait for the person's yes" in said
+    assert len(task(client, budget["id"])["steps"]) == 3
+
+
 def test_adding_someone_while_it_runs_keeps_the_rest(
     client: TestClient, script: Posty, fake: FakeMail, budget: dict[str, Any]
 ) -> None:

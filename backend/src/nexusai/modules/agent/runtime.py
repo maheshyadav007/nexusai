@@ -1912,6 +1912,15 @@ class SessionRuntime:
             )
         return "denied"
 
+    def give_way(self, session: str) -> None:
+        """A run that only waits for the person's answer ends, so the next in its chat can start
+        with what came. What it asked goes with it: the next asks again if it still matters."""
+        if self.row(session).status == "waiting" and session not in self.live:
+            ask = channel.open_ask(self.db, session)
+            if ask is not None:
+                channel.close(self.ctx, ask["id"], "dismissed", None)
+            self._end_waiting(session, task_runs.GAVE_WAY)
+
     def stop(self, session: str) -> None:
         if self.active_turn(session) is not None:
             self._stopped.add(session)
@@ -1923,6 +1932,9 @@ class SessionRuntime:
         if live:
             return
         # Queued or waiting: nothing is running to interrupt.
+        self._end_waiting(session)
+
+    def _end_waiting(self, session: str, why: str | None = None) -> None:
         row = self.row(session)
         turn = self.active_turn(session)
         if turn is not None and row.status not in FINISHED:
@@ -1932,7 +1944,7 @@ class SessionRuntime:
                     (session,),
                 )
             translator = ui_stream.UiTranslator(started=True)
-            self._finish(session, turn, translator, "stopped", None, "abort")
+            self._finish(session, turn, translator, "stopped", None, "abort", why)
             with self.ctx.bus.unit_of_work() as work:
                 work.emit(
                     "approval.changed",

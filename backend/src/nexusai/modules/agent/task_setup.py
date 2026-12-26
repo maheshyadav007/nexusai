@@ -19,6 +19,7 @@ from nexusai.contracts.planner import (
     PlanTask,
     Task,
     TaskFileInput,
+    TaskMessage,
     TaskPersonInput,
     WorkStepInput,
 )
@@ -281,6 +282,16 @@ def _seen_before(ctx: Context, session: str, task: Task | None) -> bool:
     )
 
 
+def _changes(asked: TaskSetup, before: Task) -> bool:
+    """Whether it brings anything besides the yes to start."""
+    given = asked.model_dump(exclude={"title", "todo", "start", "tool_call_id"})
+    return asked.title != before.title or any(given.values())
+
+
+def _said_in(message: TaskMessage) -> tuple[Any, ...]:
+    return (*message.to, message.room, message.subject, message.text)
+
+
 def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) -> str:
     """The propose_task tool in a chat with the person."""
     try:
@@ -315,8 +326,9 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 "conflict",
                 next_move=f"To do that one, call this again with todo task:{same[0]['id']}.",
             )
-    if asked.start and _seen_before(ctx, session, before):
-        assert before is not None  # noqa: S101
+    # Their yes covers what they saw. A change sent with it is saved below, before anything goes out.
+    yes = asked.start and _seen_before(ctx, session, before)
+    if yes and before is not None and not _changes(asked, before):
         start(ctx, before.id)
         return _started(ctx, before.id)
     if before is None and not asked.steps and _only_suggests(ctx, session):
@@ -331,6 +343,13 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     ):
         return "Not done: give at least one step, and done_when as something you can check."
 
+    for step in asked.steps:
+        if step.person and step.waits_for is not None and step.waits_for.on == "you":
+            return (
+                f'Not done: "{step.text}" needs an answer from {step.person}, so it can\'t also wait'
+                " for the person's yes. Leave out waits_for, or make their yes a step of its own"
+                " before it."
+            )
     questions: list[str] = []
     people: list[TaskPersonInput] = []
     renamed: dict[str, str] = {}
@@ -386,8 +405,12 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             change.emit("reminders.changed", {}, source="planner", trace_id=ctx.trace_id)
     task = work.get(ctx, saved)
     written = _write(ctx, session, call, task, asked.messages, renamed)
-    who = ", ".join(f"{p.name} ({p.address or p.room_name})" for p in task.people)
+    # As it's saved now, not as it was asked for.
+    theirs = [p for p in task.people if not task_runs.let_off(task, p)]
+    who = ", ".join(f"{p.name} ({p.address or p.room_name})" for p in theirs)
     said = f'Saved [task:{task.id}] "{task.title}", {len(task.steps)} steps.'
+    if before is not None:
+        said += " Steps now: " + "; ".join(step.text for step in task.steps) + "."
     if who:
         said += f" People: {who}."
     if task.nudge_at:
@@ -400,11 +423,19 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         return (
             f"{said}{moved} It goes on with the change. Tell the person in one line what changed."
         )
+    shown = {_said_in(m) for m in before.messages} if before else set()
+    task = work.get(ctx, saved)
+    unseen = [m for m in task.messages if m.state in task_runs.WAITING and _said_in(m) not in shown]
+    if yes and (task.sending == "auto" or not unseen):
+        start(ctx, task.id)
+        return f"{said} {_started(ctx, task.id)}"
     if by_person and _starts_itself(ctx, session, task, words):
         start(ctx, task.id)
         return f"{said} {_started(ctx, task.id)}"
     if task.start_at:
         said += f" Once they press Start, it begins {clock.local(task_runs.utc(task.start_at).isoformat())}; until then nothing is set."
+    if yes:
+        said += " It hasn't started: the change wrote messages they haven't seen."
     return f"{said} {NOT_STARTED}"
 
 
@@ -579,7 +610,8 @@ def _write(
     for number, message in enumerate(messages):
         name = renamed.get(work.key_of(message.person), message.person)
         person = next((p for p in task.people if work.key_of(p.name) == work.key_of(name)), None)
-        if person is None:
+        # Someone this task has written to isn't sent their first message again.
+        if person is None or any(m.sent and person.id in m.people for m in task.messages):
             continue
         letter = (
             prepared.Letter(kind="mail", text=message.text, to_name=person.name,

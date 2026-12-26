@@ -42,6 +42,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Fixed**
 - A wake-up in a chat is one light line with a short title and when it starts, instead of a card with Posty's whole instruction to itself. Click it to see what it will do; Cancel is there and on right-click. Agents › Work, Routines and Today show the same short title, also for wake-ups you already have, and you can change the title on its page.
 - Several separate things asked for one later time ("at 11 a report, a summary and some trivia") become a task with a step for each, so none is missed. Before, a time made it one wake-up without steps.
+- Change a task and say start in one go ("Neha instead of Arun, then start") and the change is saved first. Before, it could be dropped while Posty said it was in, and the person you took out was still written to. If the change writes a message you haven't seen, the card waits for your Start.
+- When what a task waits for arrives, it goes on, even if Posty had stopped to ask you to allow something meanwhile. Before, the mail sat there until you answered.
 - A message you send just as Posty starts working in that chat by itself now waits its turn. Before, it was lost.
 - Today says where a task really is, such as Waiting on you. Before, it said Done as soon as one run of it ended.
 - A task from before today's update that stopped at the step for your OK now asks for it, with Confirm and Change. A step that says your name, such as "Wait for Dana's confirmation", counts as yours too.

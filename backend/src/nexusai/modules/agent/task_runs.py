@@ -58,6 +58,8 @@ OKAYED = "The person gave their OK"
 ASKS = "It has a question for you."
 STUCK = "It stopped with a step still open."
 STOPPED = "You stopped it."
+# How a run ended that waited for the person when what its task was waiting for came.
+GAVE_WAY = "gave_way"
 TOO_MANY = "It ran {count} times today, the most for one task."
 
 
@@ -457,7 +459,11 @@ def ended(ctx: Context, runtime: Any, turn: int, error: str | None) -> None:
     if error:
         with db.transaction() as tx:
             tx.execute("UPDATE task_answers SET seen = NULL WHERE seen = ?", (turn,))
-        need(ctx, task, STOPPED if error.startswith("Run stopped") else error[:300])
+        gave_way = db.fetch_all(
+            "SELECT 1 FROM agent_turns WHERE id = ? AND failure = ?", (turn, GAVE_WAY)
+        )
+        if not gave_way:
+            need(ctx, task, STOPPED if error.startswith("Run stopped") else error[:300])
     elif task.needs == ASKS or (task.needs and rows[0]["origin"] == "person"):
         work.note(_actor(ctx), task.id, needs="")
     sync(ctx, runtime)
@@ -666,6 +672,10 @@ def came(ctx: Context, runtime: Any, event: AppEvent) -> bool:
                 work.note(_actor(ctx), one.id, needs="")
             waited = next(step for t, _, step, *_ in found if t == one.id)
             pulse(ctx, runtime, one, ARRIVED if waited else ANSWER)
+            if waited and one.chat is not None:
+                # Its last run may still wait for an Allow or an answer. That can take days, and
+                # what the task was waiting for is here.
+                runtime.give_way(one.chat)
     return bool(noted)
 
 
