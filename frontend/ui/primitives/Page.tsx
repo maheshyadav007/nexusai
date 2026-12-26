@@ -91,11 +91,11 @@ function Renamed({ title, label, save }: { title: string; label: string; save: (
 }
 
 /** The one header row (2026-12-25), the same on every page: its name, what goes beside it, actions at
- *  the end, a rule under. It lines up with the sidebar's search and the chat's header, so one line
+ *  the end, a rule under. It lines up with the sidebar's buttons and the chat's header, so one line
  *  runs across the window, and it stays while what's under it scrolls. */
 export function PageBar({ title, children, end }: { title?: ReactNode; children?: ReactNode; end?: ReactNode }) {
   return (
-    <header data-testid="page-bar" className="flex h-header shrink-0 items-center gap-4 border-b border-line-subtle bg-surface-page px-4">
+    <header data-testid="page-bar" className="beside-sidebar-buttons flex h-header shrink-0 items-center gap-4 border-b border-line-subtle bg-surface-page px-4">
       {typeof title === "string" ? <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1> : title}
       {children}
       {end ? <div className="-mr-2 ml-auto flex shrink-0 items-center gap-1">{end}</div> : null}

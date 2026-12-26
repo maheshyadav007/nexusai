@@ -93,7 +93,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 | A setting | `SettingRow` inside `Card` | Name on the left, control on the right |
 | A part of a page ("Waiting on you") | `Panel` | A tonal area, no border; accent icon only when it needs you |
 | A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it; the hover covers the whole row. A folder holding others is one row: click opens and unfolds, click again folds |
-| Search | `SearchBox`, top of the sidebar | Always in view, above Today; opens the centred palette (also Cmd/Ctrl K); an icon in the rail |
+| Search | `SearchBox`, an icon at the right of the sidebar's first row | Opens the centred palette (also Cmd/Ctrl K, with the sidebar put away too) |
 | A menu, dropdown or right-click | `Menu`, `ContextMenu` (one file) | Same panel and rows; icons on every line or none (`menuHasIcons`) |
 
 ## Steps, not long forms (2026-12-11)
@@ -104,8 +104,9 @@ Agreed over the Hide from AI mockups v8–v12 and the New folder mockup v13 (`ou
 
 Agreed with the person on pictures 1 to 13 of the Today and To do round. It replaces "One sheet on a desk" above where the two differ: there is no sheet, corner or shadow around the page any more.
 
-- **The frame.** One bar across the window, `layout.topbar` tall: the app's mark and name at the far left, the sidebar's button on the sidebar's edge, and Back over the page (2026-12-26). With the sidebar put away there is no button for it: pointing at the edge or the name slides it in, its button with it, and clicking the name keeps it open. The name and Back don't move while it slides; the island centred on the window; problems, mentions, approvals and notices at the right. Under it flat columns (sidebar, page, chat) on one background with thin lines between them.
-- **The header.** Every page starts with `PageHeader` (or `PageBar`): its name, its views right after it (`Segmented`), then search (`HeaderSearch`, an icon until needed), options or filter, and adding last. The sidebar's search, the page's header and the chat's header share one height, so one line runs across the window.
+- **The frame.** One bar across the window, `layout.topbar` tall: the app's mark and name alone at the far left; the island centred on the window; problems, mentions, approvals and notices at the right. Under it flat columns (sidebar, page, chat) on one background with thin lines between them.
+- **The sidebar's button, Back and Forward** stand together at the left of the row under the bar, with search as one icon at the sidebar's right end (2026-12-26, replacing the full search field and the button on the sidebar's edge). They never move: put away, the page's header has them and its name comes right after. The button is there in both states; pointing at the edge or the app's name still slides the sidebar in, and clicking the name keeps it open.
+- **The header.** Every page starts with `PageHeader` (or `PageBar`): its name, its views right after it (`Segmented`), then search (`HeaderSearch`, an icon until needed), options or filter, and adding last. The sidebar's first row, the page's header and the chat's header share one height, so one line runs across the window.
 - **Edges.** A page you read is a centred column of `max-w-reading`. A group's title stands on its left edge and its rows start a step in (`Section`); the hover fill sticks out and the words don't move.
 - **Sections fold** by clicking their name, with an arrow before it that is always there and at one place down the page, say how many they hold when folded, and stay as they were left. Options that only hide things aren't needed then; the options button keeps what folding can't do, such as Show completed.
 - **What scrolls starts under the header** (`PageBody` in a `page-frame`), so the scrollbar never runs beside the page's name.

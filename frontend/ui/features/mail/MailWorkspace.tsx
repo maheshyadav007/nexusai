@@ -116,7 +116,7 @@ function BulkBar({ picked, scope, from, onSet, onClear, children }: { picked: Pi
   const done = (run: () => void) => () => { run(); onClear(); };
   const folders = (categories.data?.categories ?? []).map((item) => ({ id: item.name, label: item.name, onSelect: done(() => threads.forEach((thread) => setCategory.mutate({ id: thread.id, category: item.name }))) }));
   return (
-    <div role="toolbar" aria-label={t("mail.bulk.label")} className="flex h-header shrink-0 items-center justify-between gap-2 border-b border-line-subtle pl-3 pr-2">
+    <div role="toolbar" aria-label={t("mail.bulk.label")} className="beside-sidebar-buttons flex h-header shrink-0 items-center justify-between gap-2 border-b border-line-subtle pl-3 pr-2">
       <span className="flex min-w-0 items-center gap-2 text-md font-medium text-ink-primary">
         {/* The whole folder, not only the rows loaded so far. */}
         <Checkbox label={t("mail.selectAll")} hideLabel checked={total > 0 && picked.size >= total} onChange={(checked) => (checked ? void all().then(onSet, (error: Error) => failed({ title: error.message, tone: "danger" })) : onClear())} />

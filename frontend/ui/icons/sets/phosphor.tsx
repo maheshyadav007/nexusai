@@ -13,6 +13,7 @@ import { DownloadSimple, PushPin, PushPinSlash,
   Robot,
 } from "@phosphor-icons/react";
 import type { Glyph, IconSet } from "../names";
+import { SidebarGlyph } from "../SidebarGlyph";
 
 /** Posty's own mark: a postmark, two rings and a cancel line. Stands for what Posty reads and for talking to Posty,
  *  since the app uses no chat bubbles (2026-12 look). On a 24 grid, so the theme's icon stroke fits it. */
@@ -115,7 +116,7 @@ export const PHOSPHOR = {
   chevronRight: CaretRight,
   close: X,
   collapse: CaretDoubleLeft,
-  sidebar: SidebarSimple,
+  sidebar: SidebarGlyph,
   customize: SlidersHorizontal,
   documents: FolderOpen,
   drafts: NotePencil,
