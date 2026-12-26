@@ -106,6 +106,20 @@ def wait(check: Callable[[], Any], what: str = "condition", seconds: float = 15)
     raise AssertionError(f"timed out waiting for {what}")
 
 
+def settle() -> None:
+    """Every listener has seen every event so far."""
+    from nexusai.modules.agent.module import current
+
+    bus = current().ctx.bus
+    wait(
+        lambda: (
+            bus.db.fetch_all("SELECT MIN(seq) AS seq FROM event_cursors")[0]["seq"]
+            >= bus.latest_seq()
+        ),
+        "the events to be handled",
+    )
+
+
 def connect(client: TestClient, fake: FakeMail, *, sorted_first: bool = True) -> None:
     """A mailbox the person already sorted, or chose not to, so learning starts as it did
     before sorting existed. Tests of the sorting step itself pass sorted_first=False."""
@@ -1079,9 +1093,16 @@ def test_agent_can_discover_and_read_an_email_attachment(
     assert "The launch date is Friday." in text
 
 
-def test_reading_past_mail_is_one_running_job_not_three(client: TestClient) -> None:
-    from nexusai.modules.agent import mail_agent
+def test_reading_past_mail_is_one_running_job_not_three(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexusai.modules.agent import mail_agent, module
 
+    # The work below is only written down, so nothing may try to start it meanwhile: that failed,
+    # and "waiting for the model" stayed on.
+    assert module._triggers is not None
+    with module._triggers.lock:
+        monkeypatch.setattr(module._triggers, "tick", lambda: None)
     db = client.app.state.bus.db  # type: ignore[attr-defined]
     with db.transaction() as tx:
         tx.execute(
@@ -1120,9 +1141,6 @@ def test_reading_past_mail_is_one_running_job_not_three(client: TestClient) -> N
         "triage",
     ]
     # With no model to read with, it says so instead of "running".
-    from nexusai.modules.agent import module
-
-    assert module._triggers is not None
     module._triggers.hold_for_model("No model connected.")
     jobs = client.post("/api/queries/jobs.list", json={}).json()["jobs"]
     waiting = {job["status"] for job in jobs if job["id"] in {"mail-learning", "triage"}}
