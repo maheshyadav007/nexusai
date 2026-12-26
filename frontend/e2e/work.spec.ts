@@ -322,16 +322,22 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   // Daily prep's time and its nightly limit are the person's to set.
   const prep = page.getByTestId("schedule").filter({ hasText: "Daily prep" });
   await prep.getByRole("button").click();
+  await expect(page).toHaveURL(/\/agent\/schedules\/prep\/\d+$/);
   await noViolations(page);
-  await drawer.getByLabel("Time", { exact: true }).fill("05:30");
-  await drawer.getByRole("button", { name: "More options" }).click();
-  await drawer.getByRole("spinbutton", { name: "Token limit for each run" }).fill("20000");
-  await drawer.getByRole("button", { name: "Save" }).click();
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  await edit.click();
+  await noViolations(page);
+  await page.getByLabel("Time", { exact: true }).fill("05:30");
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("spinbutton", { name: "Token limit for each run" }).fill("20000");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("main")).toContainText("Every day at 5:30 AM");
+  await edit.click();
+  await page.getByRole("button", { name: "More options" }).click();
+  await expect(page.getByRole("spinbutton", { name: "Token limit for each run" })).toHaveValue("20000");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.goto("/agent/schedules");
   await expect(prep).toContainText("5:30");
-  await prep.getByRole("button").click();
-  await drawer.getByRole("button", { name: "More options" }).click();
-  await expect(drawer.getByRole("spinbutton", { name: "Token limit for each run" })).toHaveValue("20000");
-  await page.keyboard.press("Escape");
 
   // A switch shows where the pointer or the keyboard is.
   const checks = page.getByTestId("time-check");

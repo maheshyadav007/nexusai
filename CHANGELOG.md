@@ -5,7 +5,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **New**
-- Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now, from its window or its right-click menu.
+- Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now from its right-click menu.
+
+**Changed**
+- Every routine opens the same way: yours, the daily prep, wake-ups, the built-in ones and the paused ones. A click opens its page, with when it runs, what it does and its recent runs. Before, some opened a side panel, some a chat and some nothing.
+- The built-in ones have the same right-click menu as yours (Edit, Run now, Pause), and the time of Every morning can be changed.
+- What you pause is all in one place on Routines, built-in ones too.
 
 ## 2026-12-25
 

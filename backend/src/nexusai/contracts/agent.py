@@ -1252,26 +1252,11 @@ class CheckId(BaseModel):
     id: int
 
 
-class RoutineRun(BaseModel):
-    """One run of a routine: when, how it ended, and the chat it ran in."""
-
-    id: int
-    time: str
-    status: str
-    error: str | None = None
-    session: str | None = None
-    manual: bool = False
-
-
 class ListRoutineRuns(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     schedule: int | None = None
     trigger: str | None = Field(default=None, max_length=64)
-
-
-class RoutineRuns(BaseModel):
-    runs: list[RoutineRun]
 
 
 class RunAgain(BaseModel):
@@ -1297,6 +1282,10 @@ class RoutineRunRow(BaseModel):
     # A try, before the person kept it: it changed nothing.
     trial: bool = False
     seen: bool = False
+
+
+class RoutineRuns(BaseModel):
+    runs: list[RoutineRunRow]
 
 
 class RoutineRow(BaseModel):
@@ -1749,6 +1738,7 @@ class SetDefaults(BaseModel):
     time_check_enabled: bool | None = None
     live_mail_enabled: bool | None = None
     morning_brief_enabled: bool | None = None
+    morning_brief_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     night_shift_enabled: bool | None = None
     night_shift_every: int | None = Field(default=None, ge=1, le=7)
     night_shift_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")

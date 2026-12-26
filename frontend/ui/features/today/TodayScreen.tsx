@@ -33,9 +33,8 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn, type StringKey } from "@/ui/strings";
-import { useOpenItem } from "@/ui/features/agent/routines/useOpenItem";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
-import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
+import { pageOf, useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
 import { ReadyToSend } from "@/ui/features/planner/ReadyToSend";
 import { useTodoDialog } from "@/ui/features/planner/TodoDialog";
 import { useNeeds } from "./useNeeds";
@@ -488,8 +487,7 @@ export function TodayScreen() {
   }, [shown, linked, router]);
 
   const pins = useTodoPins();
-  const openPrep = () => router.push("/agent/schedules");
-  const openRoutine = useOpenItem(openPrep);
+  const openRoutine = (item: DayItem) => router.push(pageOf(item.of));
   const { items: workItems, dialogs } = useRoutineActions();
   const routineItems = (item: DayItem) => workItems(item.of);
   const { actions: todoActions, dialog: todoDialog, open: openTodo } = useTodoDialog({ todos: all, now, pins: pins.data?.pins ?? NO_ROWS });
