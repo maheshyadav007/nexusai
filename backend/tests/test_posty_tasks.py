@@ -636,7 +636,9 @@ def test_swapping_someone_changes_the_task_not_only_the_plan(
             told.append(run.answers[-1])
             return [script.call(
                 "propose_task", title=BUDGET["title"], todo=f"task:{number}", remove=["Kim Lee"],
-                people=[{"name": "Neha"}], steps=[{"text": "Neha's number", "person": "Neha"}],
+                # Named again with a room beside the address, Ravi is still who the task has.
+                people=[{"name": "Ravi Kumar", "address": "ravi@example.com", "room": 7}, {"name": "Neha"}],
+                steps=[{"text": "Neha's number", "person": "Neha"}],
             )]  # fmt: skip
         return [TextChunk("Neha is asked instead.")]
 
@@ -645,7 +647,7 @@ def test_swapping_someone_changes_the_task_not_only_the_plan(
     wait(lambda: bool(told) and idle(), "the change")
     assert "Not saved" in told[0] and 'remove ["Kim Lee"]' in told[0]
     now = task(client, number)
-    assert [p["name"] for p in now["people"]] == ["Ravi Kumar", "Ana Silva", "Neha Rao"]
+    assert {p["name"] for p in now["people"]} == {"Ravi Kumar", "Ana Silva", "Neha Rao"}
     assert [step["text"] for step in now["steps"]][-1] == "Neha's number"
     assert not any("Kim" in step["text"] for step in now["steps"])
 

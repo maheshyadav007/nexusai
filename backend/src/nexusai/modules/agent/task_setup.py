@@ -315,7 +315,11 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         same_one = held.get(work.key_of(person.name))
         given = person.address.strip().lower()
         found: TaskPersonInput | str
-        if same_one is not None and given in {"", same_one.address} and person.room in {None, same_one.room}:  # fmt: skip
+        # Their address as the task has it is them, also with a room named beside it.
+        if same_one is not None and (
+            (given and given == same_one.address)
+            or (not given and person.room in {None, same_one.room})
+        ):
             found = TaskPersonInput(
                 name=same_one.name, address=same_one.address, room=same_one.room
             )
