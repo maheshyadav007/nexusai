@@ -432,16 +432,22 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
    off the left edge and slides in over the page, under the top bar (on Windows, the caption, as tall). */
 /* Today's row is two rows tall, and its icon goes with it. */
 .today-glyph svg { width: var(--space-5); height: var(--space-5); }
-.sidebar-room[data-ready], .window-brand[data-ready], .width-eases { transition: width var(--motion-normal) var(--motion-easing); }
-.sidebar-peek, .sidebar-edge { top: var(--layout-topbar); }
-@media (prefers-reduced-motion: reduce) { .sidebar-room[data-ready], .window-brand[data-ready], .width-eases { transition: none; } }
-/* The sidebar's button, on the sidebar's edge whether it's open or only slid in for a look. A phone
-   has no room for that beside the page's icons, so it follows the name there. */
-.window-sidebar-button { position: absolute; left: calc(var(--layout-sidebar) - var(--space-control) - theme(spacing.2)); }
+.sidebar-room[data-ready], .width-eases { transition: width var(--motion-normal) var(--motion-easing); }
+.sidebar-peek { top: var(--layout-topbar); }
+/* The edge that slides it in starts under the buttons, so it never takes their clicks. */
+.sidebar-edge { top: calc(var(--layout-topbar) + var(--space-header)); }
+/* The sidebar's button, Back and Forward, in one place whether the sidebar is open or put away. Put
+   away, they stand in the page's header, whose name moves over; a page without a header starts under them. */
+.sidebar-buttons { position: absolute; left: theme(spacing.2); top: 0; z-index: theme(zIndex.raised); }
+.shell-columns[data-ready] .beside-sidebar-buttons { transition: padding-left var(--motion-normal) var(--motion-easing); }
+.shell-columns[data-sidebar="away"] .beside-sidebar-buttons { padding-left: calc(3 * var(--space-control) + 2 * theme(spacing.1) + theme(spacing.4)); }
+/* A phone's width has room for Back alone beside the page's name and views; the app's name opens the sidebar. */
 @media (max-width: 639px) {
-  .window-brand { width: auto; }
-  .window-sidebar-button[data-pinned] { position: static; }
+  .shell-columns[data-sidebar="away"] .sidebar-buttons button:not(:nth-of-type(2)) { display: none; }
+  .shell-columns[data-sidebar="away"] .beside-sidebar-buttons { gap: theme(spacing.2); padding-left: calc(var(--space-control) + theme(spacing.4)); }
 }
+.shell-columns[data-sidebar="away"] main:not(:has(.beside-sidebar-buttons)) { padding-top: var(--space-header); }
+@media (prefers-reduced-motion: reduce) { .sidebar-room[data-ready], .shell-columns[data-ready] .beside-sidebar-buttons, .width-eases { transition: none; } }
 /* A column that takes the room left in its parent column and lets a part inside scroll. */
 .fill-column { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* A scroll that keeps out of the way: no bar until the pointer is on it, then a thin, light one. */
@@ -514,9 +520,9 @@ html[data-desktop] .min-h-screen { min-height: calc(100dvh - 44px); }
 .island-anchor { height: var(--layout-topbar); }
 .desktop-caption .island-anchor { height: 44px; }
 .desktop-tools button, .desktop-tools input, .desktop-tools a, .desktop-tools [role="button"] { app-region: no-drag; }
-/* Back and the sidebar button, as one block: on Windows a button alone in a drag bar wasn't clickable. */
+/* The name, a button while the sidebar is put away, as one block: on Windows a button alone in a drag bar wasn't clickable. */
 .desktop-tools .window-nav { app-region: no-drag; }
-/* In the caption, the name and Back stand over the sidebar and the page, as in the page's own bar. */
+/* In the caption, the name stands where it does in the page's own bar. */
 .desktop-caption .window-nav { margin-left: -12px; }
 
 /* The workspace stays still; only its individual content regions scroll. */

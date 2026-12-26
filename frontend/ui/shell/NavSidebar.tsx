@@ -26,6 +26,7 @@ import { t, tn } from "@/ui/strings";
 import { NAV_INTEGRATIONS, NAV_SECTIONS, NAV_TOP, type NavItem } from "./nav";
 import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
 import { AppMenu } from "./AppMenu";
+import { SidebarButtons } from "./WindowNav";
 
 // One highlight that glides to the row you chose.
 const ACTIVE_ROW = "nav-active";
@@ -196,7 +197,7 @@ export function NavSidebar({ counts, setup, search, today }: { today?: ReactNode
       className={`flex h-full w-sidebar shrink-0 flex-col border-r border-line-subtle ${pinned ? "" : `sidebar-peek fixed bottom-0 left-0 z-dialog bg-surface-desk ${ready ? "transition-transform duration-normal" : ""} ${peek ? "shadow-overlay" : "-translate-x-full"}`}`}
     >
       {/* Its first row is as tall as every page's header, so one line runs across the window. */}
-      {search ? <div className="flex h-header shrink-0 items-center border-b border-line-subtle px-2"><Collapsed.Provider value={collapsed}>{search}</Collapsed.Provider></div> : null}
+      <div className="flex h-header shrink-0 items-center border-b border-line-subtle px-2">{peek && !pinned ? <SidebarButtons peeking /> : null}<div className="ml-auto">{search}</div></div>
       <ul className="flex shrink-0 flex-col gap-px px-2 pb-4 pt-3">{today ? <li className="pb-2">{today}</li> : null}{NAV_TOP.filter((item) => !today || item.id !== "today").map(row)}<Collapsed.Provider value={collapsed}>{setup}</Collapsed.Provider></ul>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain category-scroll">
         <div className="flex min-h-full flex-col gap-4 px-2 pb-2">

@@ -24,7 +24,7 @@ test("MW-1 reply, reply all and forward open with the right people, subject and 
   await page.getByRole("button", { name: "Reply all" }).click();
   await expect(page.getByRole("combobox", { name: "Cc", exact: true })).toHaveValue(new RegExp(people.priya.address));
   await page.getByRole("button", { name: "Discard" }).click();
-  await page.getByRole("button", { name: "Forward" }).click();
+  await page.getByRole("button", { name: "Forward", exact: true }).click();
   // The latest message may itself be a reply, so "Fwd: Re: …", as other mail programs do.
   await expect(page.getByRole("textbox", { name: "Subject" })).toHaveValue(new RegExp(`^Fwd: (Re: )?${answers.long.subject}$`));
   await shot(page, "MW-1");
