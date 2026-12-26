@@ -97,10 +97,11 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   const tasks = (await post(request, "/api/queries/tasks.list")).tasks as { title: string }[];
   expect(tasks.map((task) => task.title)).toContain("Book the flight");
 
-  // An agent's own chat can only be opened.
+  // An agent's own chat can only be opened, on Agents › Work.
   await page.goto("/agents?tab=chats");
-  await row(page, "Mail agent").first().click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Open"]);
+  const agents = page.getByTestId("work-row").filter({ hasText: "Mail agent" }).first();
+  await agents.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
 });
 
 test("PC-11 The chat says who you're talking to, in the panel and on the full page", async ({ page, request }) => {
@@ -127,7 +128,7 @@ test("PC-11 The chat says who you're talking to, in the panel and on the full pa
 
   // Another agent's chat is that agent's.
   await page.goto("/agents?tab=chats");
-  await row(page, "Mail agent").first().click();
+  await page.getByTestId("work-row").filter({ hasText: "Mail agent" }).first().getByRole("button").click();
   await expect(dock.getByTestId("chat-agent")).toHaveText("Mail agent");
   // The title still opens the list.
   await dock.getByTestId("conversation-switcher").click();

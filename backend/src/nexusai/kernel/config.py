@@ -115,6 +115,7 @@ class AgentConfig:
     category_suggestion_min_threads: int
     max_recent_thread_messages: int
     max_thread_chars: int
+    max_attached_chars: int
     memory_max_chars: int
     triage_token_limit: int
     learn_emails: int

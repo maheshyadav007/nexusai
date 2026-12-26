@@ -295,6 +295,8 @@ class SessionView(BaseModel):
     messages: list[dict[str, Any]]
     active: bool
     compactions: list[SessionCompaction] = Field(default_factory=list)
+    # The task this chat is for, when an agent was given one: whose chat it is, and the way back.
+    task: int | None = None
 
 
 class ApprovalPreview(BaseModel):
@@ -961,9 +963,35 @@ class SetSessionContext(BaseModel):
     context: list[str] = Field(max_length=20)
 
 
+class AttachToSession(BaseModel):
+    """Adds to what waits in the chat's box, keeping what's there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=64)
+    # thread:12, document:u:3, room:4, link:https://… and so on.
+    refs: list[str] = Field(min_length=1, max_length=20)
+
+
 class ContextItem(BaseModel):
     ref: str
     label: str
+    # Who or where it's from: the sender, or the messenger. Empty where its name says it all.
+    detail: str = ""
+
+
+class ReadLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(max_length=2000, pattern=r"^https?://\S+$")
+
+
+class LinkRead(BaseModel):
+    """A web page put beside a message: its title, or why it couldn't be opened."""
+
+    url: str
+    title: str
+    problem: str | None = None
 
 
 class SessionContext(BaseModel):
@@ -2001,6 +2029,8 @@ class TeamTask(BaseModel):
     attempts: int = 0
     owner_session: str | None = None
     assigner_session: str | None = None
+    # The call that gave it, so a chat finds the task while that call still waits for its result.
+    tool_call: str | None = None
     created: str
     updated: str
     # A subagent: the agent gave this to itself, run as a new instance in a child session.
@@ -2855,6 +2885,7 @@ class QueuedMessage(BaseModel):
     id: int
     text: str
     created: str
+    attached: list[ContextItem] = Field(default_factory=list)
 
 
 class SessionQueue(BaseModel):

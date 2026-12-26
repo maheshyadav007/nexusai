@@ -214,7 +214,7 @@ export function SearchThread({ id }: { id: number }) {
 
 function DocumentHit({ row, words, list }: { row: DocumentRow; words: string; list: readonly PreviewSource[] }) {
   const sources = useOpenSource();
-  const actions = useDocumentActions(row, [], list);
+  const actions = useDocumentActions(row);
   return (
     <li data-testid="search-document">
       <ContextMenu items={actions}>

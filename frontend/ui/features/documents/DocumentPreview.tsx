@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { DocumentRow } from "@/ui/client/contracts.generated";
 import { documentUrl, useDocument, useDocumentReader, useDocuments, useReadAgain, useRemoveDocument, useUpdateDocument } from "@/ui/client/documents";
+import { useLeadName } from "@/ui/client/home";
+import { documentThing } from "@/ui/shell/things";
 import { AskAgent } from "@/ui/features/agent/AskAgent";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { useOpenSource } from "@/ui/features/sources/context";
@@ -26,15 +28,15 @@ import { DocumentViewer } from "./DocumentViewer";
 const NO_FOLDER = "none";
 
 /** What can be done to a document. The toolbar and the right-click menu read this one list. */
-export function useDocumentActions(row: DocumentRow, _folders: readonly string[] = [], list: readonly PreviewSource[] = []): MenuItem[] {
+export function useDocumentActions(row: DocumentRow): MenuItem[] {
   const sources = useOpenSource();
   const assistant = useAssistant();
+  const agent = useLeadName();
   const remove = useRemoveDocument();
   return [
-    { id: "open", label: t("menu.open"), onSelect: () => sources.open(documentSource(row.key), list) },
+    ...(row.risky ? [] : [{ id: "ask", label: t("files.menu.ask", { agent }), icon: "chat" as const, takesFocus: true, onSelect: () => assistant.add([documentThing(row)]) }]),
     ...(row.risky ? [] : [{ id: "download", label: t("documents.download"), onSelect: () => window.location.assign(documentUrl(row.key)) }]),
     ...(row.thread_id ? [{ id: "message", label: t("documents.openMessage"), onSelect: () => sources.openFull(mailSource(row.thread_id as number)) }] : []),
-    ...(row.risky ? [] : [{ id: "ask", label: t("menu.askAgent"), icon: "chat" as const, onSelect: () => assistant.start({ context: [`document:${row.key}`], title: row.name }) }]),
     ...(row.source === "upload" ? [{ id: "remove", label: t("documents.remove"), icon: "trash" as const, danger: true, onSelect: () => remove.mutate(row.key) }] : []),
   ];
 }

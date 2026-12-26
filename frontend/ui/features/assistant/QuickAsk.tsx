@@ -8,7 +8,11 @@ import type { CreateSession } from "@/ui/client/contracts.generated";
 import { leaveFirstMessage, useChatChoice, useCreateSession, useSaveChatChoice } from "@/ui/client/sessions";
 import { useAgentCards } from "@/ui/client/work";
 import { PreviewInApp } from "@/ui/features/sources/context";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached, type ModelChoice } from "./ChatControls";
+import type { Attached } from "@/ui/shell/things";
+import { DropPlace } from "@/ui/primitives/ThingTile";
+import { AttachedTiles, useAttaching } from "./Attaching";
+import { AttachMenu } from "./AttachMenu";
+import { ModelPicker, type ModelChoice } from "./ChatControls";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -63,9 +67,11 @@ export function QuickAsk() {
   const saveChoice = useSaveChatChoice();
   const setChoice = (picked: ModelChoice) => saveChoice.mutate(picked);
   const [attached, setAttached] = useState<readonly Attached[]>([]);
-  const reading = useAttachedReading(attached);
-  const attach = (items: readonly Attached[]) =>
-    setAttached((current) => [...current, ...items.filter((item) => !current.some((other) => other.ref === item.ref))]);
+  const attaching = useAttaching({
+    items: attached,
+    add: (items) => setAttached((current) => [...current, ...items]),
+    remove: (ref) => setAttached((current) => current.filter((item) => item.ref !== ref)),
+  });
   const [session, setSession] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -171,7 +177,7 @@ export function QuickAsk() {
 
   const send = () => {
     const message = quickMessage(text, selection);
-    if (!message || create.isPending || reading.size) return;
+    if (!message || create.isPending || attaching.waiting) return;
     const input = {
       ...(attached.length ? { context: attached.map((item) => item.ref) as CreateSession["context"] } : {}),
       ...(choice.model ? { model: choice.model } : {}),
@@ -252,6 +258,7 @@ export function QuickAsk() {
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the box exists to be typed into
             autoFocus
             disabled={create.isPending}
+            onPaste={attaching.onPaste}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -265,7 +272,7 @@ export function QuickAsk() {
           <Pressable
             type="submit"
             aria-label={t("sessions.send")}
-            disabled={create.isPending || !quickMessage(text, selection)}
+            disabled={create.isPending || attaching.waiting || !quickMessage(text, selection)}
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent-fill text-accent-fillOn transition-colors duration-fast hover:bg-accent-fillHover disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Icon name={create.isPending ? "loading" : "moveUp"} className={`h-4 w-4 ${create.isPending ? "animate-spin motion-reduce:animate-none" : ""}`} />
@@ -273,9 +280,10 @@ export function QuickAsk() {
         </form>
         {/* The chat's own second line: attach and the model, as in the panel (2026-12-02). */}
         <div className="flex flex-col gap-2 pb-3 pl-5 pr-4">
-          <AttachedChips items={attached} reading={reading} onRemove={(ref) => setAttached(attached.filter((item) => item.ref !== ref))} />
+          <AttachedTiles attaching={attaching} />
+          {attaching.over ? <DropPlace label={t("chat.attach.drop")} /> : null}
           <div className="flex items-center justify-between gap-2">
-            <AttachMenu onAttach={attach} />
+            <AttachMenu attaching={attaching} />
             <ModelPicker value={choice} onChange={setChoice} />
           </div>
         </div>
@@ -288,7 +296,7 @@ export function QuickAsk() {
     <PreviewInApp open={inApp}>
       {/* The window is see-through around the box. */}
       {/* The padding is the room for the box's shadow, all of it, or the window's edge cuts it off. */}
-      <div ref={root} className="flex min-h-screen flex-col justify-end px-6 pb-7 pt-3" onClickCapture={followLinks}>
+      <div ref={root} className="flex min-h-screen flex-col justify-end px-6 pb-7 pt-3" {...(session ? {} : attaching.drop)} onClickCapture={followLinks}>
         <section
           ref={box}
           aria-label={t("quick.title", { agent: lead })}

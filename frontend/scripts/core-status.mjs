@@ -1,6 +1,6 @@
 // Sets each row's status in docs/CORE_FEATURES.md and docs/CORE_FEATURES_BRIEF.md from the last run of
 // the core checks (test-results/core/results.json) and, for the few rows the main suite checks, its log.
-//   node scripts/core-status.mjs [test-results/main-suite.log]
+//   node scripts/core-status.mjs [test-results/logs/main.log]
 //
 // ✅ Confirmed: you looked at it in the app (or on the real account) and said it's right. Set by hand, kept.
 // ☑️ Verified: its automated check passes.

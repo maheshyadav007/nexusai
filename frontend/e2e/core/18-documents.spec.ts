@@ -242,3 +242,46 @@ test("DC-9 with reduced motion nothing grows or slides", async ({ page }) => {
   expect(new Set(await page.evaluate(() => (window as unknown as { places: string[] }).places)).size).toBe(1);
   await shot(page, "DC-9");
 });
+
+test("DC-10 tick several files, then drag them to Posty, ask about them or move them together", async ({ page, request }) => {
+  await post(request, "/api/commands/documents.saveFolders", { folders: ["Vendors"] });
+  await open(page);
+  const run = Date.now();
+  const [alpha, beta, gamma] = [`Alpha ${run}`, `Beta ${run}`, `Gamma ${run}`] as const;
+  for (const name of [alpha, beta, gamma]) await upload(page, `${name}.txt`, `${name} words`);
+  const box = (name: string) => row(page, name).getByRole("checkbox");
+  await expect(box(alpha), "at rest a row is only its words").toBeHidden();
+  await row(page, gamma).hover();
+  await box(gamma).click();
+  // Shift takes every one between.
+  await box(alpha).click({ modifiers: ["Shift"] });
+  const bar = page.getByRole("toolbar", { name: "Selected documents" });
+  await expect(bar).toContainText("3 selected");
+  await shot(page, "DC-10");
+  const from = (await row(page, beta).boundingBox())!;
+  const pill = (await page.getByTestId("assistant-pill").boundingBox())!;
+  await page.mouse.move(from.x + 80, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(pill.x + 20, pill.y + 10, { steps: 10 });
+  const dock = page.getByTestId("assistant-dock");
+  await expect(dock).toBeVisible();
+  const to = (await dock.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(dock.getByTestId("context-chip")).toHaveCount(3);
+  await shot(page, "DC-10-asked");
+
+  // The same from the menu on any ticked one, and it adds nothing twice.
+  let menu = await menuOf(page, row(page, beta));
+  await expect(menu.getByRole("menuitem")).toHaveText(["Ask Posty", "Move to folder"]);
+  await menu.getByRole("menuitem", { name: "Ask Posty" }).click();
+  await expect(dock.getByTestId("context-chip")).toHaveCount(3);
+  await bar.getByRole("button", { name: "Move to folder" }).click();
+  await page.getByRole("menu").getByText("Vendors", { exact: true }).click();
+  await expect(page.getByText("3 documents moved to Vendors", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => ((await list(request, String(run))) as { folder?: string | null }[]).filter((file) => file.folder).length).toBe(0);
+  await page.keyboard.press("Escape");
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByRole("heading", { name: "Documents" })).toBeVisible();
+});

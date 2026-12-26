@@ -1,5 +1,6 @@
 import os
 import shutil
+import sys
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -17,8 +18,9 @@ TEMPLATE_KEY = "0" * 64
 
 
 def pytest_xdist_auto_num_workers() -> int:
-    """For `pytest -n auto`: tests mostly wait for the app, so two fit on each processor."""
-    return 2 * (os.cpu_count() or 1)
+    """For `pytest -n auto`: tests mostly wait for the app, so two fit on each processor. On Windows
+    opening the app keeps the processor busy, and two on each are slower than one."""
+    return (1 if sys.platform == "win32" else 2) * (os.cpu_count() or 1)
 
 
 @pytest.fixture(scope="session")

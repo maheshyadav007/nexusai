@@ -73,7 +73,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   const format = useShortDate();
   const unread = thread.unread_count > 0;
   const why = useWhy(thread);
-  const actions = useThreadActions(thread, href, why.hidden, from);
+  const actions = useThreadActions(thread, why.hidden, from);
   const moveWithUndo = useMoveWithUndo();
   const setRead = useSetRead();
   const shift = useRef(false);
@@ -83,7 +83,7 @@ export function ThreadRowView({ thread, excerpt, href, active = false, highlight
   return (
     <ContextMenu items={actions}>
     <div className="group relative mx-2">
-    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
+    <Link href={href ?? `/mail/all/${thread.id}`} draggable onDragStart={(event) => startDrag(event, (picked?.has(thread.id) ? [...picked.values()] : [thread]).map((row) => ({ id: row.id, subject: row.subject, sender_name: row.sender_name ?? null, category: row.category ?? null, category_source: row.category_source ?? null, why: row.why ?? null })))} aria-current={active ? "page" : undefined} className={`focus-ring flex items-start gap-2 rounded-md p-2 transition-colors duration-fast ${active || pick?.checked ? "bg-selected" : "group-hover:bg-hover"}`}>
       <span aria-hidden className={`mt-1 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-accent-default" : ""} ${pick ? (pick.selecting ? "invisible" : "group-hover:invisible group-focus-within:invisible") : ""}`} />
       <span className="flex min-w-0 flex-1 flex-col gap-px">
         {/* Two lines (2026-12-14): what it's about, then who, as a reader scans; the body's first

@@ -239,7 +239,7 @@ test("files can be attached from the box, and the chat carries them", async ({ p
   await page.getByTestId("attach").click();
   await page.getByTestId("attach-input").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Plain words") });
   await page.keyboard.press("Escape");
-  await expect(page.getByTestId("context-chip")).toContainText("notes.txt");
+  await expect(page.getByTestId("context-chip")).toContainText("notes");
   await expect(page.getByTestId("context-chip")).not.toContainText("Reading");
   await say(page, "Hello attached");
   await expect(page.getByTestId("agent-message")).toContainText("Hello from");
@@ -272,24 +272,23 @@ test("a reminder asked for is set, and shows as a card that links to it", async 
   await expect(page.getByTestId("todo").filter({ hasText: "Call the vendor" }).getByRole("button", { name: /^Keep/ })).toHaveCount(0);
 });
 
-test("a hand-over is one quiet line that opens to what it's doing", async ({ page }) => {
+test("a hand-over is one quiet line that opens that agent's chat, with a way back", async ({ page }) => {
   await openFresh(page);
   await say(page, "hand the filing over");
-  const line = page.getByTestId("handoff-card");
+  const line = page.getByTestId("work");
   await expect(line).toContainText("Mail agent");
   await expect(line).toContainText("File last week's PLM mail under PLM");
-  await expect(line).not.toHaveAttribute("data-state", "refused");
-  // Opened once the reply has finished, so the settled message keeps it open.
   await expect(page.getByTestId("session-status")).toContainText("Done");
-  await line.getByRole("button", { expanded: false }).click();
-  // What happened to it, one line each, with no task number and no inside details: those are
-  // in the agent's own chat (2026-11-29).
-  await expect(line.getByTestId("handoff-history")).toContainText("Handed over");
   await expect(line).not.toContainText(/#\d+/);
-  await expect(line.getByRole("button", { name: "Open the run" })).toBeVisible();
-  // No "Closed" line under the chat: the row says where the task is.
-  await expect(page.getByTestId("chat-closed")).toHaveCount(0);
   await noViolations(page);
+  // A click goes into that agent's chat; back goes up to this one.
+  const here = page.url();
+  await line.getByRole("button").click();
+  await expect(page.getByTestId("chat-agent")).toHaveText("Mail agent");
+  await expect(page.getByTestId("work-said").first()).toContainText("File last week's PLM mail under PLM");
+  await noViolations(page);
+  await page.getByTestId("work-back").click();
+  await expect(page).toHaveURL(here);
 });
 
 test("sending mail shows the mail itself, and nothing goes without a yes", async ({ page }) => {
@@ -422,15 +421,14 @@ test("agents' chats live on the Agents page, not in Sessions, and the picker lea
   await page.request.post("/api/commands/session.create", { data: { title: own } });
   await page.goto("/agent/sessions");
   await expect(page.getByTestId("session-row").filter({ hasText: own })).toBeVisible();
-  await expect(page.getByTestId("agent-chats")).toHaveCount(0);
   await expect(page.getByTestId("session-row").filter({ hasText: "Mail agent" })).toHaveCount(0);
   await noViolations(page);
   // The Mail agent's own chat is always there, on the Agents page's tab.
   await page.goto("/agents?tab=chats");
-  await expect(page.getByTestId("agent-chats").getByTestId("session-row").filter({ hasText: "Mail agent" })).toBeVisible();
+  await expect(page.getByTestId("work-list").getByTestId("work-row").filter({ hasText: "Mail agent" }).first()).toBeVisible();
   await noViolations(page);
   // The chat's picker offers the person's own chats and a way to the rest.
-  await page.getByTestId("assistant-pill").click();
+  await page.getByTestId("assistant-pill").or(page.getByTestId("assistant-dock")).first().click();
   const dock = page.getByTestId("assistant-dock");
   await dock.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(dock.getByTestId("conversation-switcher")).toContainText("New chat");
@@ -448,14 +446,12 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
   const subject = unique("Live trigger");
   await page.request.post(CONTROL, { data: { subject, body: "Please review." } });
   const message = page.getByTestId("user-message").filter({ hasText: subject });
-  // The Mail agent's chat is locked until the person chooses to write in it.
   await expect(message).toContainText("Triage it.", { timeout: 20_000 });
   await expect(message.getByTestId("message-origin")).toContainText("From new mail");
   await expect(page.getByTestId("triage-card").last()).toBeVisible();
   await noViolations(page);
-  // It stays locked: writing here by mistake would change the agent's later runs.
-  await expect(page.getByRole("button", { name: "Still proceed" })).toBeDisabled();
-  await expect(page.getByRole("textbox", { name: "Message the agent" })).toBeDisabled();
+  // An agent's chat is its own: what's written there goes to it (2026-12-26, no lock any more).
+  await expect(page.getByRole("textbox", { name: "Message the agent" })).toHaveAttribute("placeholder", "Message Mail agent");
 });
 
 test("Today leads with the day; the app speaks there only when something of its own needs fixing", async ({ page }) => {
@@ -657,4 +653,26 @@ test("the chat sits attached on the right, beside the page, and keeps the conver
   await expect(page.getByTestId("assistant-dock")).toHaveAttribute("data-pinned", "true");
   await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toHaveText(title ?? "");
   await page.getByRole("button", { name: "Minimize" }).click();
+});
+
+test("a chat opened just as its answer ends shows the answer", async ({ page }) => {
+  await openFresh(page);
+  await say(page, "Say hello");
+  const answer = page.getByTestId("agent-message").last();
+  await expect(answer).toContainText("Hello from gpt-best");
+  // Read while the run was still open, so without its answer, and over by the time it's joined.
+  let early = true;
+  await page.route("**/api/queries/session.get", async (route) => {
+    const response = await route.fetch();
+    const view = await response.json();
+    if (early) Object.assign(view, { active: true, messages: view.messages.filter((message: { role: string }) => message.role === "user") });
+    await route.fulfill({ response, json: view });
+  });
+  await page.route("**/api/sessions/chat/*/stream", async (route) => {
+    early = false;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByTestId("user-message")).toContainText("Say hello");
+  await expect(answer).toContainText("Hello from gpt-best");
 });

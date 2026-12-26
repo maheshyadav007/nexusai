@@ -19,7 +19,8 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => { const at = args.indexOf(`--${name}`); return at < 0 ? fallback : args[at + 1]; };
 const channel = option('channel', 'pilot');
 const uv = process.env.NEXUSAI_UV || 'uv';
-let backendChecked = false;
+// The source this process has already checked and packed into resources/ (it names the commit).
+let prepared = null;
 let managedVersions = false;
 
 function run(command, arguments_, options = {}) {
@@ -95,36 +96,22 @@ function artifactDirectory(config, version = config.version) {
   return path.join(work, 'artifacts', config.acceptanceProbe ? 'acceptance' : config.ciProbe ? 'ci' : config.signing.enabled ? 'signed' : 'unsigned', version);
 }
 
-async function build(config) {
-  windows(); doctor(config);
-  await run(process.execPath, ['--test', ...fs.readdirSync(path.join(__dirname, 'tests')).filter(name => name.endsWith('.test.cjs')).map(name => path.join(__dirname, 'tests', name))]);
-  const dirty = capture('git', ['status', '--porcelain', '--untracked-files=normal', '--', 'frontend', 'backend', 'desktop', 'scripts/desktop.ps1', 'desktop.cmd']);
-  if (dirty) throw new Error('Commit the application and release tooling before building. Machine-local ignored configuration is allowed.');
-  const explicitVersion = managedVersions ? config.version : option('version', null);
-  let version = explicitVersion || config.version;
-  if (!explicitVersion && fs.existsSync(path.join(artifactDirectory(config, version), 'release.json'))) {
-    const parts = version.split('.').map(Number); parts[2] += 1; version = parts.join('.');
-  }
-  lib.validateConfig({ ...config, version });
-  const output = artifactDirectory(config, version);
-  if (fs.existsSync(path.join(output, 'release.json'))) throw new Error(`Version ${version} already exists locally. Choose a new version; use publish to upload an existing build.`);
+// Checks the source and packs the app's parts: Python with the backend, Node, the integrations and the web app.
+async function prepareResources(resources) {
   const buildRoot = path.join(work, 'build');
-  const resources = path.join(__dirname, 'resources');
   await fsp.rm(buildRoot, { recursive: true, force: true });
   await fsp.rm(resources, { recursive: true, force: true });
-  await fsp.rm(output, { recursive: true, force: true });
   await fsp.mkdir(resources, { recursive: true });
-  const deployment = config.companyEnvFile ? await fsp.readFile(config.companyEnvFile, 'utf8') : '';
-  await fsp.writeFile(path.join(resources, 'deployment.env'), profiles.deploymentDefaults(deployment, config.embedCredentials === true));
   await snapshot(buildRoot);
   const backendRoot = path.join(buildRoot, 'backend');
   const frontendRoot = path.join(buildRoot, 'frontend');
   await run(uv, ['python', 'install', pins.python, '--no-bin', '--no-registry']);
   const sourcePython = capture(uv, ['python', 'find', '--managed-python', pins.python]);
-  if (!backendChecked) {
-  await run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', 'tests/test_desktop.py', 'tests/test_home.py', 'tests/test_agent_sessions.py', 'tests/test_api.py', 'tests/test_scheduler_timezone.py', 'tests/test_email_reliability.py', 'tests/test_agent_work.py', 'tests/test_cockpit.py', 'tests/test_network_trust.py'], { cwd: backendRoot });
-    backendChecked = true;
-  } else console.log('Backend checks already passed for this source in this build process.');
+  const backendTests = ['test_desktop', 'test_home', 'test_agent_sessions', 'test_api', 'test_scheduler_timezone', 'test_email_reliability', 'test_agent_work', 'test_cockpit', 'test_network_trust'].map(name => `tests/${name}.py`);
+  const pytest = (...options) => run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', '-o', 'faulthandler_timeout=300', ...options, ...backendTests], { cwd: backendRoot });
+  await pytest('-n', 'auto', '-m', 'not commands and not speed');
+  // While the others run, PowerShell takes up to minutes to start on Windows, so tests that run a command go alone.
+  await pytest('-m', 'commands');
   const pythonRoot = path.join(resources, 'python');
   await fsp.cp(path.dirname(sourcePython), pythonRoot, { recursive: true, dereference: true });
   const python = path.join(pythonRoot, 'python.exe');
@@ -162,6 +149,33 @@ async function build(config) {
   if (!fs.existsSync(path.join(frontResources, 'server.js'))) throw new Error('Unexpected Next.js standalone layout: server.js is missing.');
   await fsp.cp(path.join(frontendRoot, '.next', 'static'), path.join(frontResources, '.next', 'static'), { recursive: true });
   if (fs.existsSync(path.join(frontendRoot, 'public'))) await fsp.cp(path.join(frontendRoot, 'public'), path.join(frontResources, 'public'), { recursive: true });
+}
+
+async function build(config) {
+  windows(); doctor(config);
+  await run(process.execPath, ['--test', ...fs.readdirSync(path.join(__dirname, 'tests')).filter(name => name.endsWith('.test.cjs')).map(name => path.join(__dirname, 'tests', name))]);
+  const dirty = capture('git', ['status', '--porcelain', '--untracked-files=normal', '--', 'frontend', 'backend', 'desktop', 'scripts/desktop.ps1', 'desktop.cmd']);
+  if (dirty) throw new Error('Commit the application and release tooling before building. Machine-local ignored configuration is allowed.');
+  const explicitVersion = managedVersions ? config.version : option('version', null);
+  let version = explicitVersion || config.version;
+  if (!explicitVersion && fs.existsSync(path.join(artifactDirectory(config, version), 'release.json'))) {
+    const parts = version.split('.').map(Number); parts[2] += 1; version = parts.join('.');
+  }
+  lib.validateConfig({ ...config, version });
+  const output = artifactDirectory(config, version);
+  if (fs.existsSync(path.join(output, 'release.json'))) throw new Error(`Version ${version} already exists locally. Choose a new version; use publish to upload an existing build.`);
+  const resources = path.join(__dirname, 'resources');
+  const commit = capture('git', ['rev-parse', 'HEAD']);
+  await fsp.rm(output, { recursive: true, force: true });
+  const deployment = config.companyEnvFile ? await fsp.readFile(config.companyEnvFile, 'utf8') : '';
+  // Nothing in the app's parts depends on the version, so a second version of the same source reuses them.
+  if (prepared === commit) console.log('This source is already checked and built in this process: only its installer is made again.');
+  else {
+    prepared = null;
+    await prepareResources(resources);
+    prepared = commit;
+  }
+  await fsp.writeFile(path.join(resources, 'deployment.env'), profiles.deploymentDefaults(deployment, config.embedCredentials === true));
   const signed = config.signing.enabled;
   const productName = config.ciProbe ? 'NexusAI CI' : signed ? 'NexusAI' : 'NexusAI Beta';
   const runtime = { appId: config.ciProbe ? 'com.nexusai.ci' : signed ? 'com.nexusai.desktop' : 'com.nexusai.pilot',
@@ -178,6 +192,8 @@ async function build(config) {
   const builderConfig = path.join(work, 'builder.json');
   await fsp.writeFile(builderConfig, JSON.stringify(builder, null, 2));
   const signingEnv = { ...process.env, CSC_IDENTITY_AUTO_DISCOVERY: signed ? 'true' : 'false' };
+  // Test installers are never handed out, so they are packed quickly rather than small.
+  if (config.ciProbe || config.acceptanceProbe) signingEnv.ELECTRON_BUILDER_COMPRESSION_LEVEL = '1';
   if (signed && !signingEnv.CSC_KEY_PASSWORD) signingEnv.CSC_KEY_PASSWORD = await ssh.secret('Code-signing certificate password');
   await withInstallerTemplates(path.join(__dirname, 'node_modules/app-builder-lib/templates/nsis'), () =>
     run(process.execPath, [path.join(__dirname, 'node_modules/electron-builder/out/cli/cli.js'),
@@ -192,7 +208,7 @@ async function build(config) {
     files.push({ name, size: (await fsp.stat(file)).size, sha256: await lib.sha256(file) });
   }
   const manifest = { schemaVersion: 1, version, signed, ciProbe: runtime.ciProbe, acceptanceProbe: runtime.acceptanceProbe, appId: runtime.appId, productName,
-    sourceCommit: capture('git', ['rev-parse', 'HEAD']), updateBaseUrl: runtime.updateBaseUrl,
+    sourceCommit: commit, updateBaseUrl: runtime.updateBaseUrl,
     toolchain: { ...pins, electron: require('./package.json').devDependencies.electron }, files };
   if (runtime.updateBaseUrl) {
     const metadata = lib.makeChannelMetadata(await fsp.readFile(path.join(output, 'latest.yml'), 'utf8'), version, files);

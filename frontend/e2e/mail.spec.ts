@@ -261,7 +261,7 @@ test("right-clicking a conversation offers what can be done to it", async ({ pag
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.getByRole("link").click({ button: "right" });
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Open" })).toBeVisible();
+  await expect(menu.getByRole("menuitem").first()).toHaveText(/^Ask /);
   // A menu floats outside the page's landmarks by nature, so it's checked on its own.
   const { violations } = await new AxeBuilder({ page }).include('[role="menu"]').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);

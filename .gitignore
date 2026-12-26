@@ -3,6 +3,7 @@ node_modules/
 .next/
 .next-test/
 .next-e2e/
+.next-core/
 .next-messages/
 .next-messages-e2e/
 out/

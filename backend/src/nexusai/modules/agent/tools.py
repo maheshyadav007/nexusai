@@ -284,11 +284,17 @@ def person_asked_for(ctx: Context, session: str, pieces: list[str]) -> bool:
     if not wanted:
         return False
     rows = ctx.bus.db.fetch_all(
-        "SELECT text FROM agent_turns WHERE session = ? AND origin = 'person'"
+        "SELECT text, items FROM agent_turns WHERE session = ? AND origin = 'person'"
         " ORDER BY id DESC LIMIT 1",
         (session,),
     )
-    said = _words(str(rows[0]["text"])) if rows else ""
+    # A link they put beside the message is theirs too.
+    links = [
+        item["ref"].removeprefix("link:")
+        for item in (json.loads(rows[0]["items"]) if rows else [])
+        if item["ref"].startswith("link:")
+    ]
+    said = _words(" ".join([str(rows[0]["text"]), *links])) if rows else ""
     return bool(said) and all(piece in said for piece in wanted)
 
 
@@ -1950,6 +1956,12 @@ def allowed_for(agent: str, origin: str, has_email: bool) -> frozenset[str] | No
     if origin == team.TASK_ORIGIN:
         allowed |= {"update_mail"}
     return allowed - {"record_triage", "record_groups"}
+
+
+def for_task_chat(agent: str) -> frozenset[str] | None:
+    """The person writing to an agent about its task: what the task may use, and it may ask."""
+    typed, task = allowed_for(agent, "person", False), allowed_for(agent, team.TASK_ORIGIN, False)
+    return None if typed is None or task is None else typed | task
 
 
 def _plain_words(text: str) -> str:

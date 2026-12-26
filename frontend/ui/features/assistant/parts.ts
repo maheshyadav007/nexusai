@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import type { SourceRef } from "@/ui/client/contracts.generated";
+import type { Attached } from "@/ui/shell/things";
 import { plainText } from "../../client/plainText";
 
 export interface ToolPart {
@@ -135,6 +136,8 @@ export interface Versions {
 }
 
 interface TurnFacts {
+  /** What went with the person's message. */
+  attached?: readonly Attached[];
   turn?: number;
   feedback?: "up" | "down" | null;
   versions?: Versions | null;

@@ -9,6 +9,7 @@ import { PreparedMessageCard } from "@/ui/features/planner/TaskParts";
 import { RoutineProposals } from "@/ui/features/agent/RoutineProposals";
 import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, query } from "@/ui/client/api";
@@ -16,14 +17,13 @@ import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { getChatDraft, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
-import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSetContext, useTeamTasks } from "@/ui/client/work";
+import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
+import { useChannel, useCompactSession, useDismissChannel, useSessionContext, usePrepared, useSetContext } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { WavyDivider } from "@/ui/primitives/WavyDivider";
-import { MarkLine } from "@/ui/primitives/Divider";
 import type { MenuItem } from "@/ui/primitives/Menu";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
@@ -40,21 +40,25 @@ import type { AskedQuestion } from "./questions";
 import { PreferenceLine } from "./PreferenceLine";
 import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
-import { HandoffCard, TeamWorkingLine } from "./Handoff";
-import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attached } from "./ChatControls";
+import { NeedsAnswer, Returned, Said, useAgentCard, useChatTask, WorkLines } from "./Work";
+import { placeTalk } from "./workTalk";
+import type { Attached } from "@/ui/shell/things";
+import { useFocusOnAdd } from "./useFocusOnAdd";
+import { SentTiles, useAttaching } from "./Attaching";
+import { ModelPicker } from "./ChatControls";
 import { useNewChatIfAny } from "./newChat";
 import { Composer, type ScreenAction } from "./Composer";
 import { QueuedMessages } from "./QueuedMessages";
 import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
-import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
+import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type Shown, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
 import { askAbout, NewLine, placeRoomMessages, type OpenAt, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
 import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
 import { isWaiting, placeWakeUps } from "./placeWakeUps";
-import type { ShownMessage, WakeUp } from "@/ui/client/contracts.generated";
+import type { ShownMessage, TeamMessage, WakeUp } from "@/ui/client/contracts.generated";
 
 // What propose_task answers in a chat that shows the task as a card (backend agent/task_setup.py).
 const SET_UP_HERE = /^(Saved \[task:|Started\.|Not set up yet\.)/;
@@ -157,36 +161,19 @@ function MessageTime({ value }: { value: string | null }) {
   return value ? <time dateTime={value} className="text-sm tabular-nums text-ink-muted">{format(value)}</time> : null;
 }
 
-// The giver's wake-up line is saved as "Mail agent reported task 6" (triggers.py); it reads in
-// words here, with no task number: the hand-over's row above says which task (2026-11-29).
-const WAKE = /^(.*) (reported|asked about) task \d+$/;
-const WAKE_STATE = /^Task \d+ for (.*) is (\w+)$/;
-function inWords(text: string): string {
-  const found = WAKE.exec(text);
-  if (found) return t(found[2] === "reported" ? "handoff.wake.reported" : "handoff.wake.asked", { agent: found[1]! });
-  const state = WAKE_STATE.exec(text);
-  if (state) return t(state[2] === "failed" ? "handoff.wake.stopped" : state[2] === "blocked" ? "handoff.wake.paused" : "handoff.wake.update", { agent: state[1]! });
-  return text;
-}
-
 /** What a person wrote: the person's own on the right; in a messenger room, everyone else's on the
  *  left under their name, with the same bubble and the same actions (2026-12-06). */
-function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions }: { verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string) => void; note?: string; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
+function UserMessage({ message, onEdit, note, side = "right", name, extra, namesMe = false, persistentTime = false, verifiedMentions, full = false }: { full?: boolean; verifiedMentions?: readonly { source_person_id: string; display_name?: string }[]; persistentTime?: boolean; message: UIMessage; onEdit?: (text: string, attached: readonly Attached[]) => void; note?: React.ReactNode; side?: "right" | "left"; name?: string; extra?: React.ReactNode; namesMe?: boolean }) {
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
-  const { origin } = factsOf(message);
+  const { origin, attached = [] } = factsOf(message);
   const source = origin ? ORIGIN_LABEL[origin] : undefined;
-  // Work handed out came back: the giver's wake-up is a quiet divider, not words the person typed.
-  if (origin === "task-report") {
-    return (
-      <div data-testid="team-report-divider">
-        <MarkLine icon="agent" label={inWords(text)} end={<MessageTime value={timeOf(message)} />} />
-      </div>
-    );
-  }
+  // Work handed out came back: the giver's wake-up isn't words the person typed.
+  if (origin === "task-report") return <Returned text={text} full={full} />;
   return (
     <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
+      <SentTiles items={attached} />
       {/* Yours in the accent's fill, theirs on raised paper, and one that names you edged in wax,
           so who said what reads at a glance (2026-12-08). */}
       <div data-names-me={namesMe || undefined} className={`max-w-full whitespace-pre-wrap break-words rounded-sm px-3 py-2 text-md ${side === "left" ? `bg-surface-card text-ink-primary ${namesMe ? "border-l-2 border-l-seal-wax" : ""}` : "bg-accent-fill text-accent-fillOn"}`}>
@@ -194,11 +181,11 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
         {verifiedMentions ? inlineMentions(rest, verifiedMentions).map((part, at) => part.userId ? <mark key={at} data-mention-id={part.userId} title={part.userId} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text) : splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
       </div>
       {source ? <p data-testid="message-origin" className="text-sm text-ink-muted">{t(source)}</p> : null}
-      {note ? <p data-testid="message-note" className="text-sm text-ink-muted">{note}</p> : null}
+      {note ? <p data-testid="message-note" className="flex items-center gap-1 text-sm text-ink-muted">{note}</p> : null}
       <div className={`flex items-center gap-1 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100 ${persistentTime ? "" : "opacity-0"}`}>
         <MessageTime value={timeOf(message)} />
         <CopyAction text={text} label={t("chat.copy")} />
-        {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text)}>
+        {onEdit ? <ActionButton label={t("chat.edit")} onClick={() => onEdit(text, attached)}>
           <Icon name="edit" className="h-3 w-3" />
         </ActionButton> : null}
         {extra}
@@ -302,7 +289,12 @@ function Byline({ agent }: { agent: string }) {
   );
 }
 
-function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent }: { roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
+const assignAt = (blocks: readonly Shown[], at: number): ToolPart | null => {
+  const block = blocks[at];
+  return block?.kind === "card" && toolName(block.part) === "team_assign" ? block.part : null;
+};
+
+function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent, full }: { full: boolean; roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
   const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
@@ -326,7 +318,7 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     <ContextMenu items={settled ? menu : []}>
     <article data-testid="agent-message" className="group flex flex-col gap-3">
       {agent && ownAgent && agent !== ownAgent ? <Byline agent={agent} /> : null}
-      {merged.map((block) => {
+      {merged.map((block, index) => {
         if (block.kind === "text") return <Markdown key={block.key} text={block.text} sources={sources} />;
         if (block.kind === "trace") return <ThinkingTrace key={block.key} steps={block.steps} running={running && isLast && block.key === blocks[blocks.length - 1]?.key} />;
         if (block.kind === "results") {
@@ -341,7 +333,13 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
         if (name === "ask_user") return <QuestionPart key={block.key} part={part} session={session} />;
         if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
         if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;
-        if (name === "team_assign") return <HandoffCard key={block.key} part={part} />;
+        if (name === "team_assign") {
+          // Work handed out together is one group of lines, drawn by its first.
+          if (assignAt(merged, index - 1)) return null;
+          const parts: ToolPart[] = [];
+          for (let at = index, next = assignAt(merged, at); next; at += 1, next = assignAt(merged, at)) parts.push(next);
+          return <WorkLines key={block.key} parts={parts} chat={session} full={full} />;
+        }
         // Saved or suggested, it's a line; still waiting for a yes, it falls through to the approval card.
         if (name === "write_memory" && savedPreference(part.output)) return <PreferenceLine key={block.key} part={part} />;
         if (installedName(part)) return <InstallCard key={block.key} part={part} />;
@@ -412,26 +410,30 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
   );
 }
 
-// A task handed out that isn't finished: still with its owner, or waiting on an answer.
-const OPEN_TASK: readonly string[] = ["queued", "working", "input_required"];
+/** Says when there's no run to join after all, so what it left behind can be fetched. */
+class ChatTransport extends DefaultChatTransport<UIMessage> {
+  onEnded: () => void = () => {};
+  override async reconnectToStream(options: Parameters<DefaultChatTransport<UIMessage>["reconnectToStream"]>[0]) {
+    const stream = await super.reconnectToStream(options);
+    if (!stream) this.onEnded();
+    return stream;
+  }
+}
 
 /** The one conversation view: the dock, the session page and setup all use it. */
 export function ChatView({ id, initial, active, footer, full = false, autoFocus = false, at }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean; at?: OpenAt }) {
-  const [acknowledged, setAcknowledged] = useChatDraft(`managed-warning:${id}`, false);
-  const openTasks = useTeamTasks(true).data?.tasks ?? [];
-  const handedOut = openTasks.filter((task) => task.assigner_session === id && OPEN_TASK.includes(task.state));
   const transport = useMemo(
     () =>
-      new DefaultChatTransport<UIMessage>({
+      new ChatTransport({
         api: "/api/sessions/chat",
         // The backend keeps the history, so it only needs what was just typed.
         prepareSendMessagesRequest: ({ messages, trigger }) => {
           const last = messages[messages.length - 1];
           const text = last?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") ?? "";
-          return { body: { id, text, acknowledge_managed: acknowledged, ...(trigger === "regenerate-message" ? { retry: true } : {}) } };
+          return { body: { id, text, acknowledge_managed: true, ...(trigger === "regenerate-message" ? { retry: true } : {}) } };
         },
       }),
-    [id, acknowledged],
+    [id],
   );
   const chat = useChat({ id, transport, messages: initial, resume: active });
   const { sendMessage, setMessages, regenerate, resumeStream, messages, status } = chat;
@@ -444,20 +446,36 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   // A room's chat: the room's own messages show in it, with Posty's turns among them.
   const room = session.data?.session.room ?? 0;
   const roomLines = useRoomLines(room, at?.message ?? null);
-  const managed = isManagedSession(session.data?.session);
+  // An agent's own chat. What's written here goes to that agent, whoever gave it the work.
+  const work = useChatTask(id);
+  const managed = isManagedSession(session.data?.session) || Boolean(work);
+  // An agent at work on a task is written to like Posty, so things go beside that too.
+  const takesThings = !managed || Boolean(work);
+  const cardOf = useAgentCard();
+  const giver = work && work.task.assigner !== "person" ? cardOf(work.task.assigner)?.name : undefined;
+  const talk = useMemo(() => (work ? placeTalk(work.messages, messages.map((message) => ({ role: message.role, origin: factsOf(message).origin, time: timeOf(message), text: textOf(message) })), work.task.owner) : null), [work, messages]);
+  const said = (list: readonly TeamMessage[] | undefined) => (work ? (list ?? []).map((message) => <Said key={`said-${message.id}`} message={message} owner={work.task.owner} />) : null);
+  const asks = work?.task.state === "input_required";
   const format = useDateTime();
   const setModel = useSetSessionModel();
   const chooseVersion = useChooseVersion();
   const context = useSessionContext(id);
   const setContext = useSetContext();
-  const attached: readonly Attached[] = context.data?.items ?? [];
-  const reading = useAttachedReading(attached);
+  const attach = useAttach();
+  const client = useQueryClient();
+  const toast = useToast();
+  const attaching = useAttaching({
+    items: context.data?.items ?? [],
+    add: (items) => attach.mutate({ id, refs: items.map((item) => item.ref) }, { onError: (error) => toast({ title: error.message, tone: "danger" }) }),
+    remove: (ref) => setContext.mutate({ id, context: (context.data?.items ?? []).map((item) => item.ref).filter((other) => other !== ref) }),
+  });
   const editor = useRef<HTMLTextAreaElement>(null);
   const answer = useAnswerSession();
   const approvals = useApprovals();
   const [text, setText] = useChatDraft(id, "");
   // Words put in this chat's box from elsewhere, such as a routine card's Change.
   const filled = useAssistantIfAny()?.draftRevision;
+  useFocusOnAdd(editor);
   useEffect(() => {
     const saved = getChatDraft(id);
     if (filled && typeof saved === "string" && saved !== text) setText(saved);
@@ -479,21 +497,30 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const anchorNext = useRef(false);
   const [anchored, setAnchored] = useState<string | null>(null);
 
+  // What was in the box goes with the message, and the box is empty for the next one.
+  const boxKey = useMemo(() => ["session-context", id], [id]);
   const say = (words: string) => {
     anchorNext.current = true;
-    void sendMessage({ text: words, metadata: { time: new Date().toISOString() } });
+    void sendMessage({ text: words, metadata: { time: new Date().toISOString(), attached: attaching.items } });
+    client.setQueryData(boxKey, { items: [] });
   };
   useEffect(() => {
     // useChat stops the chat when an effect is cleaned up, which React's checks do once on mount.
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
       const first = takeFirstMessage(id);
-      if (first) {
-        anchorNext.current = true;
-        void sendMessage({ text: first, metadata: { time: new Date().toISOString() } });
-      }
+      if (!first) return;
+      anchorNext.current = true;
+      const box = await client.ensureQueryData({ queryKey: boxKey, queryFn: () => query("session.context", { id }) }).catch(() => ({ items: [] }));
+      void sendMessage({ text: first, metadata: { time: new Date().toISOString(), attached: box.items } });
+      client.setQueryData(boxKey, { items: [] });
     }, 0);
     return () => clearTimeout(timer);
-  }, [id, sendMessage]);
+  }, [id, sendMessage, client, boxKey]);
+  // Not sent after all: what went with it is still in the box.
+  const refused = Boolean(chat.error);
+  useEffect(() => {
+    if (refused) void client.invalidateQueries({ queryKey: boxKey });
+  }, [refused, client, boxKey]);
 
   const working = status === "submitted" || status === "streaming";
 
@@ -517,6 +544,11 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     setMessages(view.messages as unknown as UIMessage[]);
     if (view.active) void resumeStream();
   }, [id, resumeStream, setMessages]);
+  // A run that ended between reading the chat and joining it left the chat without its answer.
+  useEffect(() => {
+    transport.onEnded = () => void catchUp();
+    return () => { transport.onEnded = () => {}; };
+  }, [transport, catchUp]);
   useEffect(() => {
     busy.current = working;
     if (!working && behind.current) void catchUp();
@@ -605,31 +637,27 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       setText("");
       return;
     }
-    if ((managed && !acknowledged) || reading.size) return;
+    if (attaching.waiting) return;
     // While the agent works, it waits its turn above the box, like a message to a busy person.
     if (working) {
-      queueMessage.mutate({ session: id, text: words });
+      queueMessage.mutate({ session: id, text: words }, { onSettled: () => void client.invalidateQueries({ queryKey: boxKey }) });
       setText("");
       return;
     }
     say(words);
     setText("");
   };
-  // Only fills the box. Sending it is a new message, and nothing earlier changes.
-  const edit = (words: string) => {
+  // Only fills the box, with what went along. Sending it is a new message, and nothing earlier changes.
+  const edit = (words: string, attached: readonly Attached[]) => {
     setText(words);
+    attaching.add(attached);
     requestAnimationFrame(() => {
       editor.current?.focus();
       editor.current?.setSelectionRange(words.length, words.length);
     });
   };
-  const attach = (items: readonly Attached[]) => {
-    const refs = attached.map((item) => item.ref);
-    setContext.mutate({ id, context: [...refs, ...items.map((item) => item.ref).filter((ref) => !refs.includes(ref))] });
-  };
   // What / does here by itself: a new chat, or room made in this one.
   const startNew = useNewChatIfAny(full);
-  const toast = useToast();
   const compact = useCompactSession();
   const [prompt, setPrompt] = useState(false);
   const screenAction = (action: ScreenAction) => {
@@ -698,13 +726,19 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const chatRow = (message: UIMessage, index: number) =>
     factsOf(message).wakeup ? (
       markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} agent={agentName} purpose={textOf(message)} />
+    ) : factsOf(message).origin === "task" ? (
+      // The task as it was given, or the news that started this run, from whoever said it.
+      <Fragment key={message.id}>{said(talk?.at.get(index))}</Fragment>
     ) : message.role === "user" ? (
-      <div key={message.id} data-message={message.id} className="flex flex-col">
-        <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : {})} />
+      <Fragment key={message.id}>
+      {said(talk?.at.get(index))}
+      <div data-message={message.id} className="flex flex-col">
+        <UserMessage message={message} persistentTime={Boolean(room)} {...(!managed ? { onEdit: edit } : {})} full={full} {...(room ? { note: t("rooms.toAgent", { agent: agentName }) } : giver && (factsOf(message).origin ?? "person") === "person" ? { note: <><Icon name="check" className="h-3 w-3" />{t("work.told", { agent: giver })}</> } : {})} />
       </div>
+      </Fragment>
     ) : (
       <Fragment key={message.id}>
-        <AssistantMessage message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
+        <AssistantMessage full={full} message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
         ))}
@@ -719,8 +753,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       </p>
     ) : null;
 
+  const ending = (
+    <>
+      {said(talk?.end)}
+      {asks && !working ? <NeedsAnswer /> : null}
+    </>
+  );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" {...(takesThings ? attaching.drop : {})}>
       {/* Only in the side panel: on a page of its own a room has the chat's usual header (2026-12-08). */}
       {room && !full ? <RoomBar room={room} /> : null}
       <div className="relative min-h-0 flex-1">
@@ -747,6 +788,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             // the top while the answer grows below; past that height it simply grows.
             <div data-testid="chat-current" className="flex min-h-full shrink-0 flex-col gap-3">
               {messages.slice(anchorAt).map((message, at) => row(message, anchorAt + at))}
+              {ending}
               {markers.end.map((wakeup) => marker(wakeup))}
               {room ? roomBubbles(placed.after) : null}
               {thinking}
@@ -755,6 +797,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             </div>
           ) : (
             <>
+              {ending}
               {markers.end.map((wakeup) => marker(wakeup))}
               {room ? roomBubbles(placed.after) : null}
               {thinking}
@@ -779,11 +822,9 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
         </Presence>
       </div>
       <div className="flex flex-col gap-2 p-3">
-          {!managed ? <AttachedChips items={attached} reading={reading} onRemove={(ref) => setContext.mutate({ id, context: attached.filter((item) => item.ref !== ref).map((item) => item.ref) })} /> : null}
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
-          <TeamWorkingLine tasks={handedOut} />
           {outOfView.length ? <WaitingWakeUps wakeups={waitingWakeUps} /> : null}
-          {!managed ? <QueuedMessages session={id} agent={agentName} /> : null}
+          <QueuedMessages session={id} agent={agentName} />
           <Composer
             value={text}
             onChange={setText}
@@ -791,20 +832,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             busy={working && !asking}
             onStop={() => stop.mutate(id)}
             stopping={stop.isPending}
-            disabled={(managed && !acknowledged && !asking) || (deciding && !asking)}
-            holdSend={reading.size > 0}
-            placeholder={t(asking ? "chat.placeholder.answer" : managed && !acknowledged ? "chat.managed.placeholder" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : "sessions.prompt.placeholder", { agent: agentName })}
+            disabled={deciding && !asking}
+            attaching={takesThings ? attaching : undefined}
+            placeholder={t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : managed ? "work.message" : "sessions.prompt.placeholder", { agent: agentName })}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.
             autoFocus={autoFocus}
-            {...(!managed ? { onPoint: attach, onAction: screenAction } : {})}
-            leading={!managed ? <AttachMenu onAttach={attach} /> : !acknowledged && !asking ? <Icon name="lockedChat" className="h-4 w-4 text-ink-muted" /> : null}
+            {...(!managed ? { onAction: screenAction } : {})}
             trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
-            notice={managed && !asking ? <div data-testid="managed-chat-notice" className="flex items-start justify-between gap-3 px-1">
-            <p className="text-sm text-ink-muted">{t(acknowledged ? "chat.managed.unlocked" : "chat.managed.warning")}</p>
-            <Button variant="quiet" size="inline" className="shrink-0" disabled={!acknowledged} onClick={() => { setAcknowledged(!acknowledged); if (!acknowledged) requestAnimationFrame(() => editor.current?.focus()); }}>{t(acknowledged ? "chat.managed.lock" : "chat.managed.proceed")}</Button>
-          </div> : null}
           />
 
           {footer}

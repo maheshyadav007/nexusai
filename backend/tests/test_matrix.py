@@ -794,6 +794,8 @@ def test_a_send_with_no_echo_fails_after_five_minutes_and_retry_waits_again(
                     "UPDATE chat_outbox SET waiting_since = '2000-01-01T00:00:00+00:00' WHERE id=?",
                     (old.id,),
                 )
+            # The browser checks shorten this wait (e2e_backend.py), so the real one is held here.
+            assert matrix.CONFIRM_WITHIN.total_seconds() == 300
             matrix.expire_sends(ctx, reader.source)
             status = {item.id: item.status for item in store.outbox(db, reader.source)}
             assert status == {old.id: "failed", fresh.id: "waiting"}

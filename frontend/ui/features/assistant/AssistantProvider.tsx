@@ -5,8 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import appConfig from "@/app.config.json";
 import type { CreateSession } from "@/ui/client/contracts.generated";
-import { query } from "@/ui/client/api";
-import { clearChatDraft, setChatDraft, leaveFirstMessage, useCreateSession } from "@/ui/client/sessions";
+import { ApiRequestError, query } from "@/ui/client/api";
+import { clearChatDraft, getChatDraft, setChatDraft, leaveFirstMessage, useAttach, useCreateSession } from "@/ui/client/sessions";
+import { useToast } from "@/ui/primitives/Toast";
+import { MOST_ATTACHED, type Attached } from "@/ui/shell/things";
+import { t } from "@/ui/strings";
 
 interface Start {
   text?: string;
@@ -17,15 +20,17 @@ interface Start {
   agent?: "session" | "interview";
   /** The to-do Posty is asked to do, so the chat ends with it set up as a task. */
   handOver?: string;
+  /** It was written in the new chat's box, which is empty again once it's sent. */
+  fromDraft?: boolean;
 }
 
 // Every page that makes the chat step aside, in one place. Each fires once, when the page changes to
 // it, so it never fights the person opening the chat again. Leaving restores their open/closed
 // preference. Everything else, an open email included (2026-12-25), has its room beside the chat.
 // Integrations is a wide list with its own pages, so the chat steps aside there (2026-12-02),
-// and Messages, whose rooms are chats of their own (2026-12-08). Agents and Back office are wide
-// charts and prompts to read (2026-12-13).
-const NEEDS_ROOM: readonly RegExp[] = [/^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/agents(\/|$)/, /^\/backoffice(\/|$)/];
+// and Messages, whose rooms are chats of their own (2026-12-08). Back office is prompts to read
+// (2026-12-13). Agents keeps it: a click on a piece of work opens that agent's chat here (2026-12-26).
+const NEEDS_ROOM: readonly RegExp[] = [/^\/addons(\/|$)/, /^\/messages(\/|$)/, /^\/backoffice(\/|$)/];
 const needsRoom = (path: string) => NEEDS_ROOM.some((rule) => rule.test(path));
 
 interface Assistant {
@@ -36,6 +41,8 @@ interface Assistant {
   pinned: boolean;
   returnTo: string;
   draftRevision: number;
+  /** Goes up when things are put in the box from the page: the next thing is to ask. */
+  added: number;
   session: string | null;
   starting: boolean;
   startingTitle: string | null;
@@ -54,6 +61,8 @@ interface Assistant {
   fill: (session: string, text: string) => void;
   openDraft: () => void;
   start: (input: Start) => void;
+  /** Puts things in the box of the chat that's open, or of a new one, for the person to ask about. */
+  add: (items: readonly Attached[]) => void;
 }
 
 const AssistantContext = createContext<Assistant | null>(null);
@@ -111,6 +120,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   // Floating view is disabled; the panel is always attached to the right edge.
   const pinned = true;
   const [draftRevision, setDraftRevision] = useState(0);
+  const [added, setAdded] = useState(0);
   const [session, setSession] = useState<string | null>(null);
   const create = useCreateSession();
   const { mutate } = create;
@@ -120,6 +130,8 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const [startingText, setStartingText] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const startLock = useRef(false);
+  const toast = useToast();
+  const { mutate: attach } = useAttach();
 
   // Saving waits until it's been read, or the empty start would overwrite what was there.
   const [restored, setRestored] = useState(false);
@@ -139,7 +151,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   }, [wanted, pinned, session, restored]);
 
   const start = useCallback(
-    ({ text, context, title, model, effort, agent, handOver }: Start) => {
+    ({ text, context, title, model, effort, agent, handOver, fromDraft }: Start) => {
       if (startLock.current) return;
       startLock.current = true;
       setStarting(true);
@@ -153,6 +165,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         // The shell is already visible; fill it once the session and its context are ready.
         onSuccess: (row) => {
           if (text) leaveFirstMessage(row.id, text);
+          if (fromDraft) clearChatDraft("new");
           void Promise.allSettled([
             client.prefetchQuery({ queryKey: ["session", row.id], queryFn: () => query("session.get", { id: row.id }) }),
             client.prefetchQuery({ queryKey: ["session-context", row.id], queryFn: () => query("session.context", { id: row.id }) }),
@@ -175,6 +188,35 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     },
     [client, mutate, setOpen, pathname, router],
   );
+  const add = useCallback(
+    (items: readonly Attached[]) => {
+      if (!items.length) return;
+      const page = /^\/agent\/sessions\/([^/]+)/.exec(pathname)?.[1];
+      const show = () => { if (!page) setOpen(true); };
+      const toNew = () => {
+        const draft = { text: "", model: null, attached: [] as readonly Attached[], ...(getChatDraft("new") as object | undefined) };
+        const both = [...draft.attached, ...items.filter((item) => !draft.attached.some((other) => other.ref === item.ref))];
+        if (both.length > MOST_ATTACHED) toast({ title: t("chat.attach.full", { most: MOST_ATTACHED }), tone: "danger" });
+        else setChatDraft("new", { ...draft, attached: both });
+        setAdded((value) => value + 1);
+        setStartError(null);
+        setSession(null);
+        setOpen(true);
+      };
+      const chat = page ? decodeURIComponent(page) : wanted ? session : null;
+      if (!chat) return toNew();
+      attach({ id: chat, refs: items.map((item) => item.ref) }, {
+        onSuccess: () => { show(); setAdded((value) => value + 1); },
+        onError: (error) => {
+          // An agent's own run takes no questions, so they go to a new chat.
+          if (error instanceof ApiRequestError && error.detail.code === "session.managed") return toNew();
+          show();
+          toast({ title: error.message, tone: "danger" });
+        },
+      });
+    },
+    [pathname, wanted, session, attach, setOpen, toast],
+  );
   const value = useMemo<Assistant>(
     () => ({
       open,
@@ -182,6 +224,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       pinned,
       returnTo,
       draftRevision,
+      added,
       session,
       starting,
       startingTitle,
@@ -221,8 +264,9 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         setOpen(true);
       },
       start,
+      add,
     }),
-    [open, restored, setOpen, pinned, returnTo, draftRevision, pathname, router, session, starting, startingTitle, startingText, startError, start],
+    [open, restored, setOpen, pinned, returnTo, draftRevision, added, pathname, router, session, starting, startingTitle, startingText, startError, start, add],
   );
   return <AssistantContext value={value}>{children}</AssistantContext>;
 }

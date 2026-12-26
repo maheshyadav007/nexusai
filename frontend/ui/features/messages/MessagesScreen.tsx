@@ -25,6 +25,7 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Tooltip } from "@/ui/primitives/Tooltip";
+import { dragThings, roomThing } from "@/ui/shell/things";
 import { t } from "@/ui/strings";
 import light from "@/ui/theme/themes/nexus-light.json";
 
@@ -69,6 +70,7 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
     const save = (change: Partial<RoomPostyRules>) => setRoom.mutate({ id: row.id, posty: { ...rules!, ...change } });
     const modes = (field: "direct_mode" | "behalf_mode") => presets.map((mode) => ({ id: `${field}-${mode.id}`, label: mode.name, checked: rules?.[field] === mode.id, disabled, onSelect: () => save({ [field]: mode.id }) }));
     return [
+    { id: "ask", label: t("files.menu.ask", { agent }), takesFocus: true, onSelect: () => assistant.add([roomThing(row)]) },
     { id: "pin", label: t(row.pinned ? "rooms.unpin" : "rooms.pin"), onSelect: () => setRoom.mutate({ id: row.id, pinned: !row.pinned }) },
     { id: "pin-todos", label: t(pins.some((pin) => pin.room === row.id) ? "todo.unpin.room" : "todo.pin.room"), onSelect: () => pinTodos.mutate({ room: row.id, pinned: !pins.some((pin) => pin.room === row.id) }) },
     { id: "read", label: t("rooms.markRead"), disabled: !row.unread, onSelect: () => markRead.mutate(row.id) },
@@ -93,9 +95,9 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
       onSelect: () =>
         openRoom.mutate(row.id, {
           onSuccess: (found) => {
-            assistant.openSession(found.session);
-            assistant.setOpen(true);
+            // Shown in one place at a time: from the page it moves to the panel.
             if (row.id === room) onChoose(0);
+            assistant.openSession(found.session);
           },
         }),
     },
@@ -133,6 +135,14 @@ export function MessagesScreen() {
   useEffect(() => {
     if (room > 0 && session?.room !== room) mutate(room, { onSuccess: (found) => { if (selected.current === room) setSession({ room, id: found.session }); } });
   }, [room, session?.room, mutate]);
+  // One chat is never live twice: a room opened on the page leaves the panel.
+  const { session: panel, leave } = useAssistant();
+  const here = session?.room === room ? session.id : null;
+  const showing = useRef<string | null>(null);
+  useEffect(() => {
+    if (here && here !== showing.current && here === panel) leave(here);
+    showing.current = here;
+  }, [here, panel, leave]);
   const choose = (id: number) => router.replace(id ? `${path}?room=${id}` : path);
   const menu = useRoomMenu(room, choose);
 
@@ -197,7 +207,7 @@ function RoomList({ rows, show, words, room, onChoose, menu }: { rows: readonly 
         {found.map((row) => (
           <li key={row.id}>
             <ContextMenu items={menu(row)}>
-            <Pressable data-testid="messages-room" aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-fast ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
+            <Pressable draggable onDragStart={(event) => dragThings(event, [roomThing(row)])} data-testid="messages-room" aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-fast ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
               <span className="relative shrink-0"><Avatar name={row.name} icon={roomIcon(row.kind)} size="md" />{running.has(row.id) ? <span className="absolute bottom-0 right-0"><LiveDot tone={running.get(row.id) === "waiting" ? "waiting" : "running"} label={t(running.get(row.id) === "waiting" ? "rooms.waiting" : "rooms.busy", { agent })} /></span> : null}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-baseline gap-2">
@@ -230,7 +240,7 @@ function Faces({ rows, room, onChoose, menu }: { rows: readonly RoomRow[]; room:
         <li key={row.id}>
           <ContextMenu items={menu(row)}>
           <Tooltip content={row.unread ? `${row.name} · ${t("rooms.unread", { count: row.unread })}` : row.name} side="right">
-            <Pressable data-testid="messages-room" aria-label={row.name} aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring relative flex rounded-full p-1 ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
+            <Pressable draggable onDragStart={(event) => dragThings(event, [roomThing(row)])} data-testid="messages-room" aria-label={row.name} aria-current={row.id === room || undefined} onClick={() => onChoose(row.id)} className={`focus-ring relative flex rounded-full p-1 ${row.id === room ? "bg-selected" : "hover:bg-hover"}`}>
               <Avatar name={row.name} icon={roomIcon(row.kind)} size="md" />
               {row.unread ? <span aria-hidden className="absolute right-0 top-0 h-2 w-2 rounded-full bg-seal-wax" /> : null}
             </Pressable>

@@ -23,6 +23,7 @@ from nexusai.contracts.agent import (
     AnswerSession,
     ApprovalList,
     AttachToMatter,
+    AttachToSession,
     BriefLine,
     BriefReacted,
     BriefSections,
@@ -42,7 +43,6 @@ from nexusai.contracts.agent import (
     Cockpit,
     CockpitEvents,
     CompactResult,
-    ContextItem,
     ContextSettings,
     ContinueTeamTask,
     CreateSession,
@@ -105,6 +105,7 @@ from nexusai.contracts.agent import (
     InstallSomething,
     Job,
     JobList,
+    LinkRead,
     ListActivity,
     ListAgents,
     ListApprovals,
@@ -171,6 +172,7 @@ from nexusai.contracts.agent import (
     RawReplies,
     RawReply,
     ReactToBrief,
+    ReadLink,
     ReadMoreMail,
     ReadPluginFile,
     RemoveQueued,
@@ -329,6 +331,7 @@ from nexusai.modules.agent import (
     waits,
     wakeups,
 )
+from nexusai.modules.agent import attached as attached_items
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.mail import accounts, pst_search, pst_upload
 from nexusai.modules.mail import export as mail_export
@@ -453,6 +456,8 @@ agent_module = Module(
             " text TEXT NOT NULL, created TEXT NOT NULL);"
             "CREATE INDEX session_queue_session ON session_queue (session, id);",
         ),
+        runtime.WITH_MIGRATION,
+        attached_items.PAGES_MIGRATION,
         Migration(
             "agent_sessions_seen_001",
             # The newest run the person has seen in each chat. Chats that exist already count as
@@ -1593,16 +1598,23 @@ def rate_message(command: RateMessage, ctx: Context) -> AgentDone:
 
 @agent_module.query("session.context")
 def session_context(query: SessionAction, ctx: Context) -> SessionContext:
-    rows = ctx.bus.db.fetch_all("SELECT context FROM agent_sessions WHERE id = ?", (query.id,))
-    refs = json.loads(rows[0]["context"]) if rows else []
-    return SessionContext(
-        items=[ContextItem(ref=ref, label=runtime.context_label(ctx, ref)) for ref in refs]
-    )
+    return SessionContext(items=attached_items.items(ctx, current().refs(query.id)))
+
+
+@agent_module.command("session.attach")
+def attach_to_session(command: AttachToSession, ctx: Context) -> SessionContext:
+    current().attach(command.id, command.refs)
+    return SessionContext(items=attached_items.items(ctx, current().refs(command.id)))
+
+
+@agent_module.command("chat.readLink")
+def read_link(command: ReadLink, ctx: Context) -> LinkRead:
+    return attached_items.read_link(ctx, command.url)
 
 
 @agent_module.command("session.setContext")
 def set_session_context(command: SetSessionContext, ctx: Context) -> AgentDone:
-    current().require_personal(command.id)
+    current().require_box(command.id)
     current()._set(command.id, context=json.dumps(command.context))
     return AgentDone()
 

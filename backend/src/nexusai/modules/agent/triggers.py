@@ -792,6 +792,12 @@ class Triggers:
             # is told where, so a question or report is never dropped.
             session = self._reopen_giver(row)
             row = team.get(self.ctx.bus.db, row["id"]) or row
+        # The giver may be doing a task itself, in this chat. While it waits for an answer or is
+        # held, a run would end before reading this, so it's kept until the giver carries on.
+        above = team.get(self.ctx.bus.db, row["parent"]) if row["parent"] else None
+        own = above if above is not None and above["owner_session"] == session else None
+        if own is not None and own["state"] in {"input_required", "paused", "waiting_budget"}:
+            return
         if self.runtime.active_turn(session) is not None:
             return
         db = self.ctx.bus.db
@@ -816,8 +822,10 @@ class Triggers:
             and parent["state"] != "reported"
             else None
         )
-        if long_parent is not None and long_parent["state"] in {"paused", "waiting_budget"}:
-            return  # The report waits until the long task carries on.
+        # A lead's own task goes on in this run, so its answer here is what it reports.
+        carries_on = long_parent
+        if own is not None and own["state"] in {"working", "blocked"}:
+            carries_on = own
         newest = 0
         if long_parent is not None:
             root = team.long_root(db, long_parent)
@@ -846,7 +854,7 @@ class Triggers:
         lease = team._iso(team._now() + timedelta(seconds=self.ctx.config.team.lease_seconds))
 
         def prepare(
-            tx: Any, turn: int, task: Any = row, giver: str = session, own: Any = long_parent
+            tx: Any, turn: int, task: Any = row, giver: str = session, own: Any = carries_on
         ) -> None:
             # Only the wake this run answers. A note can ask for the owner in the meantime.
             tx.execute(
@@ -854,9 +862,10 @@ class Triggers:
                 (task["id"], team.ASSIGNER),
             )
             if own is not None:
-                # The long task works again, in this run.
+                # The giver's own task works again, in this run.
                 tx.execute(
-                    "UPDATE team_tasks SET state = 'working', held = NULL, owner_turn = ?,"
+                    "UPDATE team_tasks SET state = 'working', held = NULL, failure = NULL,"
+                    " wake = CASE WHEN wake = 'assigner' THEN NULL ELSE wake END, owner_turn = ?,"
                     " lease_until = ? WHERE id = ?",
                     (turn, lease, own["id"]),
                 )
@@ -1245,6 +1254,20 @@ class Triggers:
 
     # When a run ends
 
+    def _result(self, turn: int) -> str:
+        """An answer that is a report: what it said last, after its last step, without what it
+        said on the way. All of it when it ended on a step."""
+        last = ""
+        for row in self.ctx.bus.db.fetch_all(
+            "SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (turn,)
+        ):
+            part = json.loads(row["part"])
+            if str(part.get("type", "")).startswith("tool-"):
+                last = ""
+            elif part.get("type") == "text-delta":
+                last += part.get("delta", "")
+        return last.strip() or self._answer(turn)
+
     def _answer(self, turn: int) -> str:
         """What a run said in the end, as the person would read it."""
         said = "".join(
@@ -1264,21 +1287,27 @@ class Triggers:
         self.waiting_for_model = None
         failed = db.fetch_all("SELECT failure FROM agent_turns WHERE id = ?", (turn,))
         kind = failed[0]["failure"] if failed else None
-        ran = db.fetch_all("SELECT session FROM agent_turns WHERE id = ?", (turn,))
+        ran = db.fetch_all("SELECT session, origin FROM agent_turns WHERE id = ?", (turn,))
         if ran:
             # A long task's run: a checkpoint if it saved none, and waiting for its subagents
             # rather than counting as ended without a report.
             team.after_run(self.ctx, ran[0]["session"], turn, self._answer(turn), error)
         for row in db.fetch_all(
-            "SELECT id, owner, owner_session FROM team_tasks"
+            "SELECT id, owner, owner_session, state FROM team_tasks"
             " WHERE owner_turn = ? AND state = 'working' AND wake IS NULL",
             (turn,),
         ):
             # An installed plugin's agent was written for Claude Code, where a subagent's answer
-            # is its result: its final answer is its report, which its giver then checks.
-            said = self._answer(turn) if not error and kind is None else ""
+            # is its result: its final answer is its report, which its giver then checks. So is
+            # an answer to the person in its own chat, or whoever gave the task never hears.
+            said = self._result(turn) if not error and kind is None else ""
             owner = cards.card(db, row["owner"])
-            if said and owner is not None and owner.kind == "plugin":
+            installed = owner is not None and owner.kind == "plugin"
+            if said and installed:
+                team.settle_parts(self.ctx, row)
+            if team.news_coming(db, row["id"]):
+                continue  # What it handed out starts its next run.
+            if said and (installed or ran[0]["origin"] == team.PERSON):
                 team.close(
                     self.ctx,
                     session=row["owner_session"],
@@ -1288,7 +1317,8 @@ class Triggers:
                     outcome=said,
                     evidence=[],
                 )
-                continue
+                if (team.get(db, row["id"]) or row)["state"] != "working":
+                    continue
             # Finishing a run is not finishing the task. Without a report, its giver decides.
             reason = (
                 "budget" if kind == "budget" else "run_failed" if error else "ended_without_report"

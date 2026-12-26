@@ -283,7 +283,7 @@ def test_restart_without_checkpoint_keeps_attached_context(
 ) -> None:
     engine = runtime.SessionRuntime(ctx)
     try:
-        monkeypatch.setattr(engine, "context_text", lambda _: "Attached evidence\n\n")
+        monkeypatch.setattr(engine, "_took", lambda *_: "Attached evidence\n\n")
         monkeypatch.setattr(engine, "_submit", lambda *_: None)
         session = engine.create("Recovered", [], "session").id
         engine.dispatch(TurnRequest(session, "Shown request", model_text="Model instruction"))

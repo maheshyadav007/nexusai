@@ -38,6 +38,7 @@ Frontend (from `frontend/`):
 npm run check         # typecheck + no-hardcode check + boundaries check + vitest
 npx vitest run tests/theme.test.ts
 npm run test:e2e      # Playwright (needs: npx playwright install chromium)
+npm run test:e2e:all  # the main suite and the core checks side by side (logs in test-results/logs/)
 npm run contracts     # regenerate ui/client/contracts.generated.ts from backend Pydantic contracts
 npm run theme         # regenerate theme output (runs automatically before dev/build/typecheck)
 ```
@@ -88,7 +89,7 @@ Imports go one way, enforced by import-linter: `api → modules → kernel → c
 
 - **Build from the list.** Pick the next ❌ rows in section order. Something not on the list goes on it first (a new row with the next ID in its section, in both files) or on the Later list in `docs/UX_MODULES_PLAN.md`; don't build it unlisted.
 - **Every row has a check.** One Playwright test per row in `frontend/e2e/core/<section>.spec.ts`, named by its ID ("ML-4 …"), on the made-up mailbox in `e2e/core/mailbox.ts`. A row whose wording changes gets its check changed with it. If a check passes but doesn't test the whole row, the row stays ❌ with a note.
-- **Statuses:** ✅ Confirmed (the person looked and said it's right; set by hand, only on their word) · ☑️ Verified (its check passes) · 🟡 Unverified (in the app, no passing check) · ❌ Missing. After building, run the core checks (`npx playwright test -c playwright.core.config.ts` from `frontend/`) and refresh both files with `node frontend/scripts/core-status.mjs <main-suite log>`. Keep the main suite's log outside `frontend/test-results/`: Playwright clears that folder when it starts.
+- **Statuses:** ✅ Confirmed (the person looked and said it's right; set by hand, only on their word) · ☑️ Verified (its check passes) · 🟡 Unverified (in the app, no passing check) · ❌ Missing. After building, run `npm run test:e2e:all` from `frontend/` (or only the core checks: `npm run test:e2e:core`) and refresh both files with `node frontend/scripts/core-status.mjs frontend/test-results/logs/main.log`.
 - **Commit the list with the work** that changed it, and say in the reply what moved.
 
 ## Design language (every screen, every mockup)

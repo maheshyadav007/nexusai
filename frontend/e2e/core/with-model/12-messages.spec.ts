@@ -235,11 +235,9 @@ test("MG-9 AI per room is Off until chosen; @posty in the room asks Posty there"
   await page.goto("/messages");
   await row(page, "Levels").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Attach to right panel" }).click();
-  await page.waitForTimeout(1500);
-  await shot(page, "MG-9");
-  test.fail(true, "Off by default, and @posty works. The three levels are only in the side panel, and Attach to right panel opens an empty space on Messages; the room's menu has On @Posty and On @you instead.");
   const level = page.getByTestId("room-bar").getByRole("combobox", { name: "AI in this room" });
-  await expect(level).toHaveText(/Off/, { timeout: 3000 });
+  await expect(level).toHaveText(/Off/);
+  await shot(page, "MG-9");
   await level.click();
   await expect(page.getByRole("option")).toHaveText([/Off/, /When I ask/, /Works for me/]);
 });

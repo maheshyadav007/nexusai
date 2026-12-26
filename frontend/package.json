@@ -16,6 +16,8 @@
     "check:boundaries": "node scripts/check-boundaries.mjs ui",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:core": "playwright test -c playwright.core.config.ts",
+    "test:e2e:all": "node scripts/e2e-all.mjs",
     "check": "npm run typecheck && npm run check:hardcode && npm run check:boundaries && npm run test"
   },
   "dependencies": {
