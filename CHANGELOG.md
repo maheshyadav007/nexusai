@@ -20,6 +20,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 **Fixed**
 - A mail waiting for Send in a chat no longer shows its subject twice.
+- A task Posty is doing waits for you after a ChatGPT error, such as a used-up limit. Before, it tried again at once, over and over, until its 50 runs for the day were gone.
 
 ## 2026-12-25
 

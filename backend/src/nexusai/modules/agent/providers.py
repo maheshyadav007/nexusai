@@ -147,14 +147,14 @@ class ModelRequest:
     tools: list[ToolSpec] = field(default_factory=list)
     # "low", "medium" or "high". None leaves it to the model's own default.
     effort: str | None = None
-    # The same instructions in two parts, for a server that keeps the start of a prompt it has read:
-    # what stays from run to run, and what's new in this one (the time, the day, the task).
-    lasting: str = ""
-    fresh: str = ""
     # Which chat and agent this is, so a CLI keeps one session for it (cli_runs). None is a one-off.
     thread: str | None = None
     # The one tool it has to call. A server that can't be told still has only that tool.
     must: str | None = None
+    # The same instructions in two parts, for a server that keeps the start of a prompt it has read:
+    # what stays from run to run, and what's new in this one (the time, the day, the task).
+    lasting: str = ""
+    fresh: str = ""
 
 
 @dataclass
