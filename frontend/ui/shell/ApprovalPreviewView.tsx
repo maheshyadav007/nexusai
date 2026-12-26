@@ -22,7 +22,7 @@ export function ApprovalPreviewView({ approval }: { approval: ToolApproval }) {
       <p className="text-sm text-ink-muted">{approval.reason}</p>
       {content ? (
         <div>
-          <Dialog title={summary} {...(preview?.location ? { description: preview.location } : {})} shape="glass" open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" size="inline">{t("approvals.viewDetails")}</Button>}>
+          <Dialog title={summary} {...(preview?.location ? { description: preview.location } : {})} shape="glass" open={open} onOpenChange={setOpen} trigger={<Button variant="quiet" size="inline" className="-ml-2">{t("approvals.viewDetails")}</Button>}>
             <div data-testid="approval-content" className="min-h-0 flex-1 overflow-auto rounded-md bg-surface-page">
               <CodeView text={content} label={summary} />
             </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import type { WaitFor, WakeUp } from "@/ui/client/contracts.generated";
+import { useEffect, useState } from "react";
+import type { RoutineRunRow, WaitFor, WakeUp } from "@/ui/client/contracts.generated";
 import { isoDay } from "@/ui/client/clock";
 import { useRelativeTime, useRunTime } from "@/ui/client/format";
 import { useRooms } from "@/ui/client/messages";
-import { useSaveWakeUp, useWakeUp } from "@/ui/client/sessions";
+import { useSaveWakeUp, useWakeUp, useWakeUpAction } from "@/ui/client/sessions";
 import { SessionLink } from "@/ui/features/assistant/SessionLink";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Field } from "@/ui/primitives/Field";
@@ -15,6 +15,7 @@ import { Select } from "@/ui/primitives/Select";
 import { DateField, TimeField } from "@/ui/shell/WhenFields";
 import { t, type StringKey } from "@/ui/strings";
 import { Gone, Loading } from "./RoutinePage";
+import { Recent, RunList } from "./routines/Recent";
 import { RoutineFrame } from "./routines/RoutineFrame";
 import { Fact, RoutineView } from "./routines/RoutineView";
 import { useRoutineActions } from "./routines/useRoutineActions";
@@ -79,12 +80,20 @@ export function WakeUpPage({ id }: { id: number }) {
   const time = useRunTime();
   const relative = useRelativeTime();
   const { items, dialogs } = useRoutineActions({ onRemoved: () => router.push("/agent/schedules") });
+  const { mutate: act } = useWakeUpAction();
+  const failed = found.data?.status === "failed";
+  // Opening it is looking, as with a routine: one that failed no longer needs them.
+  useEffect(() => {
+    if (failed) act({ action: "seen", id });
+  }, [failed, act, id]);
   if (found.isPending) return <Loading />;
   if (!found.data) return <Gone />;
   const wakeup = found.data;
   const here = `/agent/schedules/wakeup/${id}`;
   const open = wakeup.status === "waiting" || wakeup.status === "queued" || wakeup.status === "missed";
   const state = wakeup.status === "waiting" ? (wakeup.due ? relative(wakeup.due) : "") : t(`routines.state.${wakeup.status}` as StringKey);
+  const over = wakeup.status === "done" || wakeup.status === "failed";
+  const runs: RoutineRunRow[] = over || wakeup.status === "running" ? [{ id: wakeup.id, time: wakeup.ran ?? wakeup.due ?? wakeup.set_at, status: wakeup.status, session: wakeup.session, summary: wakeup.error, ...(over ? { result: wakeup.status === "failed" ? "failed" as const : "done" as const } : {}) }] : [];
   return (
     <section data-page aria-label={wakeup.purpose} className="page-frame">
       {editing && open ? <EditWakeUp key={id} wakeup={wakeup} onDone={() => router.replace(here)} /> : (
@@ -99,7 +108,9 @@ export function WakeUpPage({ id }: { id: number }) {
               {wakeup.error ? <Fact name={t("routine.result")}>{wakeup.error}</Fact> : null}
             </>
           }
-        />
+        >
+          <Recent><RunList runs={runs} again={false} /></Recent>
+        </RoutineView>
       )}
       {dialogs}
     </section>

@@ -34,7 +34,7 @@ export const triggerSaved = (trigger: Trigger, enabled = trigger.enabled ?? true
 });
 
 /** What starts an agent when something happens, as a schedule does when a time comes. */
-export function TriggerForm({ initial, inPlace, onSaved }: { initial?: Trigger; inPlace?: InPlace; onSaved: () => void }) {
+export function TriggerForm({ initial, name, inPlace, onSaved }: { initial?: Trigger; name?: string; inPlace?: InPlace; onSaved: () => void }) {
   const triggers = useTriggers();
   const save = useSaveTrigger();
   const change = useSaveRoutine();
@@ -61,14 +61,8 @@ export function TriggerForm({ initial, inPlace, onSaved }: { initial?: Trigger; 
   const submit = () => (detail ? change.mutate({ id: detail.routine.id, trigger: values, ...extras.values }, { onSuccess: onSaved }) : save.mutate(values, { onSuccess: onSaved }));
   const more = <MoreOptions values={options} onChange={setOptions} />;
   if (builtIn) {
-    return (
-      <form className="flex flex-col gap-4" onSubmit={(submitted) => { submitted.preventDefault(); submit(); }}>
-        {initial?.session ? <div><SessionLink className="text-sm" session={initial.session}>{t("triggers.chat")}</SessionLink></div> : null}
-        {more}
-        {save.isError ? <ErrorState title={t("triggers.saveFailed")} /> : null}
-        <div><Button type="submit" variant="primary" loading={save.isPending}>{t("settings.save")}</Button></div>
-      </form>
-    );
+    // What it does and when is the app's own; only how it runs is the person's.
+    return <RoutineFrame inPlace={inPlace} name={name ?? title} ready pending={save.isPending} error={save.error} submit={t("settings.save")} onSubmit={submit}><MoreOptions start values={options} onChange={setOptions} /></RoutineFrame>;
   }
   const matches = (
     <>

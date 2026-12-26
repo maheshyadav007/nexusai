@@ -204,12 +204,17 @@ test("SH-12 one frame: every page starts with the same header row, under the app
   await page.setViewportSize({ width: 1440, height: 900 });
   // The app's name at the left, the sidebar's button on the sidebar's edge, and Back over the page.
   const x = async (name: string) => (await page.getByRole("banner").getByRole("button", { name }).boundingBox())!.x;
-  const loom = async () => (await page.getByRole("banner").getByText("Loom", { exact: true }).boundingBox())!.x;
+  const loom = async () => (await page.getByRole("banner").locator("[data-loom-name]").boundingBox())!.x;
   const edge = page.getByTestId("sidebar-edge");
   const button = page.getByRole("button", { name: /^(Collapse sidebar|Keep sidebar open)$/ });
   await page.goto("/planner");
   await settle(page);
   await shot(page, "SH-12");
+  // The mark is the woven disc in its thin ring, drawn whole beside the name.
+  const mark = page.getByRole("banner").locator("[data-loom-mark]");
+  await expect(mark).toBeVisible();
+  await expect(mark.locator("circle[stroke]"), "the thin ring").toHaveAttribute("stroke-width", "2.8");
+  await expect(page.getByRole("banner").getByRole("img", { name: "Loom", exact: true }), "the drawn name").toBeVisible();
   const named = await loom();
   const place = await x("Collapse sidebar");
   expect(place).toBeLessThan(260);

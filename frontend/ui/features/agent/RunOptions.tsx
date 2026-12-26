@@ -30,8 +30,8 @@ export const savedRunOptions = (values: RunOptionValues) => ({
   keep_messages: values.keep === "" ? null : Number(values.keep),
 });
 
-export function MoreOptions({ values, onChange, children }: { values: RunOptionValues; onChange: (values: RunOptionValues) => void; children?: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function MoreOptions({ values, onChange, start = false, children }: { values: RunOptionValues; onChange: (values: RunOptionValues) => void; start?: boolean; children?: ReactNode }) {
+  const [open, setOpen] = useState(start);
   const rows = useFieldRows();
   const memories = [
     { value: MEMORY_DEFAULT, label: t("schedules.context.default") },

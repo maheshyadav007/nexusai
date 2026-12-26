@@ -32,7 +32,7 @@ A **wake-up** is a routine that runs once, in the chat it was set in, with every
 - One missed while the app was closed runs at the next start if it's less than a day late, and knows it's late. An older one says Missed and runs only with Run now, and so does one that failed.
 - It runs in the chat's mode, and never with more permission than when it was set. Plan mode can't set one, and neither can a run started by someone else's mention.
 - At most 10 wait in one chat, and at most 10 can follow one another without the person writing.
-- Every chat's are on the Routines page too, at their time or with what they wait for. A click there opens the chat; right-click has Edit (its time, or what it waits for), Run now and Cancel.
+- Every chat's are on the Routines page too, at their time or with what they wait for. A click there opens its page, with a link to its chat; right-click has Edit (its time, or what it waits for), Run now and Cancel.
 
 ## Routines
 
@@ -48,9 +48,9 @@ A routine is something that runs by itself: something starts it, an agent does t
 - Tools: `create_routine` (proposes and tries), `update_routine`, `remove_routines`, `list_routines`, `run_routine`. They take a routine's id, the same for every kind: on a time, on mail, or a check.
 - Each run starts a fresh chat with the skill in full, a note of the last run, and only the tools the job needs. Everything it does is pre-approved, and it never deletes anything. It may hand part of the job to another agent, such as {{agent.computer.name}}, and waits for its report.
 - A run ends with a result the app checks: Done, Nothing new, Needs you or Failed. Needs you and Failed send one notification per problem and show on Today, and on top of the Routines page, until the routine is opened.
-- **The Routines page** (Planner › Routines) is one list on one line for the day, with now drawn through it: Needs you, Yours (wake-ups too), Paused and Built in, where the night shift opens on what it learned each night. A click on a group's name folds it. A row says when it runs or what starts it and how it last went, with its switch where the pointer is. The options button has Show completed, for one-time wake-ups that have finished, and the magnifier finds one by name.
-- Right-click a routine for Edit, Run now, Skip next time (leaves out one run, Undo puts it back), Pause and Remove. The + makes a new one.
-- Each routine has its own page: when it runs, what it does, and how its runs went; a click on a run opens its chat. The pencil, or a click on its name, turns those rows into fields. Older versions, to put one back, are in the right-click menu on its name.
+- **The Routines page** (Planner › Routines) is one list on one line for the day, with now drawn through it: Needs you, Yours (wake-ups too), Paused (built-in ones too) and Built in (the night shift, Every morning, On new mail, Mail sync, Reminders and deadlines). A click on a group's name folds it. A row says when it runs or what starts it and how it last went, with its switch where the pointer is. The options button has Show completed, for one-time wake-ups that have finished, and the magnifier finds one by name.
+- Right-click a routine for Edit, Run now, Skip next time (leaves out one run, Undo puts it back), Pause and Remove. Built-in ones have Edit, Run now and Pause where they apply, and can't be removed. The + makes a new one.
+- Every routine, wake-up and built-in one opens its own page: when it runs, what it does, and how its runs went. A click on a run opens its chat; a night shift's run opens on what it read, learned and tidied. The pencil, or a click on its name, turns those rows into fields. Older versions, to put one back, are in the right-click menu on its name.
 - Times are by the clock of the place the routine was made in, summer time too. Missed while the app was closed or the computer slept: it runs once at the next start, not once for each time missed. Two due together run one after the other. Turned off, it drops what was waiting to start; a change while it runs counts from the next run. A skill's page shows its inputs and which routines use it.
 - Turning a routine off, or removing it, also stops the run it has going.
 

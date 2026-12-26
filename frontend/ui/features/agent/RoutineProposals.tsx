@@ -7,6 +7,7 @@ import { desktopApi } from "@/ui/client/desktop";
 import { useAssistantIfAny } from "@/ui/features/assistant/AssistantProvider";
 import { fullChatPath } from "@/ui/features/assistant/newChat";
 import { Button } from "@/ui/primitives/Button";
+import { ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t } from "@/ui/strings";
@@ -23,16 +24,16 @@ function ProposalCard({ routine, session }: { routine: RoutineRow; session: stri
   const trial = routine.trial;
   const kept = routine.status === "kept";
   return (
-    <section data-testid="routine-proposal" aria-label={routine.name} className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-5">
+    <section data-testid="routine-proposal" aria-label={routine.name} className={chatCard()}>
       <div className="flex flex-col gap-1">
-        <p className="text-lg font-medium text-ink-primary">{kept ? <TextLink href={`/agent/schedules/${routine.id}`}>{routine.name}</TextLink> : routine.name}</p>
-        <p className="text-md text-ink-secondary">{routine.trigger}</p>
+        <p className="text-md font-medium text-ink-primary">{kept ? <TextLink href={`/agent/schedules/${routine.id}`}>{routine.name}</TextLink> : routine.name}</p>
+        <p className="text-sm text-ink-muted">{routine.trigger}</p>
       </div>
       <RoutineFacts routine={routine} />
-      <div className="flex flex-col gap-2 border-t border-line-subtle pt-3">
+      <div className="flex flex-col gap-2">
         {trial?.result ? (
           <p className="flex items-start gap-2 text-md text-ink-primary">
-            <span className="pt-2"><StatusDot tone={runTone(trial)} /></span>
+            <span><StatusDot tone={runTone(trial)} /></span>
             <span>{t("routine.card.tried", { summary: trial.summary ?? "" })}</span>
           </p>
         ) : (
@@ -44,11 +45,11 @@ function ProposalCard({ routine, session }: { routine: RoutineRow; session: stri
       ) : (
         <>
           <p className="text-sm text-ink-muted">{t("routine.card.safe")}</p>
-          <div className="flex flex-wrap gap-2">
+          <ChatCardActions>
             <Button variant="primary" loading={keep.isPending} onClick={() => keep.mutate(routine.id)}>{t("routine.card.keep")}</Button>
             <Button onClick={() => { if (assistant) assistant.fill(session, t("routine.change.prompt", { name: routine.name })); else void desktopApi()?.quick?.("open-in-app", fullChatPath(session)); }}>{t("routine.card.change")}</Button>
             <Button variant="quiet" loading={remove.isPending} onClick={() => remove.mutate(routine.id)}>{t("routine.card.decline")}</Button>
-          </div>
+          </ChatCardActions>
         </>
       )}
     </section>

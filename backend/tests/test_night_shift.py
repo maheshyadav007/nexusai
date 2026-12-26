@@ -746,7 +746,7 @@ def test_a_wrong_finding_is_corrected_but_never_the_persons_note(
     now = {row.id: row for row in memory_rows.listing(ctx())}
     assert now[old.id].text == PLAN and now[mine.id] == mine and len(now) == 2
     [one] = client.post("/api/queries/schedules.list").json()["nights"][0]["notes"]
-    assert one == {"id": old.id, "text": PLAN, "before": 1, "can_undo": True}
+    assert one == {"id": old.id, "text": PLAN, "before": 1, "can_undo": True, "suggested": False}
     # Undone, it reads as before and that night no longer lists it.
     row = now[old.id]
     undo = {"id": row.id, "version": row.version, "to_version": one["before"]}
@@ -970,3 +970,47 @@ def test_its_use_has_its_own_line(client: TestClient, script: Reader) -> None:
     assert [row["agent"] for row in sql("SELECT agent FROM model_calls")] == ["night-shift"]
     [request] = script.requests
     assert [tool.name for tool in request.tools] == ["save_notes"]
+
+
+def test_a_night_shows_what_it_went_through(client: TestClient, script: Reader) -> None:
+    def nights() -> list[dict[str, Any]]:
+        return client.post("/api/queries/schedules.list").json()["nights"]
+
+    mine, other = chat("I lead the PLM team", "I also run Atlas"), chat("I like long walks too")
+    said = "I lead the PLM team"
+    script.notes = [(said, note("me", "Leads the PLM team", said))]
+    assert night() == "done"
+    [run] = nights()
+    assert (run["read"], run["state"], run["tidied"]) == (3, "done", 0)
+    assert run["time"] <= run["finished"]
+    assert {one["session"] for one in run["chats"]} == {mine, other}
+    assert {one["title"] for one in run["chats"]} == {"A chat"}
+    assert [(one["text"], one["suggested"]) for one in run["notes"]] == [
+        ("Leads the PLM team", False)
+    ]
+    # A night from before this knows only the chats its notes came from, and never a deleted one.
+    with ctx().bus.db.transaction() as tx:
+        tx.execute("UPDATE night_runs SET chats = '[]'")
+    assert [one["session"] for one in nights()[0]["chats"]] == [mine]
+    with ctx().bus.db.transaction() as tx:
+        tx.execute("DELETE FROM agent_sessions WHERE id = ?", (mine,))
+    assert nights()[0]["chats"] == []
+
+
+def test_run_now_waits_for_a_quiet_moment_and_says_so(
+    client: TestClient, script: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chat("I lead the PLM team")
+    monkeypatch.setattr(night_shift, "in_a_chat", lambda _: True)
+
+    def shown() -> dict[str, Any]:
+        return client.post("/api/queries/schedules.list").json()
+
+    run = {"id": shown()["night_shift_id"]}
+    assert client.post("/api/commands/schedules.runNow", json=run).status_code == 200
+    assert shown()["night_shift_waiting"] and not shown()["nights"]
+    monkeypatch.setattr(night_shift, "in_a_chat", lambda _: False)
+    assert agent._triggers
+    agent._triggers.wake.set()
+    wait(lambda: shown()["nights"] and shown()["nights"][0]["state"] == "done", "the run")
+    assert not shown()["night_shift_waiting"]

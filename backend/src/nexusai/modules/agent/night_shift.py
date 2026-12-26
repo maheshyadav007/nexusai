@@ -26,6 +26,7 @@ from nexusai.contracts.agent import (
     GuardRules,
     MemoryRow,
     MemoryTopic,
+    NightChat,
     NightNote,
     NightPart,
     NightRun,
@@ -72,6 +73,10 @@ READ_AGAIN_MIGRATION = Migration(
 CHECKED_MIGRATION = Migration(
     "agent_night_shift_003",
     "CREATE TABLE night_checked (memory INTEGER PRIMARY KEY, version INTEGER NOT NULL);",
+)
+# Which chats a run read, so the person can open what it went through.
+CHATS_MIGRATION = Migration(
+    "agent_night_shift_004", "ALTER TABLE night_runs ADD COLUMN chats TEXT NOT NULL DEFAULT '[]';"
 )
 AGENT = "night-shift"
 SINCE = "since"
@@ -825,6 +830,12 @@ def save(
             counts["batches"] += 1
         turns = {m.turn for m in batch.messages} | {done.turn for done in batch.work}
         _count(work.tx, run, len(turns) if room else 0, saved, counts)
+        if turns:
+            work.tx.execute(
+                "UPDATE night_runs SET chats = json_insert(chats, '$[#]', ?) WHERE id = ?"
+                " AND NOT EXISTS (SELECT 1 FROM json_each(chats) WHERE value = ?)",
+                (batch.session, run, batch.session),
+            )
     return room
 
 
@@ -991,6 +1002,7 @@ class Group:
 
 
 CHAT_REF = re.compile(r"chat:[^#]+#(\d+)")
+CHAT_OF = re.compile(r"chat:([^#]+)#\d+")
 
 
 class _SaveNote(BaseModel):
@@ -1161,13 +1173,7 @@ def nights(db: Database) -> list[NightRun]:
     """The latest nights, with what each one noted: the notes it wrote or reworded while it ran,
     without the ones they declined, undid or wrote over."""
     return [
-        NightRun(
-            id=row["id"],
-            time=row["started"],
-            state=row["state"],
-            notes=_noted(db, row["started"], row["finished"] or memory_rows.now()),
-            error=row["error"],
-        )
+        _night(db, row)
         for row in db.fetch_all(
             "SELECT * FROM night_runs WHERE kind = 'nightly' ORDER BY id DESC LIMIT ?",
             (NIGHTS_SHOWN,),
@@ -1175,7 +1181,39 @@ def nights(db: Database) -> list[NightRun]:
     ]
 
 
-def _noted(db: Database, started: str, finished: str) -> list[NightNote]:
+def _night(db: Database, row: Any) -> NightRun:
+    until = row["finished"] or memory_rows.now()
+    notes, came_from = _noted(db, row["started"], until)
+    chats = list(dict.fromkeys([*json.loads(row["chats"]), *came_from]))
+    titles = {
+        str(one["id"]): str(one["title"])
+        for one in db.fetch_all(
+            "SELECT id, title FROM agent_sessions WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(chats),),
+        )
+    }
+    tidied = [
+        sum(json.loads(one["counts"]).values())
+        for one in db.fetch_all(
+            "SELECT counts FROM night_runs WHERE kind = 'tidy' AND started >= ? AND started <= ?",
+            (row["started"], until),
+        )
+    ]
+    return NightRun(
+        id=row["id"],
+        time=row["started"],
+        state=row["state"],
+        notes=notes,
+        error=row["error"],
+        finished=row["finished"],
+        read=row["read"],
+        chats=[NightChat(session=one, title=titles[one]) for one in chats if one in titles],
+        tidied=sum(tidied),
+    )
+
+
+def _noted(db: Database, started: str, finished: str) -> tuple[list[NightNote], list[str]]:
+    """What a night noted, and the chats those notes are from."""
     rows = db.fetch_all(
         "WITH said AS (SELECT memory, version, time, author,"
         " json_extract(snapshot, '$.text') AS text FROM memory_versions),"
@@ -1183,7 +1221,7 @@ def _noted(db: Database, started: str, finished: str) -> list[NightNote]:
         " LEFT JOIN said p ON p.memory = v.memory AND p.version = v.version - 1"
         " WHERE v.author = ? AND v.time >= ? AND v.time <= ?"
         " AND (v.version = 1 OR v.text != p.text) GROUP BY v.memory)"
-        " SELECT m.id, w.first, v.text, m.text AS now,"
+        " SELECT m.id, w.first, v.text, m.text AS now, m.status, m.evidence,"
         " EXISTS (SELECT 1 FROM said l WHERE l.memory = m.id AND l.version > w.last"
         " AND l.author != v.author) AS answered,"
         " EXISTS (SELECT 1 FROM said l WHERE l.memory = m.id AND l.version > w.last"
@@ -1193,16 +1231,30 @@ def _noted(db: Database, started: str, finished: str) -> list[NightNote]:
         " WHERE m.status != 'declined' ORDER BY m.id DESC",
         (AGENT, started, finished),
     )
+    kept = [row for row in rows if not row["rewritten"]]
+    evidence = [item for row in kept for item in json.loads(row["evidence"])]
     return [
         NightNote(
             id=row["id"],
             text=row["text"],
             before=row["first"] - 1 or None,
             can_undo=not row["answered"] and row["now"] == row["text"],
+            suggested=row["status"] == "proposed",
         )
-        for row in rows
-        if not row["rewritten"]
-    ]
+        for row in kept
+    ], [found.group(1) for item in evidence if (found := CHAT_OF.match(item))]
+
+
+def waiting(db: Database) -> bool:
+    """Whether a run has been asked for and hasn't started: the person is in a chat, or there's
+    no model for now."""
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM trigger_runs t JOIN schedules s ON s.id = t.schedule"
+            " WHERE s.kind = ? AND t.status = 'pending' LIMIT 1",
+            (scheduler.NIGHT_KIND,),
+        )
+    )
 
 
 EVERY_KEY = "night_every"
@@ -1334,11 +1386,12 @@ class NightShift:
         """The run that was paused or cut off, or a new one."""
         with self.ctx.bus.db.serialized():
             run = _unfinished(self.ctx.bus.db)
-            with self.ctx.bus.db.transaction() as tx:
+            with self.ctx.bus.unit_of_work() as work:
+                work.emit("schedule.changed", {}, source="agent", trace_id=self.ctx.trace_id)
                 if run is not None:
-                    tx.execute("UPDATE night_runs SET state = 'running' WHERE id = ?", (run,))
+                    work.tx.execute("UPDATE night_runs SET state = 'running' WHERE id = ?", (run,))
                     return run
-                cursor = tx.execute(
+                cursor = work.tx.execute(
                     "INSERT INTO night_runs (kind, state, started) VALUES ('nightly', 'running', ?)",
                     (memory_rows.now(),),
                 )
