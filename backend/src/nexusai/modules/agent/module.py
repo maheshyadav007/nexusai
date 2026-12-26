@@ -1151,9 +1151,11 @@ def task_work(event: AppEvent, ctx: Context) -> None:
 @agent_module.on("schedule.due", "agent.schedule_due")
 def schedule_due(event: AppEvent, ctx: Context) -> None:
     schedule = int(event.payload["id"])
-    # Kept even while the app is starting or stopping: a wake-up comes due only once.
-    if not wakeups.came_due(ctx, event.id, schedule) and _triggers:
-        _triggers.fire_schedule(event.id, schedule)
+    # Kept even while the app is starting or stopping: each comes due only once, and a routine
+    # due as the app closed was skipped until its next time.
+    if not wakeups.came_due(ctx, event.id, schedule):
+        triggers.line_up_schedule(ctx, event.id, schedule)
+        wake_triggers()
 
 
 @agent_module.on("wakeups.changed", "agent.wakeups_changed")

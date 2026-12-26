@@ -134,6 +134,9 @@ def _uid_set(text: str, biggest: int) -> set[int]:
 
 
 class _ImapHandler(socketserver.StreamRequestHandler):
+    # Without it each short answer waits about 40 ms for the app to confirm the one before.
+    disable_nagle_algorithm = True
+
     def setup(self) -> None:
         super().setup()
         self.selected: str | None = None
@@ -371,6 +374,8 @@ class _ImapHandler(socketserver.StreamRequestHandler):
 
 
 class _SmtpHandler(socketserver.StreamRequestHandler):
+    disable_nagle_algorithm = True
+
     def handle(self) -> None:
         sent: list[dict[str, Any]] = self.server.sent  # type: ignore[attr-defined]
         reply = lambda text: (self.wfile.write(f"{text}\r\n".encode()), self.wfile.flush())  # noqa: E731
@@ -416,6 +421,10 @@ class _SmtpHandler(socketserver.StreamRequestHandler):
 class _Threaded(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
+
+    def serve_forever(self, poll_interval: float = 0.01) -> None:
+        """Stopping waits for one more look, which is half a second by default."""
+        super().serve_forever(poll_interval)
 
 
 @dataclass

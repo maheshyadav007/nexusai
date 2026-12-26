@@ -362,6 +362,39 @@ def long_task_handlers(script: Script, state: dict[str, Any]) -> None:
     script.handlers = {"lead": lead, "long": long, "sub": report_own_task}
 
 
+def test_a_run_that_just_ended_leaves_the_next_reports_run_its_task(
+    config: Config, script: Script
+) -> None:
+    """The next report's run could start while the one before was still closing, which then set
+    the task aside: the new run ended at once and the subagent's report was lost."""
+    long_task_handlers(script, {})
+    script.gate = threading.Event()
+    with app(quick(config)) as client:
+        session = post(client, "session.create")["id"]
+        chat(client, session, "Research KV cache eviction, 4 in parallel")
+        long = wait(lambda: [r for r in rows() if r["long_running"]], "the long task")[0]["id"]
+        wait(lambda: row(long)["state"] == "waiting_event", "its subagents")
+        ended, chat_of = row(long)["owner_turn"], row(long)["owner_session"]
+        db = agent.current().db
+        with db.transaction() as tx:
+            newer = tx.execute(
+                "INSERT INTO agent_turns (session, text, created, closed) VALUES (?, 'r', ?, 0)",
+                (chat_of, row(long)["updated"]),
+            ).lastrowid
+            tx.execute(
+                "UPDATE team_tasks SET state = 'working', held = NULL, owner_turn = ? WHERE id = ?",
+                (newer, long),
+            )
+        team.after_run(agent.current().ctx, chat_of, ended, "Done.", None)
+        assert row(long)["state"] == "working"
+        # Its own end sets it aside, as before.
+        with db.transaction() as tx:
+            tx.execute("UPDATE agent_turns SET closed = 1 WHERE id = ?", (newer,))
+        team.after_run(agent.current().ctx, chat_of, newer, "Done.", None)
+        assert row(long)["state"] == "waiting_event"
+        script.gate.set()
+
+
 def test_a_long_task_runs_for_days_within_its_budget(
     config: Config, script: Script, monkeypatch: pytest.MonkeyPatch
 ) -> None:

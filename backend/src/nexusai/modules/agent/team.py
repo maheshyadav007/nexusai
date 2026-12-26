@@ -1294,8 +1294,12 @@ def after_run(ctx: Context, session: str, turn: int, said: str, error: str | Non
             work.tx.execute(
                 "UPDATE team_tasks SET state = 'waiting_event', held = 'subagents',"
                 " lease_until = NULL, updated = ? WHERE id = ? AND state = 'working'"
-                " AND wake IS NULL",
-                (_iso(_now()), row["id"]),
+                " AND wake IS NULL"
+                # The next report's run can start as this one closes. The task is that run's now:
+                # set aside here, it ended before reading the report, and the report was lost.
+                " AND NOT EXISTS (SELECT 1 FROM agent_turns WHERE id = team_tasks.owner_turn"
+                " AND id != ? AND closed = 0)",
+                (_iso(_now()), row["id"], turn),
             )
             work.emit("team.changed", {"task": row["id"]}, source="agent", trace_id=ctx.trace_id)
 

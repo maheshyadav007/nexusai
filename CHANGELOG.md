@@ -19,6 +19,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- A routine that comes due just as the app opens or closes now runs at the next start. Before, it could be skipped until its next time.
+- A long task no longer loses a subagent's report that arrives just as its last step ends, which left the task waiting for good.
 - A mail waiting for Send in a chat no longer shows its subject twice.
 - A task Posty is doing waits for you after a ChatGPT error, such as a used-up limit. Before, it tried again at once, over and over, until its 50 runs for the day were gone.
 

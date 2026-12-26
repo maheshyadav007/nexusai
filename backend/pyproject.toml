@@ -58,6 +58,9 @@ pythonpath = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-m 'not speed'"
+# A test's files go when it passes. Kept, a full run took 4.3 GB, and pytest keeps three.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 markers = ["speed: the 100,000-message speed targets; slow to set up, run with make speed"]
 
 [tool.ruff]
@@ -114,6 +117,7 @@ dev = [
     "types-pyyaml==6.0.12.20261103",
     "pytest==9.2.0",
     "pytest-asyncio==1.4.1",
+    "pytest-xdist==3.8.0",
     "ruff==0.17.3",
     "types-psutil==7.2.2.20260906",
     "xlwt==1.3.0",

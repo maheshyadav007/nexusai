@@ -16,6 +16,7 @@ from test_agent_work import (  # noqa: F401  (fixtures)
     run_tool,
     script,
     triaged,
+    wait,
 )
 
 
@@ -120,6 +121,8 @@ def test_what_it_was_fed_opens_from_an_email_and_from_activity(
     fake.state.deliver(make_mail("Fed check", body="Numbers."))
     thread = triaged(client, "Fed check")["id"]
     turn = post(client, "queries", "triage.runs", thread=thread)["runs"][0]["turn"]
+    # The email is judged by the run's tool call, a moment before the run ends.
+    wait(lambda: post(client, "queries", "run.view", turn=turn)["decided"], "the run to end")
     shown = post(client, "queries", "run.view", turn=turn)
     # A judgement's tool input was logged as plain text, which broke this view (2026-12-13).
     assert shown["agent"] == "mail" and shown["decided"]

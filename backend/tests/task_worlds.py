@@ -146,8 +146,10 @@ def db() -> Any:
 def idle() -> bool:
     busy = "SELECT 1 FROM agent_turns WHERE closed = 0"
     queued = "SELECT 1 FROM trigger_runs WHERE status IN ('pending', 'running')"
+    bus = module.current().ctx.bus
+    looked_at = bus.db.fetch_all("SELECT MIN(seq) AS seq FROM event_cursors")[0]["seq"]
     # Until every change has been looked at, and nothing it set off still runs.
-    return not db().fetch_all(f"{busy} UNION ALL {queued}")
+    return looked_at >= bus.latest_seq() and not db().fetch_all(f"{busy} UNION ALL {queued}")
 
 
 def task(client: TestClient, identifier: int) -> dict[str, Any]:

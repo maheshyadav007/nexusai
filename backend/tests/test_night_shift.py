@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from fake_mail import FakeMail, make_mail
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import MemoryRow
+from nexusai.contracts.events import AppEvent
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import guard, memory_rows, night_shift, scheduler
 from nexusai.modules.agent import module as agent
@@ -660,6 +661,32 @@ def test_closed_at_two_it_runs_at_the_next_start(app_config: Config, script: Rea
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
         wait(lambda: [run["state"] for run in runs()] == ["done"], "the missed night")
         assert len(sql("SELECT 1 FROM trigger_runs WHERE schedule = ?", night_id())) == 1
+
+
+def test_due_just_as_the_app_closes_it_runs_at_the_next_start(
+    app_config: Config, script: Reader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
+        chat("I lead the PLM team")
+        night, context = night_id(), ctx()
+        # As while the app closes: events still arrive, and nothing hands out work any more.
+        with monkeypatch.context() as closing:
+            closing.setattr(agent, "_triggers", None)
+            due = AppEvent(
+                id="due-while-closing",
+                seq=1,
+                type="schedule.due",
+                version=1,
+                time=ago(0),
+                source="agent",
+                trace_id="t",
+                cause_id=None,
+                depth=0,
+                payload={"id": night},
+            )
+            agent.schedule_due(due, context)
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100"):
+        wait(lambda: [run["state"] for run in runs()] == ["done"], "the night")
 
 
 PLAN = "The PLM release plan is at https://wiki.example/plm/plan?id=9f8e7d6c5b4a39281706"
