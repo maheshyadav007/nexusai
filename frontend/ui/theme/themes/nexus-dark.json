@@ -10,6 +10,7 @@
       "shade": "#141312",
       "raised": "#272523",
       "sunken": "#100F0E",
+      "card": "#201E1C",
       "inverse": "#F5F4F1",
       "scrim": "#000000"
     },

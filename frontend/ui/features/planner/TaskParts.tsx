@@ -11,6 +11,7 @@ import { Markdown } from "@/ui/features/assistant/Markdown";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { documentSource } from "@/ui/features/sources/kinds";
 import { Button } from "@/ui/primitives/Button";
+import { ChatCardActions, chatCard } from "@/ui/primitives/ChatCard";
 import { StepMark } from "@/ui/primitives/Checkbox";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Field } from "@/ui/primitives/Field";
@@ -128,16 +129,16 @@ export function PreparedMessageCard({ message }: { message: TaskMessage }) {
   const items: MenuItem[] = waits ? [{ id: "copy", label: t("menu.copy"), onSelect: () => void copyText(message.text) }, { id: "drop", label: t("task.message.dontSend"), onSelect: () => drop.mutate(message.id, failed) }] : [];
   return (
     <ContextMenu items={items}>
-      <section data-testid="prepared-message" data-state={message.state} aria-label={t("task.message.to", { to: message.to_name })} className="flex flex-col gap-3 rounded-lg border border-line-subtle bg-surface-raised p-4">
+      <section data-testid="prepared-message" data-state={message.state} aria-label={t("task.message.to", { to: message.to_name })} className={chatCard()}>
         <p className="text-md text-ink-muted" title={(message.to ?? []).join(", ")}>{t("task.message.to", { to: message.to_name })}{message.cc?.length ? `, ${message.cc.join(", ")}` : ""}</p>
-        {message.subject ? <p className="text-md font-medium text-ink-primary">{message.subject}</p> : null}
+        {message.subject && !(waits && message.kind === "mail") ? <p className="text-md font-medium text-ink-primary">{message.subject}</p> : null}
         {waits ? <div className="flex flex-col gap-2"><MessageWords message={message} focus={false} /></div> : <p className="whitespace-pre-line text-md text-ink-primary">{message.text}</p>}
         {waits && message.note ? <p className="whitespace-pre-line text-sm text-status-warning">{message.note}</p> : null}
         {waits ? (
-          <div className="flex gap-2">
+          <ChatCardActions>
             <Button variant="primary" loading={send.isPending} onClick={() => send.mutate([message.id], failed)}>{t("chat.mail.send")}</Button>
             <Button disabled={send.isPending} onClick={() => drop.mutate(message.id, failed)}>{t("task.message.dontSend")}</Button>
-          </div>
+          </ChatCardActions>
         ) : <p className="text-md text-ink-muted">{t(message.state === "dropped" ? "chat.mail.notSent" : STATE[message.state].key)}</p>}
       </section>
     </ContextMenu>

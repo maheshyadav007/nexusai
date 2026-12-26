@@ -24,15 +24,15 @@ function CodeBlock({ language, children }: { language: string; children: string 
       setTimeout(() => setCopied(false), COPIED_MS);
     });
   return (
-    <div className="my-3 overflow-hidden rounded-md border border-line-subtle bg-surface-raised">
-      <div className="flex items-center justify-between border-b border-line-subtle px-3 py-1 text-sm text-ink-muted">
+    <div className="my-3 overflow-hidden rounded-lg bg-surface-card">
+      <div className="flex items-center justify-between px-4 pt-2 text-sm text-ink-muted">
         <span className="font-mono">{language}</span>
         <Pressable onClick={copy} className="inline-flex items-center gap-1 rounded-sm p-1 transition-colors duration-fast hover:text-ink-primary">
           <Icon name={copied ? "check" : "copy"} className="h-3 w-3" />
           {t(copied ? "chat.copied" : "chat.copy")}
         </Pressable>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-sm text-ink-primary">{children}</pre>
+      <pre className="overflow-x-auto px-4 pb-3 pt-1 font-mono text-sm text-ink-primary">{children}</pre>
     </div>
   );
 }
@@ -98,12 +98,12 @@ const COMPONENTS: Components = {
     </a>
   ),
   table: ({ children }) => (
-    <div className="my-3 overflow-x-auto rounded-md border border-line-subtle">
+    <div className="my-3 overflow-x-auto rounded-lg bg-surface-card px-4 py-1">
       <table className="w-full border-collapse text-left tabular-nums">{children}</table>
     </div>
   ),
-  th: ({ children }) => <th className="border-b border-line-subtle bg-surface-sunken px-3 py-2 font-medium">{children}</th>,
-  td: ({ children }) => <td className="border-b border-line-subtle px-3 py-2 last:border-b-0">{children}</td>,
+  th: ({ children }) => <th className="py-2 pr-4 text-sm font-medium text-ink-muted">{children}</th>,
+  td: ({ children }) => <td className="border-t border-line-subtle py-2 pr-4">{children}</td>,
   pre: ({ children }) => <>{children}</>,
   code: ({ className, children }) => {
     const language = /language-([\w-]+)/.exec(className ?? "")?.[1];

@@ -10,7 +10,7 @@ import { installedName, type ToolPart } from "./parts";
 function Row({ label, state, tone }: { label: string; state: string; tone: "on" | "waiting" | "muted" }) {
   const color = tone === "on" ? "text-status-success" : tone === "waiting" ? "text-status-warning" : "text-ink-muted";
   return (
-    <li className="flex items-center justify-between gap-3 border-t border-line-subtle py-2 text-md">
+    <li className="flex items-center justify-between gap-3 py-1 text-md">
       <span className="min-w-0 break-words text-ink-primary">{label}</span>
       <span className={`shrink-0 text-sm ${color}`}>{state}</span>
     </li>
@@ -31,7 +31,7 @@ export function InstallCard({ part }: { part: ToolPart }) {
     <Shell testid="install-card">
       <div className="flex flex-col gap-1">
         <span className="text-sm text-ink-muted">{t(plugin ? "chat.install.label" : "chat.install.removed")}</span>
-        <span className="text-lg font-medium text-ink-primary">{plugin?.display_name || name}</span>
+        <span className="text-md font-medium text-ink-primary">{plugin?.display_name || name}</span>
       </div>
       {plugin ? (
         <ul className="flex flex-col">

@@ -162,6 +162,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-29 ☑️ Messages wait with Send, and never hold up the chat
 - PC-30 ☑️ Night shift's runs open on what they did, and Run now
 - PC-31 ☑️ Every routine opens the same page, built-in and paused ones too
+- PC-32 ☑️ One look for every card in a chat
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

@@ -23,7 +23,7 @@ export const themeSchema = z
     color: z.strictObject({
       // desk: behind the sheet and the sidebar. page: the sheet you read on, never white. lit and
       // shade: the light falling across the sheet, top to bottom.
-      surface: z.strictObject({ desk: hex, page: hex, lit: hex, shade: hex, raised: hex, sunken: hex, inverse: hex, scrim: hex }),
+      surface: z.strictObject({ desk: hex, page: hex, lit: hex, shade: hex, raised: hex, sunken: hex, card: hex, inverse: hex, scrim: hex }),
       // tone: the top of large headings' ink, which deepens to primary at the bottom of each line.
       ink: z.strictObject({ primary: hex, secondary: hex, muted: hex, faint: hex, tone: hex, inverse: hex }),
       accent,
@@ -102,6 +102,9 @@ export const CONTRAST_PAIRS = [
   ["ink.secondary", "surface.raised"],
   ["ink.muted", "surface.raised"],
   ["ink.muted", "surface.sunken"],
+  ["ink.primary", "surface.card"],
+  ["ink.secondary", "surface.card"],
+  ["ink.muted", "surface.card"],
   ["ink.primary", "surface.desk"],
   ["ink.secondary", "surface.desk"],
   ["ink.muted", "surface.desk"],

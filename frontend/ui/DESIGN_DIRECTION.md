@@ -115,3 +115,12 @@ Agreed with the person on pictures 1 to 13 of the Today and To do round. It repl
 - **What isn't accepted yet has its own view**, drawn like the accepted one with dashed circles.
 - **A small thing opens over the page** (a to-do); a thing you read or edit at length opens in the page (a document, a routine).
 - **Problems are the frame's**, in the island and behind the icon at the right, never in the page.
+
+## One look for cards in a chat (2026-12-26)
+
+Agreed with the person on two pictures. Every card in a chat is `ui/primitives/ChatCard.tsx`: `surface.card`, a tone darker than the page (lighter in dark), no border, no shadow, one padding and one title size. White (`surface.raised`) is left for what's typed in and pressed.
+
+- **Three types, one look.** Needs an answer (question, permission, message to send, new routine, new task): title, facts, buttons. To read (what was made, found or installed): a link at most. One line (`line`): answered, waiting for its time, done, or running elsewhere.
+- **Buttons** (`ChatCardActions`) stand at the left, the main one first, the quiet one last.
+- **No boxes in the box.** Options are rows, parts are set apart by space.
+- Tables, code and other people's messages in a room take the same tone. Posty's answer in a room has no box, only its name. What was saved or handed over stays a line, errors keep their red tint, and the person's own words their fill.
