@@ -971,6 +971,7 @@ def test_overdue_tasks_notify_once_for_each_date_without_a_model(
     assert script.requests == []
 
 
+@pytest.mark.commands
 def test_activity_records_commands_as_not_undoable(client: TestClient, script: Script) -> None:
     client.post("/api/commands/permissions.save", json={"command": "allow"})
     run_tool(client, script, ToolCall("c1", "run_command", {"command": "echo hi"}))

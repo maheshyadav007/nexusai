@@ -219,6 +219,7 @@ def test_undo_removes_a_file_that_didnt_exist(
     assert not target.exists()
 
 
+@pytest.mark.commands
 def test_a_command_waits_for_approval_then_runs_and_the_stream_stays_open(
     client: TestClient, script: Script, config: Config
 ) -> None:
@@ -292,6 +293,7 @@ def test_a_declined_command_never_runs_and_the_agent_is_told(
     assert next(p for p in parts if p["type"] == "tool-run_command")["state"] == "output-denied"
 
 
+@pytest.mark.commands
 def test_allow_for_session_stops_asking_for_the_same_kind_only(
     client: TestClient, script: Script, config: Config
 ) -> None:
@@ -317,6 +319,7 @@ def test_allow_for_session_stops_asking_for_the_same_kind_only(
     client.post("/api/commands/session.stop", json={"id": other})
 
 
+@pytest.mark.commands
 def test_allowed_for_session_says_why_it_asks_again_after_reading_mail(
     client: TestClient, script: Script, config: Config
 ) -> None:
@@ -339,6 +342,7 @@ def test_allowed_for_session_says_why_it_asks_again_after_reading_mail(
     client.post("/api/commands/session.stop", json={"id": session})
 
 
+@pytest.mark.commands
 def test_several_tool_calls_in_one_step_each_get_decided(
     client: TestClient, script: Script, config: Config
 ) -> None:
@@ -579,6 +583,7 @@ def test_stop_during_process_creation_is_applied_when_spawn_returns(
                     tools._kill_tree(process)
 
 
+@pytest.mark.commands
 def test_stop_ends_a_running_command(client: TestClient, script: Script) -> None:
     session = new_session(client)
     policy_body = Permissions(command="allow").model_dump()
@@ -596,6 +601,7 @@ def test_stop_ends_a_running_command(client: TestClient, script: Script) -> None
     assert time.monotonic() - started < 10
 
 
+@pytest.mark.commands
 def test_commands_time_out_and_say_so(app_config: Config, script: Script) -> None:
     quick = replace(app_config, agent=replace(app_config.agent, command_timeout_seconds=0.3))
     with TestClient(create_app(quick), base_url="http://127.0.0.1:4100") as test:
@@ -609,6 +615,7 @@ def test_commands_time_out_and_say_so(app_config: Config, script: Script) -> Non
         assert "second limit" in script.requests[1].messages[-1].text
 
 
+@pytest.mark.commands
 def test_waiting_sessions_survive_a_restart_and_finish_when_approved(
     app_config: Config, script: Script
 ) -> None:
@@ -1124,6 +1131,7 @@ def _read_mail_then(client: TestClient, script: Script, call: ToolCall) -> str:
     return str(script.requests[2].messages[-1].text)
 
 
+@pytest.mark.commands
 def test_yolo_runs_commands_without_asking_even_after_reading_mail(
     client: TestClient, script: Script
 ) -> None:
@@ -1152,6 +1160,7 @@ def test_yolo_leaves_what_is_turned_off_off(client: TestClient, script: Script) 
     assert said.startswith("Not allowed:")
 
 
+@pytest.mark.commands
 def test_a_tool_the_person_set_to_allow_doesnt_ask_after_reading_mail(
     client: TestClient, script: Script
 ) -> None:

@@ -61,7 +61,10 @@ addopts = "-m 'not speed'"
 # A test's files go when it passes. Kept, a full run took 4.3 GB, and pytest keeps three.
 tmp_path_retention_policy = "failed"
 tmp_path_retention_count = 1
-markers = ["speed: the 100,000-message speed targets; slow to set up, run with make speed"]
+markers = [
+    "speed: the 100,000-message speed targets; slow to set up, run with make speed",
+    "commands: runs a shell command; the Windows build runs these after the others",
+]
 
 [tool.ruff]
 line-length = 100

@@ -107,7 +107,11 @@ async function prepareResources(resources) {
   const frontendRoot = path.join(buildRoot, 'frontend');
   await run(uv, ['python', 'install', pins.python, '--no-bin', '--no-registry']);
   const sourcePython = capture(uv, ['python', 'find', '--managed-python', pins.python]);
-  await run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', '-n', 'auto', 'tests/test_desktop.py', 'tests/test_home.py', 'tests/test_agent_sessions.py', 'tests/test_api.py', 'tests/test_scheduler_timezone.py', 'tests/test_email_reliability.py', 'tests/test_agent_work.py', 'tests/test_cockpit.py', 'tests/test_network_trust.py'], { cwd: backendRoot });
+  const backendTests = ['test_desktop', 'test_home', 'test_agent_sessions', 'test_api', 'test_scheduler_timezone', 'test_email_reliability', 'test_agent_work', 'test_cockpit', 'test_network_trust'].map(name => `tests/${name}.py`);
+  const pytest = (...options) => run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', '-o', 'faulthandler_timeout=300', ...options, ...backendTests], { cwd: backendRoot });
+  await pytest('-n', 'auto', '-m', 'not commands and not speed');
+  // While the others run, PowerShell takes up to minutes to start on Windows, so tests that run a command go alone.
+  await pytest('-m', 'commands');
   const pythonRoot = path.join(resources, 'python');
   await fsp.cp(path.dirname(sourcePython), pythonRoot, { recursive: true, dereference: true });
   const python = path.join(pythonRoot, 'python.exe');
