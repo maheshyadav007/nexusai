@@ -204,6 +204,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-29 | A message asked for in a chat waits there with Send, and can be changed or not sent, without holding up the chat. Everything waiting for a Send is counted in the top bar and opens where it belongs | ☑️ |
 | PC-30 | The night shift's runs open like any routine's: how much it read, the chats, what it learned or suggested, what it tidied and how long it took. Run now is on its right-click menu and its page; while you're in a chat it says it's waiting | ☑️ |
 | PC-31 | Every routine opens the same way: yours, the daily prep, wake-ups, each built-in one and the paused ones. A click opens its page with when it runs, what it does and its recent runs, and its name there has the same right-click menu as its row. Paused ones are together in Paused, whoever made them | ☑️ |
+| PC-32 | Every card in a chat has one look: a tone darker than the page, no border, its buttons at the left with the main one first. Once there's little to say it's one line in the same look | ☑️ |
 
 ## 11. Posty on mail
 

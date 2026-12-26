@@ -6,7 +6,7 @@ import { answers, ask, connectMatrix, matrixSay, openCoreHome, post, setPreset, 
 const tool = (name: string, input: Record<string, unknown>) => `use tool ${name} ${JSON.stringify(input)}`;
 const say = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).last().click();
 };
 const status = (page: Page) => page.getByTestId("session-status");
 const last = (page: Page) => page.getByTestId("agent-message").last();
@@ -106,10 +106,48 @@ test("PC-5 an approval in the chat says exactly what will happen, with Approve a
   await say(page, "send an email");
   // A mail waits where it was written, without holding up the chat (PC-29).
   const mail = page.getByTestId("prepared-message");
-  for (const words of ["sam@example.com", "Numbers"]) await expect(mail).toContainText(words);
+  await expect(mail).toContainText("sam@example.com");
+  await expect(mail.getByRole("textbox", { name: "Subject" })).toHaveValue("Numbers");
   await expect(mail.getByRole("textbox", { name: /^Message to/ })).toHaveValue("Here they are.");
   await mail.getByRole("button", { name: "Don't send" }).click();
   await expect(mail).toHaveAttribute("data-state", "dropped");
+  await setPreset(request, "auto");
+});
+
+test("PC-32 every card in a chat has one look: a tone darker than the page, no border, the main button first at the left", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  await ask(page, tool("create_tasks", { tasks: [{ title: "Compare the two quotes" }] }));
+  await expect(page.getByTestId("result-card")).toBeVisible();
+  await say(page, "ask me something");
+  await page.getByTestId("question-card").getByRole("radio", { name: "Tuesday" }).click();
+  await expect(page.getByTestId("answered-question")).toBeVisible();
+  await setPreset(request, "confirm");
+  await say(page, "send an email");
+  const mail = page.getByTestId("prepared-message");
+  await expect(mail).toBeVisible();
+  // The subject is a box to change it in, not said a second time above it.
+  await expect(mail.getByRole("textbox", { name: "Subject" })).toHaveValue("Numbers");
+  await expect(mail.getByText("Numbers", { exact: true })).toHaveCount(0);
+  await say(page, "please run a command");
+  await expect(page.getByTestId("approval")).toBeVisible();
+  const looks = async () => page.evaluate(() => ["result-card", "answered-question", "prepared-message", "approval"].map((id) => {
+    const { backgroundColor, borderTopWidth, boxShadow, borderTopLeftRadius } = getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!);
+    return [backgroundColor, borderTopWidth, boxShadow, borderTopLeftRadius].join(" | ");
+  }));
+  for (const theme of ["nexus-dark", "nexus-light"]) {
+    await page.evaluate((name) => { document.documentElement.dataset.theme = name; }, theme);
+    const seen = new Set(await looks());
+    expect([...seen]).toHaveLength(1);
+    expect([...seen][0]).toContain("| 0px | none |");
+    expect([...seen][0]).not.toContain(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+    await shot(page, `PC-32-${theme}`);
+  }
+  for (const [card, first] of [["prepared-message", "Send"], ["approval", "Approve once"]] as const) {
+    const box = (await page.getByTestId(card).boundingBox())!;
+    const button = (await page.getByTestId(card).getByRole("button", { name: first, exact: true }).boundingBox())!;
+    expect(button.x - box.x).toBeLessThan(24);
+  }
+  await page.getByTestId("approval").getByRole("button", { name: "Deny" }).click();
   await setPreset(request, "auto");
 });
 
