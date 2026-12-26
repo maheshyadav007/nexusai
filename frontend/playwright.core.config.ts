@@ -2,12 +2,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
+import "./e2e/core/suite";
 import base from "./playwright.config";
 import { MATRIX } from "./e2e/ports";
 
 // The core feature checks (docs/CORE_FEATURES.md), one test per feature ID, on a clean mailbox of
-// their own. Same servers and ports as the main suite (e2e/ports.ts), so the two can't run at the same time;
-// the person's app on 4000/4100 can stay open.
+// their own. The same servers as the main suite, on ports of their own (e2e/ports.ts), so the two can run
+// at the same time, and the person's app on 4000/4100 can stay open.
 //   npx playwright test -c playwright.core.config.ts
 //   node scripts/core-report.mjs   → output/core-report/index.html
 //   CORE_REUSE=1 E2E_HOME=… npx playwright test -c playwright.core.config.ts -g ML-4   (servers already up)

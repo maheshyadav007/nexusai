@@ -866,6 +866,8 @@ def test_once_a_day(client: TestClient, script: Reader) -> None:
 def test_a_chat_pauses_it(
     client: TestClient, script: Reader, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The browser checks shorten this wait (e2e_backend.py), so the real one is held here.
+    assert night_shift.QUIET_SECONDS == 120
     monkeypatch.setattr(night_shift, "QUIET_SECONDS", 60)
     for name in ("Atlas", "Nova"):
         chat(f"I run the {name} project")
