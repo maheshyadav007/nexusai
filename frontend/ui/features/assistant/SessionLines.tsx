@@ -90,7 +90,7 @@ function Started({ line, task, onOpen, asked }: LineProps & { asked: boolean }) 
         {/* What it asks stands where it came back, if it did. */}
         {line.waiting && !asked ? <Side asks>{t("work.asks", { agent: who(line) })}</Side> : (
           <Side>
-            <span>{[working ? agent || t("work.working") : agent, held ? t("job.status.noModel") : working ? agent && step : word].filter(Boolean).join(" · ")}</span>
+            <span>{[working ? agent || t("work.working") : agent, held ? line.held : working ? agent && step : word].filter(Boolean).join(" · ")}</span>
             {working ? <Dots /> : null}
             {state === "done" ? <Tick /> : null}
             {task && state === "next" ? <WhereTaskIs task={task} /> : null}

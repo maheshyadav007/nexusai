@@ -283,7 +283,7 @@ def lines(ctx: Context, chat: str) -> SessionLines:
                 answered=bool(row["answered"]),
                 state=row["state"],
                 waiting=row["doing"] == "waiting",
-                held=stalled and row["doing"] not in {"running", "queued", "waiting"},
+                held=stalled if row["doing"] not in {"running", "queued", "waiting"} else None,
                 question=row["question"],
                 answer=row["answer"],
                 sources=cited.cited(),

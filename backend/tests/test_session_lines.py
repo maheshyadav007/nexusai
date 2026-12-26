@@ -505,7 +505,8 @@ def test_work_says_it_waits_for_the_model(
         session = post(client, "session.create")["id"]
         company.say(lead(), [ASSIGN], [TextChunk("On it.")])
         chat(client, session, "Go")
-        wait(lambda: shown(client, session)[0]["held"] or None, "it to wait", 40)
+        why = wait(lambda: shown(client, session)[0]["held"], "it to wait", 40)
+        assert why == "Today's model limit is used up."
         assert [line["kind"] for line in shown(client, session)] == ["started"]
         away.clear()
         company.say(mail(), [closes("r", "report", "Filed one.")])
