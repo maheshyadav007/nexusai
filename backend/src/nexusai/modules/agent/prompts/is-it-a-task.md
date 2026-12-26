@@ -11,6 +11,7 @@ TASK: the assistant should get something done that it can't finish in this one a
 
 NOW: anything the assistant can finish in this answer, or in one go later.
 - a question, a search, a summary, a rewrite, a draft
+- the same from its own agents, which answer at once, also several at a time: "ask the Mail agent which mails need a reply, look up the weather n tell me both"
 - "send this to Ravi", "tell Ana I'll be late": one message, with no answer to do something with
 - one short thing at a time: "say hi at 9", "at 11 tonight check if the build mail came"
 - a change in the app, a reminder, a folder, a rule
