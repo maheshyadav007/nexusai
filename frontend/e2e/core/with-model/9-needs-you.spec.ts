@@ -334,7 +334,9 @@ test("NY-16 a time, a repeat and an earlier reminder are set by clicking, or wit
   // The app's own list of times, kept inside the window, by mouse and by keys, or typed any way.
   const time = when.getByRole("combobox", { name: "Time" });
   const hours = page.getByRole("listbox", { name: "Hours of the day" });
+  await expect(time).toHaveAttribute("placeholder", "No time");
   await time.click();
+  await expect(time, "an open, empty field says it takes any time").toHaveAttribute("placeholder", "Type any time");
   await expect(hours.getByRole("option", { name: "9:00 AM", exact: true }), "opens around the working day").toBeInViewport();
   await shot(page, "NY-16-time");
   const [box, height] = [(await hours.boundingBox())!, page.viewportSize()!.height];
@@ -353,6 +355,9 @@ test("NY-16 a time, a repeat and an earlier reminder are set by clicking, or wit
   await time.fill("1120");
   await time.press("Enter");
   await expect(time).toHaveValue(/^11:20\sAM$/);
+  await time.fill("12:35");
+  await time.press("Enter");
+  await expect(time).toHaveValue(/^12:35\sPM$/);
   await time.fill("17:00");
   await time.press("Enter");
   const pick = async (field: string, option: string) => {
