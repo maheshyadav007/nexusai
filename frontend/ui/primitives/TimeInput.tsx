@@ -18,7 +18,7 @@ function centre(rows: HTMLUListElement | null) {
 
 /** A time to pick from a list or type in any way ("11:20", "3pm"), in place of the browser's own
  *  picker (2026-12-26). `value` is "HH:MM" or empty; `format` writes one the person's way. A click,
- *  typing or the down arrow opens the list; Enter or leaving the field takes what's typed. */
+ *  typing or the down arrow opens the list, and an empty field then says that any time can be typed; Enter or leaving the field takes what's typed. */
 export function TimeInput({ id, label, value, format, invalid = false, describedBy, onChange }: { id?: string | undefined; label?: string | undefined; value: string; format: (time: string) => string; invalid?: boolean; describedBy?: string | undefined; onChange: (time: string) => void }) {
   const list = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -61,7 +61,7 @@ export function TimeInput({ id, label, value, format, invalid = false, described
           <input
             ref={field} id={id} type="text" role="combobox" autoComplete="off" spellCheck={false}
             aria-label={label} aria-describedby={describedBy} aria-invalid={invalid || undefined} aria-expanded={shown} aria-controls={shown ? list : undefined} aria-autocomplete="list" aria-activedescendant={shown ? `${list}-${on}` : undefined}
-            value={typed ?? (value ? format(value) : "")} placeholder={t("time.none")}
+            value={typed ?? (value ? format(value) : "")} placeholder={t(open ? "time.type" : "time.none")}
             onClick={() => { field.current?.select(); show(); }}
             onChange={(event) => { setTyped(event.target.value); setOn(0); setOpen(true); }}
             onKeyDown={onKey}

@@ -2,6 +2,7 @@
   "app.name": "NexusAI",
   "app.brand": "Loom",
   "time.none": "No time",
+  "time.type": "Type any time",
   "time.list": "Hours of the day",
   "app.description": "A local agent that handles your routine mail and documents, with every action visible and undoable.",
   "connection.reconnecting": "Reconnecting to NexusAI…",
