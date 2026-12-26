@@ -605,7 +605,8 @@ def layer(db: Database, by_person: bool) -> str:
     return (
         "Their work is in these chat rooms as much as in their mail:\n"
         + untrusted(named)
-        + "\nBefore you answer or write about their work, and before you say something can't be"
+        + "\nWhen a note under Memory answers it, answer from that. Otherwise, before you answer"
+        " or write about their work, and before you say something can't be"
         " found, look in both: messages_search for the rooms, search_mail for mail. One often has"
         " what the other lacks, so when you have only part of the answer, search the other for"
         " what's missing, in two or three words. messages_recent reads a room whose name fits."
