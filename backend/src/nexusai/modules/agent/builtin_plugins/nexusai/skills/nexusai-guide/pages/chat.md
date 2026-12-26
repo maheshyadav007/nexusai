@@ -11,7 +11,7 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 - Quick ask is a small box over whatever app is in front; it can include the text selected there.
 - The top of the chat shows who the person is talking to, then the chat's title. Clicking it opens the chat list: new answers and chats waiting on the person first, then Pinned, Today and Earlier.
 - ⋯ on a chat's row in that list, or right-click on the Sessions page, has Pin, Rename and Delete. Delete asks once, stops the chat if it's working, and removes its messages, wake-ups and working files for good. Tasks, memory, saved documents, usage and Activity stay. No agent can delete a chat; the person does it.
-- The agents' own chats are on Agents › Agents' chats. They, rooms' chats and routines' chats can't be pinned or deleted.
+- The agents' own chats are on Agents › Work. They, rooms' chats and routines' chats can't be pinned or deleted.
 - A file {{agent.session.name}} makes is linked in its answer, and the link opens it. A chat's working files are in Documents › Folders › Home folder › scratch, under the chat's title.
 
 ## In the box

@@ -158,6 +158,7 @@ def _task(row: Any) -> TeamTask:
         attempts=row["attempts"],
         owner_session=row["owner_session"],
         assigner_session=row["assigner_session"],
+        tool_call=row["tool_call"],
         created=row["created"],
         updated=row["updated"],
         subagent=bool(row["subagent"]),
@@ -1655,6 +1656,113 @@ def note_from_person(ctx: Context, task: int, text: str) -> None:
         work.emit("team.changed", {"task": task}, source="person", trace_id=ctx.trace_id)
 
 
+# A message in the agent's own chat is kept on the task, cut here: the chat has all of it.
+SAID_MOST = 2000
+
+
+def person_writes(ctx: Context, row: Any) -> Any:
+    """Before the person's own message starts a run in a task's chat: a pause ends, since writing
+    to the agent is asking it to carry on. A budget that's used up is said, not passed over."""
+    if row["state"] not in STOPPED:
+        return row
+    root = _lift_to_usual(ctx, long_root(ctx.bus.db, row) or row)
+    if root["state"] == "waiting_budget" and (why := over_budget(ctx, root)):
+        raise CommandError("task.budget", why[0].upper() + why[1:], 409)
+    resume(ctx, row["id"], PERSON)
+    return get(ctx.bus.db, row["id"]) or row
+
+
+def person_wrote(
+    tx: Any, row: Any, text: str, session: str, turn: int, lease: str, due: str
+) -> None:
+    """The person wrote in the chat of the agent doing this task, and this run answers them. The
+    task is at work again, whatever it was: an open question is answered by it, and a finished
+    task reports a second time. What was said is kept on the task, so its giver sees it."""
+    said = text.strip()
+    kind = "answer" if row["state"] == "input_required" else "note"
+    _message(
+        tx,
+        row["id"],
+        kind,
+        PERSON,
+        row["owner"],
+        said if len(said) <= SAID_MOST else said[: SAID_MOST - 1] + "…",
+        False,
+    )
+    # This run is started by it, so it isn't delivered a second time as a note.
+    tx.execute(
+        "UPDATE agent_channel SET read_by = ? WHERE id = last_insert_rowid()",
+        (json.dumps([session]),),
+    )
+    now = _iso(_now())
+    tx.execute(
+        "UPDATE team_tasks SET state = 'working', wake = NULL, failure = NULL, held = NULL,"
+        " verdict = NULL, owner_turn = ?, lease_until = ?, due = ?, updated = ?,"
+        " news_seen = MAX(news_seen, (SELECT MAX(id) FROM agent_channel)) WHERE id = ?",
+        (turn, lease, due, now, row["id"]),
+    )
+    # Whoever handed it out may be done too. They're waiting again, so the new result goes all
+    # the way up instead of stopping at a task that was already closed.
+    above = row["parent"]
+    while above:
+        found = tx.execute("SELECT * FROM team_tasks WHERE id = ?", (above,)).fetchone()
+        if found is None or found["state"] not in {"reported", "verified", "rejected"}:
+            break
+        waits = ("waiting_event", "subagents") if found["long_running"] else ("working", None)
+        tx.execute(
+            "UPDATE team_tasks SET state = ?, held = ?, wake = NULL, failure = NULL,"
+            " verdict = NULL, lease_until = NULL, due = ?, updated = ? WHERE id = ?",
+            (*waits, due, now, above),
+        )
+        above = found["parent"]
+
+
+def news_coming(db: Database, task: int) -> bool:
+    """Something this task handed out is still at work, or has news its giver hasn't had yet."""
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM team_tasks WHERE parent = ? AND (state IN ('queued','working','paused',"
+            "'waiting_budget','waiting_event') OR (wake = ? AND state IN"
+            " ('reported','input_required','blocked'))) LIMIT 1",
+            (task, ASSIGNER),
+        )
+    )
+
+
+def settle_parts(ctx: Context, row: Any) -> None:
+    """An installed lead's answer is its result, built on what it handed out. A report it read
+    without closing counts as used, and what it stopped waiting for is closed, or its own result
+    could never go up."""
+    db = ctx.bus.db
+    if news_coming(db, row["id"]):
+        return
+    for part in db.fetch_all(
+        "SELECT id, owner, state FROM team_tasks WHERE parent = ? AND state IN"
+        " ('reported','input_required','blocked')",
+        (row["id"],),
+    ):
+        used = part["state"] == "reported"
+        state = (
+            "verified" if used else "canceled" if part["state"] == "input_required" else "failed"
+        )
+        said = "Used in its result." if used else "Its result was given without this."
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "UPDATE team_tasks SET state = ?, updated = ? WHERE id = ?",
+                (state, _iso(_now()), part["id"]),
+            )
+            _message(
+                work.tx,
+                part["id"],
+                "verify" if used else "cancel",
+                row["owner"],
+                part["owner"],
+                said,
+                False,
+            )
+            work.emit("team.changed", {"task": part["id"]}, source="agent", trace_id=ctx.trace_id)
+
+
 def take_notes(ctx: Context, session: str) -> str:
     """What a task's run is told at its next step: notes it hasn't seen yet, and once, when its
     long task's budget is nearly used, to wrap up and save a checkpoint."""
@@ -1961,7 +2069,20 @@ def live_block(db: Database, agent: str) -> str:
     )
     if not rows:
         return ""
-    return "Open tasks:\n" + inbox(db, agent)
+    told = "\n".join(
+        f"- task {note['task']}, to {cards.name(db, note['recipient_agent'])}: {note['text'][:300]}"
+        for note in db.fetch_all(
+            "SELECT c.task, c.recipient_agent, c.text FROM agent_channel c"
+            " JOIN team_tasks t ON t.id = c.task"
+            " WHERE t.assigner = ? AND t.owner != t.assigner AND c.sender_agent = ?"
+            " AND c.kind IN ('note','answer') AND t.state IN ('queued','working','input_required',"
+            "'blocked','reported','paused','waiting_budget','waiting_event')"
+            " ORDER BY c.id DESC LIMIT 5",
+            (agent, PERSON),
+        )[::-1]
+    )
+    said = f"\nThe person wrote to them directly:\n{told}" if told else ""
+    return "Open tasks:\n" + inbox(db, agent) + said
 
 
 def listing(ctx: Context, running: Any) -> list[AgentCard]:

@@ -111,12 +111,52 @@ def create_fake() -> FastAPI:
         if last.get("type") == "function_call_output" and "then fail" in str(asks[-1:]):
             return Response(status_code=400)
 
+        def call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            return {
+                "type": "function_call",
+                "call_id": f"{name}-{uuid.uuid4().hex}",
+                "name": name,
+                "arguments": json.dumps(arguments),
+            }
+
         async def stream() -> Any:
             def event(kind: str, **fields: Any) -> str:
                 return f"data: {json.dumps({'type': kind, **fields})}\n\n"
 
+            # An agent whose own file says what it does here: what it says first, who it gives work
+            # to, the step it takes and how long that lasts, its result, and its answer to words
+            # the person writes to it (e2e/core/with-model/10-agents.spec.ts).
+            scripted = re.search(r"SCRIPT (\{.*\})", str(body.get("instructions")))
+            plan = json.loads(scripted[1]) if scripted else {}
+            asked_now = str(asks[-1:])
             if checks:
                 yield event("response.output_text.delta", delta="NOW")
+            elif again := [v for k, v in plan.get("again", {}).items() if k in asked_now]:
+                yield event("response.output_text.delta", delta=again[0])
+            elif plan and last.get("type") != "function_call_output" and "Objective:" in asked_now:
+                if "reported task" not in asked_now and "asked about task" not in asked_now:
+                    yield event("response.output_text.delta", delta=plan["first"])
+                    for item in plan.get("give", []):
+                        yield event("response.output_item.done", item=call("team_assign", item))
+                    if plan.get("asks"):
+                        task = re.findall(r"Task (\d+) from", str(body["input"]))[-1]
+                        asking = {"task": int(task), "kind": "ask", "text": plan["asks"]}
+                        yield event("response.output_item.done", item=call("team_message", asking))
+                    elif not plan.get("give"):
+                        step = call("search_mail", {"query": plan.get("look", "quote")})
+                        yield event("response.output_item.done", item=step)
+                elif all(word in str(body["input"]) for word in plan["needs"]):
+                    yield event("response.output_text.delta", delta=plan["result"])
+            elif plan:
+                if all(word in str(body["input"]) for word in plan.get("needs", [])):
+                    await asyncio.sleep(plan.get("wait", 0))
+                    yield event("response.output_text.delta", delta=plan["result"])
+                else:
+                    yield event("response.output_text.delta", delta="Waiting for the rest.")
+            elif hands := re.search(r"hand out (\[.*\]) then say", said):
+                yield event("response.output_text.delta", delta="They're on it.")
+                for item in json.loads(hands[1]):
+                    yield event("response.output_item.done", item=call("team_assign", item))
             elif "call record_triage" in said:
                 urgent = "urgent" in said.lower()
                 reply = {

@@ -5,9 +5,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-26
 
 **New**
+- See your agents at work. Each piece of work Posty hands out is one line under a soft curve: what it is, who has it and what they're doing now. Click it to step into that agent's chat, and use the arrow at the top to step back out. An agent with a team of its own shows its team in its own chat, the same way.
+- Every agent's chat is its own. What you write there goes to that agent, not to Posty, and whoever gave it the work is told. It works after the agent has finished too: it picks the work up again and its new result comes back up. These chats are no longer locked.
 - Each run of the night shift opens, like any routine's: how much it read, which chats, what it learned or only suggested, what it tidied and how long it took. You can also run it now from its right-click menu.
 
 **Changed**
+- The Agents page opens on Work: what's waiting on you, what's being worked on and what's done, in one list. It replaces Tasks and Agents' chats, and Posty's chat stays open beside it.
 - Cards in Posty's chat share one look: a warm tone darker than the page, no borders, and the buttons always at the left with the main one first. White is left for what you type in or press. Tables, code and other people's messages in a room match.
 - Every routine opens the same way: yours, the daily prep, wake-ups, the built-in ones and the paused ones. A click opens its page, with when it runs, what it does and its recent runs. Before, some opened a side panel, some a chat and some nothing.
 - The built-in ones have the same right-click menu as yours (Edit, Run now, Pause), and the time of Every morning can be changed.
@@ -19,6 +22,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- An agent that leads others now always passes its final result up. Before, a result given after its team reported back could stay in its own chat.
 - A routine that comes due just as the app opens or closes now runs at the next start. Before, it could be skipped until its next time.
 - A long task no longer loses a subagent's report that arrives just as its last step ends, which left the task waiting for good.
 - A mail waiting for Send in a chat no longer shows its subject twice.

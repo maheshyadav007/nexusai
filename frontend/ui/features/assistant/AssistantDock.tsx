@@ -19,6 +19,7 @@ import { AttachedChips, AttachMenu, ModelPicker, useAttachedReading, type Attach
 import { ChatViewActions } from "./ChatViewActions";
 import { ConversationSwitcher } from "./ConversationSwitcher";
 import { Composer } from "./Composer";
+import { useChatTask, WorkHeader } from "./Work";
 import { SessionChat } from "./SessionChat";
 
 const MAIL_AGENT = "mail-agent";
@@ -97,6 +98,8 @@ function useWindowSize() {
 function Panel() {
   const assistant = useAssistant();
   const { width, height, pageTop } = useWindowSize();
+  // An agent at work on something: its chat says whose it is, with the way back.
+  const work = useChatTask(assistant.session)?.task;
   // Only one panel ever exists, so pinning moves it instead of restarting the conversation.
   // Out from the edge it sits against that edge, so the pointer that called it is already on it.
   const attached = !FLOATING_VIEW_ENABLED || (assistant.pinned && width >= SMALL_SCREEN);
@@ -118,7 +121,7 @@ function Panel() {
     >
       <header className="flex h-header shrink-0 items-center gap-1 border-b border-line-subtle px-2">
         <div className="min-w-0 flex-1">
-          <ConversationSwitcher />
+          {work ? <WorkHeader task={work} /> : <ConversationSwitcher />}
         </div>
         <ChatViewActions session={assistant.session} />
       </header>

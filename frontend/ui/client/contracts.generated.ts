@@ -2991,6 +2991,7 @@ export type TokensUsed = number;
 export type Attempts = number;
 export type OwnerSession = string | null;
 export type AssignerSession = string | null;
+export type ToolCall = string | null;
 export type Created5 = string;
 export type Updated6 = string;
 export type Subagent = boolean;
@@ -8097,6 +8098,7 @@ export interface SessionView {
   messages: Messages3;
   active: Active1;
   compactions?: Compactions;
+  task?: number | null;
   [k: string]: unknown;
 }
 /**
@@ -10081,6 +10083,7 @@ export interface TeamTask {
   attempts?: Attempts;
   owner_session?: OwnerSession;
   assigner_session?: AssignerSession;
+  tool_call?: ToolCall;
   created: Created5;
   updated: Updated6;
   subagent?: Subagent;
