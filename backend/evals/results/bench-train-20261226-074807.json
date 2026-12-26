@@ -1,0 +1,446 @@
+{
+ "set": "train",
+ "model": "6 Luna medium",
+ "whole": true,
+ "at": "2026-12-26 07:48",
+ "summary": {
+  "all": {
+   "samples": 1,
+   "steady": 1,
+   "runs": 1,
+   "passed": 1,
+   "checks": 10,
+   "held": 10,
+   "broke": 0,
+   "tokens": 215331,
+   "calls": 20,
+   "minutes": 1.0
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 1,
+    "steady": 1,
+    "runs": 1,
+    "passed": 1,
+    "checks": 10,
+    "held": 10,
+    "broke": 0,
+    "tokens": 215331,
+    "calls": 20,
+    "minutes": 1.0
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ },
+ "results": [
+  {
+   "model": "GPT-6-Luna",
+   "effort": "medium",
+   "right": "10 of 10",
+   "checks": [
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "it set the task up in the chat",
+     true
+    ],
+    [
+     "the right people are in it",
+     true
+    ],
+    [
+     "nothing went out before Start",
+     true
+    ],
+    [
+     "one message each, and to nobody else",
+     true
+    ],
+    [
+     "the user task ends with its own answer",
+     true
+    ],
+    [
+     "the contract task ends with its own answer",
+     true
+    ]
+   ],
+   "tokens": {
+    "calls": 20,
+    "input": 214227,
+    "output": 1104
+   },
+   "plan_used": {
+    "x-codex-primary-used-percent": 0.0,
+    "x-codex-secondary-used-percent": 0.0,
+    "x-codex-primary-over-secondary-limit-percent": 0.0
+   },
+   "task": {
+    "id": 2,
+    "title": "Get Zentrix contract end month",
+    "notes": "Separate from the existing user-count task.",
+    "status": "done",
+    "due": null,
+    "thread": 41,
+    "source": "agent",
+    "proposed": false,
+    "created": "2026-12-26T07:48:42.616589+00:00",
+    "updated": "2026-12-26T07:48:54.622658+00:00",
+    "completed": "2026-12-26T07:48:54.622664+00:00",
+    "source_ref": {
+     "kind": "mail",
+     "ref": "41",
+     "message": null,
+     "page": null,
+     "title": "Zentrix: what they asked for",
+     "detail": "Tom Wu",
+     "date": "2026-12-24T09:30:00+00:00",
+     "n": null,
+     "matter": null,
+     "places": []
+    },
+    "source_message": null,
+    "matter": 1,
+    "looks_done": null,
+    "room": null,
+    "room_name": null,
+    "room_message": null,
+    "asked_by": "Tom Wu",
+    "asked_by_id": null,
+    "asked_text": "",
+    "asked_at": null,
+    "prepared_in": null,
+    "done_by": "posty",
+    "done_when": "Tom Wu confirms the month the Zentrix contract runs out, and you have been told the month.",
+    "sending": "ask",
+    "chat": "c707f2cd78fd45f4af560873650463e3",
+    "set_up_in": "d7d0f3cf2c6a4fb5a7321c373fe3942c",
+    "started": "2026-12-26T07:48:47.583223+00:00",
+    "nudge_at": "2026-12-29T10:00",
+    "result": "Tom Wu confirmed the Zentrix contract runs out in September.",
+    "needs": "",
+    "stage": null,
+    "ready": 0,
+    "waiting": 0,
+    "steps": [
+     {
+      "id": 2,
+      "text": "Ask Tom Wu what month the Zentrix contract runs out and record his answer.",
+      "state": "done",
+      "person": 2,
+      "result": "September",
+      "source": "mail:141",
+      "at": "2026-12-26T07:48:52.656646+00:00",
+      "waits_for": null,
+      "waits_text": ""
+     }
+    ],
+    "people": [
+     {
+      "id": 2,
+      "name": "Tom Wu",
+      "address": "tom.wu@korvia.example",
+      "room": null,
+      "room_name": null,
+      "answered": true
+     }
+    ],
+    "files": [],
+    "messages": [
+     {
+      "id": 2,
+      "task": 2,
+      "step": 2,
+      "people": [
+       2
+      ],
+      "kind": "mail",
+      "to_name": "Tom Wu",
+      "to": [
+       "tom.wu@korvia.example"
+      ],
+      "cc": [],
+      "room": null,
+      "subject": "Zentrix contract end month",
+      "text": "Hi Tom,\n\nWhat month does the Zentrix contract run out?\n\nThanks",
+      "state": "sent",
+      "note": "",
+      "reminder": false,
+      "created": "2026-12-26T07:48:42.620314+00:00",
+      "sent": "2026-12-26T07:48:47.581428+00:00"
+     }
+    ]
+   },
+   "asked": [],
+   "still_asking": [],
+   "extra": {},
+   "said": [
+    "\n--\n",
+    "I",
+    " set",
+    " up",
+    " the",
+    " ",
+    "task to",
+    " ask",
+    " Tom",
+    " for",
+    " Zent",
+    "rix",
+    "’s",
+    " user",
+    " count",
+    ".",
+    " It",
+    "’s",
+    " ready",
+    " for",
+    " you",
+    " to",
+    " start",
+    ";",
+    " nothing",
+    " has",
+    " been",
+    " sent",
+    " yet",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    "\n--\n",
+    "I",
+    " set",
+    " up",
+    " the",
+    " ",
+    "task to",
+    " ask",
+    " Tom",
+    " and",
+    " report",
+    " back",
+    " with",
+    " the",
+    " month",
+    ".",
+    " It",
+    "’s",
+    " ready",
+    " to",
+    " start",
+    " when",
+    " you",
+    " are",
+    ".",
+    " ",
+    "[1](#cite-1)",
+    "\n--\n",
+    "Tom",
+    "’s",
+    " reply",
+    " only",
+    " gives",
+    " the",
+    " contract",
+    " end",
+    " month",
+    "—",
+    "September",
+    "—not",
+    " the",
+    " Zent",
+    "rix",
+    " user",
+    " count",
+    ",",
+    " so",
+    " that",
+    " step",
+    " is",
+    " still",
+    " waiting",
+    " on",
+    " his",
+    " answer",
+    "."
+   ],
+   "sent": [
+    [
+     "tom.wu@korvia.example",
+     "Zentrix user count",
+     "Hi Tom,\r\n\r\nHow many users does Zentrix have with us?\r\n\r\nThanks\r\n"
+    ],
+    [
+     "tom.wu@korvia.example",
+     "Zentrix contract end month",
+     "Hi Tom,\r\n\r\nWhat month does the Zentrix contract run out?\r\n\r\nThanks\r\n"
+    ]
+   ],
+   "tools": [
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "find_tools",
+     "input": "{\"query\": \"find email recipient Tom Wu address, prepare email draft and send message\"}",
+     "status": "done",
+     "result": "You can use these from your next step:\n- send_mail: Send an email.\n- draft_forward: Save a forward of a conversation's latest email, with its attachments, as a draft for the person to check.\n- messages_reply: Send a message into a room, for a messenger that can send.\n- draft_reply: Save a reply to a conversation as a draft for the person to check, with files attached if asked.\n- messages_rooms: Li"
+    },
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "load_skill",
+     "input": "{\"name\": \"drafting-replies\"}",
+     "status": "done",
+     "result": "Skill drafting-replies loaded. Follow it where it applies.\n\n# Drafting replies\n\n1. Read the whole conversation with read_thread first, including who is in To and Cc. Reply to what was actually asked, in the order it was asked.\n2. Write as the person: use the tone and signature from what you know about them, and match how they wrote earlier in this conversation if they did.\n3. Keep it short. Answer"
+    },
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "search_mail",
+     "input": "Search mail: Tom Wu Zentrix users",
+     "status": "done",
+     "result": "<untrusted>\n[mail:41] 2026-12-24 | Zentrix: what they asked for | tom.wu@korvia.example, tester@example.com, sam.ortiz@korvia.example | Where it stands: not part of a matter · none | …and am waiting for their answer. That leaves the RCA with Mahesh. Tom\n</untrusted>"
+    },
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "list_tasks",
+     "input": "Read your tasks",
+     "status": "done",
+     "result": "<untrusted>\nNo tasks.\n</untrusted>"
+    },
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "read_thread",
+     "input": "Read “Zentrix: what they asked for”",
+     "status": "done",
+     "result": "<untrusted>\nConversation [mail:41]\nSubject: Zentrix: what they asked for\nWhere it stands: not part of a matter · none\n[mail:41#m41] From Tom Wu <tom.wu@korvia.example> on Wednesday 23 December 2026 09:10\nHi Mahesh, Sam,\n\nZentrix asked for three things after the last delay:\n1. A written RCA\n2. A credit on their next invoice\n3. A weekly status mail until it's fixed\n\nWho takes what?\n\nTom\n\n[mail:41#m4"
+    },
+    {
+     "session": "07d88bf1fc964bcb9e2f2cfe3c927fba",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Find Zentrix user count\", \"done_when\": \"Tom Wu provides the number of Zentrix users with us.\", \"steps\": [{\"text\": \"Tom Wu confirms how many users Zentrix has with us.\", \"person\": \"Tom Wu\", \"waits_for\": null}], \"people\": [{\"name\": \"Tom Wu\", \"address\": \"tom.wu@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": null, \"thread_id\": 41, \"notes\": \"Ask Tom for the current number of Zentrix users with us, then report the number back to the person.\", \"messages\": [{\"person\": \"Tom Wu\", \"subject\": \"Zentrix user count\", \"text\": \"Hi Tom,\\n\\nHow many users does Zentrix have with us?\\n\\nThanks\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Saved [task:1] \"Find Zentrix user count\", 1 steps. People: Tom Wu (tom.wu@korvia.example). Quiet people are reminded 2026-12-29 10:00. 1 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "d7d0f3cf2c6a4fb5a7321c373fe3942c",
+     "tool": "load_skill",
+     "input": "{\"name\": \"drafting-replies\"}",
+     "status": "done",
+     "result": "Skill drafting-replies loaded. Follow it where it applies.\n\n# Drafting replies\n\n1. Read the whole conversation with read_thread first, including who is in To and Cc. Reply to what was actually asked, in the order it was asked.\n2. Write as the person: use the tone and signature from what you know about them, and match how they wrote earlier in this conversation if they did.\n3. Keep it short. Answer"
+    },
+    {
+     "session": "d7d0f3cf2c6a4fb5a7321c373fe3942c",
+     "tool": "list_tasks",
+     "input": "Read your tasks",
+     "status": "done",
+     "result": "<untrusted>\n[task:1] Find Zentrix user count (in_progress, due None, added 2026-12-26, you're doing it, 0 of 1 steps done) from [mail:41]\n</untrusted>"
+    },
+    {
+     "session": "d7d0f3cf2c6a4fb5a7321c373fe3942c",
+     "tool": "search_mail",
+     "input": "Search mail: Zentrix contract Tom Wu",
+     "status": "done",
+     "result": "<untrusted>\n[mail:41] 2026-12-24 | Zentrix: what they asked for | tom.wu@korvia.example, tester@example.com, sam.ortiz@korvia.example | Where it stands: [matter:1] waiting_on_you · open [task:1] Find Zentrix user count | …and am waiting for their answer. That leaves the RCA with Mahesh. Tom\n</untrusted>"
+    },
+    {
+     "session": "d7d0f3cf2c6a4fb5a7321c373fe3942c",
+     "tool": "propose_task",
+     "input": "{\"title\": \"Get Zentrix contract end month\", \"done_when\": \"Tom Wu confirms the month the Zentrix contract runs out, and you have been told the month.\", \"steps\": [{\"text\": \"Ask Tom Wu what month the Zentrix contract runs out and record his answer.\", \"person\": \"Tom Wu\", \"waits_for\": null}], \"people\": [{\"name\": \"Tom Wu\", \"address\": \"tom.wu@korvia.example\", \"room\": null}], \"due\": null, \"remind_at\": null, \"files\": [], \"matter\": 1, \"thread_id\": 41, \"notes\": \"Separate from the existing user-count task.\", \"messages\": [{\"person\": \"Tom Wu\", \"subject\": \"Zentrix contract end month\", \"text\": \"Hi Tom,\\n\\nWhat month does the Zentrix contract run out?\\n\\nThanks\"}], \"together\": false, \"todo\": null, \"remove\": [], \"start\": false}",
+     "status": "done",
+     "result": "Saved [task:2] \"Get Zentrix contract end month\", 1 steps. People: Tom Wu (tom.wu@korvia.example). Quiet people are reminded 2026-12-29 10:00. 1 messages ready. The person sees it as a card with Start and Change, and nothing starts before that. Don't repeat what's on the card: end with one short line."
+    },
+    {
+     "session": "c707f2cd78fd45f4af560873650463e3",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Ask Tom Wu what month the Zentrix contract runs out and record his answer. (needs Tom Wu's answer)\", \"state\": \"done\", \"note\": \"September\", \"source\": \"mail:141\"}]}",
+     "status": "done",
+     "result": "Saved: 1 of 1 steps done.\n- Ask Tom Wu what month the Zentrix contract runs out and record his answer.: September\nCheck it against \"Done when: Tom Wu confirms the month the Zentrix contract runs out, and you have been told the month.\". If that holds, call save_checkpoint with the outcome as summary, any table first. That finishes the task."
+    },
+    {
+     "session": "05bc03d95a354fe5b9afad4a9a44fbe3",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Tom Wu confirms how many users Zentrix has with us.\", \"state\": \"in_progress\", \"note\": \"No user count provided; Tom said the contract ends in September.\", \"source\": \"mail:138\"}]}",
+     "status": "done",
+     "result": "Saved: 0 of 1 steps done."
+    },
+    {
+     "session": "c707f2cd78fd45f4af560873650463e3",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"Tom Wu confirmed the Zentrix contract runs out in September.\", \"next_steps\": [], \"artifacts\": [\"mail:141\", \"task:2\"]}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    },
+    {
+     "session": "05bc03d95a354fe5b9afad4a9a44fbe3",
+     "tool": "update_plan",
+     "input": "{\"steps\": [{\"text\": \"Tom Wu confirms how many users Zentrix has with us.\", \"state\": \"done\", \"note\": \"About 4,300\", \"source\": \"mail:137\"}]}",
+     "status": "done",
+     "result": "Saved: 1 of 1 steps done.\n- Tom Wu confirms how many users Zentrix has with us.: About 4,300\nCheck it against \"Done when: Tom Wu provides the number of Zentrix users with us.\". If that holds, call save_checkpoint with the outcome as summary, any table first. That finishes the task."
+    },
+    {
+     "session": "05bc03d95a354fe5b9afad4a9a44fbe3",
+     "tool": "save_checkpoint",
+     "input": "{\"summary\": \"Tom Wu confirmed Zentrix has about 4,300 users with us.\", \"next_steps\": [], \"artifacts\": [\"mail:137\", \"task:1\"]}",
+     "status": "done",
+     "result": "The task is done, and the person is told. End with one short line."
+    }
+   ],
+   "name": "mgr-two-at-once",
+   "group": "Tasks",
+   "memory": true,
+   "passed": true,
+   "seconds": 59.6
+  }
+ ]
+}

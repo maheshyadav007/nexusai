@@ -197,7 +197,7 @@ def _posty_tasks(world: World) -> list[dict[str, Any]]:
 def hand_over(world: World, text: str, people: Sequence[str]) -> bool:
     """Asks for a task in a new chat, presses Start, then Send on everything that's ready."""
     # Not everyone has written to them, so Posty may have to ask where to write.
-    world.answer = f"Yes. {', '.join(world.who[name] for name in people)}. No date. Go ahead and set it up."  # fmt: skip
+    world.answer = f"Yes. {', '.join(world.who[name] for name in people)}. No date. Tell me here in this chat. Go ahead and set it up."  # fmt: skip
     session = chat(world)
     known = {t["id"] for t in world.ask("tasks.list")["tasks"]}
     shown: list[dict[str, Any]] = []
