@@ -4,6 +4,7 @@ that passed, an updated app, and the same for a person and for Posty. Scripted m
 
 import json
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -16,7 +17,7 @@ from nexusai.kernel.database import Database
 from nexusai.kernel.event_bus import MIGRATIONS
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent import policy, routines, scheduler, wakeups
-from nexusai.modules.agent.providers import TextChunk, ToolCall
+from nexusai.modules.agent.providers import ModelUnavailable, TextChunk, ToolCall
 from test_agent_sessions import new_session, start_turn, status, stream_parts
 from test_agent_work import (  # noqa: F401 - fixtures
     Script,
@@ -179,6 +180,53 @@ def test_different_routines_due_together_all_run(client: TestClient, script: Scr
     poke()
     wait(lambda: all(runs(r) and runs(r)[-1]["result"] for r in made), "all of them", 30)
     assert all(len(runs(r)) == 1 for r in made)
+
+
+def test_waiting_for_the_model_leaves_one_chat_and_asks_less_often(
+    client: TestClient, script: Script
+) -> None:
+    """2026-12-26: with ChatGPT's limit used up for two hours, a routine left 120 empty chats."""
+    triggers = agent._triggers
+    assert triggers is not None
+    script.default = [ModelUnavailable("The plan's limit is used up")]
+    timed = make_routine(client)
+    do(client, "triggers.save", title="Refund", event="mail.received", prompt="Look for it")
+    mail = ask(client, "triggers.list")["triggers"][-1]["id"]
+    due(timed)
+    poke()
+    with db().transaction() as tx:
+        tx.execute(
+            "INSERT INTO trigger_runs (trigger, event, time, status) VALUES (?, 'e', ?, 'pending')",
+            (mail, datetime.now(UTC).isoformat()),
+        )
+    agent.wake_triggers()
+
+    def chats() -> list[Any]:
+        return list(
+            db().fetch_all(
+                "SELECT id FROM agent_sessions WHERE agent = ? OR agent = ?",
+                (f"trigger-{mail}", f"schedule-{routines.get(db(), timed).ref}"),  # type: ignore[union-attr]
+            )
+        )
+
+    wait(lambda: triggers.holds >= 4 and len(script.requests) >= 6, "several tries", 30)
+    for _ in range(20):
+        triggers.tick()  # Looking while it waits opens nothing.
+    assert len(chats()) == 2
+    # 0.1s doubling to 1.5s, so the wait has grown well past the first.
+    wait(lambda: triggers.retry_at - time.monotonic() > 0.5, "a longer wait", 10)
+
+    script.default = DONE
+    triggers.model_changed()
+    wait(lambda: runs(timed)[-1]["result"], "the routine to run once the model is back", 20)
+    wait(
+        lambda: db().fetch_all(
+            "SELECT 1 FROM trigger_runs WHERE trigger = ? AND result IS NOT NULL", (mail,)
+        ),
+        "the mail routine too",
+        20,
+    )
+    assert len(chats()) == 2
 
 
 # Closed, asleep, restarted, updated

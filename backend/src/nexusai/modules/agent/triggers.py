@@ -101,6 +101,10 @@ def line_up_schedule(ctx: Context, event: str, schedule: int, manual: bool = Fal
         )
 
 
+# The longest wait between tries, in triage_retry_seconds: a used-up plan can take hours to reset.
+MOST_RETRY_WAITS = 15
+
+
 class Triggers:
     """One thread hands out the waiting work. It never waits on a run: a finished run wakes it."""
 
@@ -113,6 +117,8 @@ class Triggers:
         self.lock = threading.RLock()
         self.waiting_for_model: str | None = None
         self.retry_at = 0.0
+        # Tries in a row that found no model. Each waits twice as long as the one before.
+        self.holds = 0
         # Set when an hourly run comes due, so mail that's been held can go.
         self.release_mail = False
         # What waits in message rooms is looked at after a restart or a hold, not on every tick:
@@ -506,9 +512,14 @@ class Triggers:
 
     def hold_for_model(self, why: str) -> None:
         """Mail keeps working, and what's queued carries on when the model is back."""
+        now = time.monotonic()
+        # Several runs stopped by the same limit count as one try.
+        if not self.waiting_for_model or now >= self.retry_at:
+            longer = min(2**self.holds, MOST_RETRY_WAITS)
+            self.retry_at = now + self.config.triage_retry_seconds * longer
+            self.holds += 1
         self.waiting_for_model = why
         self.rooms_waiting = True
-        self.retry_at = time.monotonic() + self.config.triage_retry_seconds
         log.info("triggers_waiting_for_model")
         self.wake.set()
 
@@ -516,6 +527,7 @@ class Triggers:
         # Tried again at once; if it's still not usable, the next check holds it again.
         self.waiting_for_model = None
         self.retry_at = 0.0
+        self.holds = 0
         self.wake.set()
 
     def _start_rooms(self) -> None:
@@ -595,8 +607,11 @@ class Triggers:
                 runs = runs[:1]
             if not runs:
                 continue
+            # Before its chat is opened: held for hours, each look left another empty one.
+            if not self._model_ready():
+                continue
             session = self._trigger_session(trigger)
-            if self.runtime.active_turn(session) is not None or not self._model_ready():
+            if self.runtime.active_turn(session) is not None:
                 continue
             threads = list(dict.fromkeys(r["thread"] for r in runs if r["thread"]))
             account = accounts.current_account(self.ctx.config)
@@ -921,7 +936,7 @@ class Triggers:
         a fresh chat each time (SKILLS_AND_ROUTINES_PLAN §4.5): earlier runs are in its note."""
         last = trigger["session"]
         if routines.of_ref(self.ctx.bus.db, "mail", trigger["id"]) is not None:
-            last = None
+            last = self._unused(last)
         if last and self.ctx.bus.db.fetch_all(
             "SELECT 1 FROM agent_sessions WHERE id = ? AND archived = 0", (last,)
         ):
@@ -932,6 +947,13 @@ class Triggers:
                 "UPDATE agent_triggers SET session = ? WHERE id = ?", (session, trigger["id"])
             )
         return session
+
+    def _unused(self, session: str | None) -> str | None:
+        """The chat again if nothing ran in it: a run held for the model took itself back."""
+        ran = self.ctx.bus.db.fetch_all(
+            "SELECT 1 FROM agent_turns WHERE session = ? LIMIT 1", (session,)
+        )
+        return None if ran else session
 
     def _threads_text(self, session: str, threads: list[int]) -> str:
         """The mail that set this off, as data. Reading it makes the session untrusted."""
@@ -1180,8 +1202,10 @@ class Triggers:
     def _start_schedule(self, run: int, schedule: Any) -> None:
         """One chat for each schedule, so its runs read as one conversation."""
         is_brief = schedule["kind"] == BRIEF_KIND
+        if not self._model_ready():
+            return
         session = self._schedule_session(schedule)
-        if self.runtime.active_turn(session) is not None or not self._model_ready():
+        if self.runtime.active_turn(session) is not None:
             return
         own = {"mode": schedule["context_mode"], "keep_messages": schedule["keep_messages"]}
         # Each morning starts afresh: the brief it last wrote is in its prompt already, and
@@ -1234,7 +1258,7 @@ class Triggers:
     def _schedule_session(self, schedule: Any) -> str:
         last = schedule["last_session"]
         if routines.of_ref(self.ctx.bus.db, "time", schedule["id"]) is not None:
-            last = None
+            last = self._unused(last)
         if last and self.ctx.bus.db.fetch_all(
             "SELECT 1 FROM agent_sessions WHERE id = ? AND archived = 0", (last,)
         ):
@@ -1285,6 +1309,7 @@ class Triggers:
     def turn_ended(self, turn: int, error: str | None) -> None:
         db = self.ctx.bus.db
         self.waiting_for_model = None
+        self.holds = 0
         failed = db.fetch_all("SELECT failure FROM agent_turns WHERE id = ?", (turn,))
         kind = failed[0]["failure"] if failed else None
         ran = db.fetch_all("SELECT session, origin FROM agent_turns WHERE id = ?", (turn,))

@@ -30,6 +30,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An empty time box says "Type any time" when you click it, so it's clear you aren't held to the half hours in its list: 12:35, 1235 or 12:35pm all work.
 
 **Fixed**
+- When ChatGPT's limit is used up, a routine that's due waits in one chat and tries again less and less often, up to 15 minutes apart. Before, it tried every minute and left an empty chat each time, which filled the Agents page.
 - Attach to right panel on Messenger opens the room beside the page. Before, it opened an empty space.
 - A question sent while a file is still being read goes by itself as soon as it's done. Before, pressing Enter did nothing.
 - A new chat's box is empty again after you send from it.
