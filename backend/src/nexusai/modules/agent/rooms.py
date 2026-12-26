@@ -8,7 +8,7 @@ words: they reach a run as data, marked untrusted, never as instructions.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from nexusai.contracts.messages import MessageTagged, RoomPostyRules, RoomSession
@@ -44,6 +44,8 @@ MENTION_TRIGGER = "room-mention"
 RECENT = 30
 # How many rooms a run is told of by name, the latest used. messages_rooms lists the rest.
 MOST_NAMED = 30
+# How far back "what people wrote to me" goes, in days.
+LATELY = 14
 READING = frozenset({"messages_search", "messages_recent"})
 
 
@@ -575,6 +577,23 @@ def rooms_text(db: Database, by_person: bool = False) -> str:
     )
 
 
+def to_person_text(db: Database, by_person: bool, limit: int) -> str:
+    """What people wrote to the person lately in every room, for "what's waiting on me?"."""
+    since = (datetime.now(UTC) - timedelta(days=LATELY)).isoformat()
+    found = store.to_person(db, since, limit, agents_only=not by_person)
+    if not found:
+        return f"Nobody wrote to the person in a room in the last {LATELY} days."
+    body = "\n\n".join(
+        f"room {room} ({name})\n" + "\n".join(store.line(message) for message in messages)
+        for room, name, messages in found
+    )
+    return (
+        f"What people wrote to the person in the last {LATELY} days, room by room: their one-to-one"
+        " chats and the messages naming them, with the person's own there as You. Go through every"
+        " room: each may have something open.\n" + untrusted(body)
+    )
+
+
 def layer(db: Database, by_person: bool) -> str:
     """The rooms this run can read, by name. No counts, so it stays the same from run to run."""
     rows = [row for row in store.rooms(db, MOST_NAMED) if by_person or row.ai_level != "off"]
@@ -586,10 +605,15 @@ def layer(db: Database, by_person: bool) -> str:
     return (
         "Their work is in these chat rooms as much as in their mail:\n"
         + untrusted(named)
-        + "\nBefore you answer or write about their work, and before you say something can't be"
+        + "\nWhen a note under Memory answers it, answer from that. Otherwise, before you answer"
+        " or write about their work, and before you say something can't be"
         " found, look in both: messages_search for the rooms, search_mail for mail. One often has"
         " what the other lacks, so when you have only part of the answer, search the other for"
         " what's missing, in two or three words. messages_recent reads a room whose name fits."
+        " When they ask what's waiting on them, what needs their answer or yes, or what they"
+        " missed, words don't find it: call messages_recent without a room, which gives what people"
+        " wrote to them in every room, and list_mail for their latest mail. Name everything still"
+        " open, not only the first few."
         " Say which room it came from."
     )
 
