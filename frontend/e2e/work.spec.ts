@@ -343,7 +343,8 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   const checks = page.getByTestId("time-check");
   await checks.hover();
   const saved = page.waitForResponse((r) => r.url().includes("/api/commands/") && r.ok());
-  await page.getByRole("switch", { name: "Reminders and deadlines" }).click();
+  // The list may still move under the pointer after the run, which hides the switch again.
+  await expect(async () => { await checks.hover(); await page.getByRole("switch", { name: "Reminders and deadlines" }).click({ timeout: 1000 }); }).toPass();
   await saved;
   await page.reload();
   await checks.hover();

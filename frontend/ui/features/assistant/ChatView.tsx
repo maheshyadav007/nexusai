@@ -370,9 +370,22 @@ export function FinalPrompt({ session, open, onOpenChange }: { session: string; 
   );
 }
 
-/** Says when there's no run to join after all, so what it left behind can be fetched. */
+const wordsOf = (message: UIMessage | undefined) => message?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") ?? "";
+const isBusy = (error: unknown) => error instanceof Error && error.message.includes('"session.busy"');
+
+/** Says when there's no run to join after all, so what it left behind can be fetched, and when a
+ *  run began just before this was sent, with the words, which the chat may no longer hold by then. */
 class ChatTransport extends DefaultChatTransport<UIMessage> {
   onEnded: () => void = () => {};
+  onBusy: (words: string) => void = () => {};
+  override async sendMessages(options: Parameters<DefaultChatTransport<UIMessage>["sendMessages"]>[0]) {
+    try {
+      return await super.sendMessages(options);
+    } catch (error) {
+      if (isBusy(error)) this.onBusy(options.trigger === "submit-message" ? wordsOf(options.messages.at(-1)) : "");
+      throw error;
+    }
+  }
   override async reconnectToStream(options: Parameters<DefaultChatTransport<UIMessage>["reconnectToStream"]>[0]) {
     const stream = await super.reconnectToStream(options);
     if (!stream) this.onEnded();
@@ -388,9 +401,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
         api: "/api/sessions/chat",
         // The backend keeps the history, so it only needs what was just typed.
         prepareSendMessagesRequest: ({ messages, trigger }) => {
-          const last = messages[messages.length - 1];
-          const text = last?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") ?? "";
-          return { body: { id, text, acknowledge_managed: true, ...(trigger === "regenerate-message" ? { retry: true } : {}) } };
+          return { body: { id, text: wordsOf(messages.at(-1)), acknowledge_managed: true, ...(trigger === "regenerate-message" ? { retry: true } : {}) } };
         },
       }),
     [id],
@@ -506,17 +517,18 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     if (view.active) void resumeStream();
   }, [id, resumeStream, setMessages]);
   // Sent just as a run started by itself: it waits its turn, like one written while it works.
-  const late = chat.error?.message.includes('"session.busy"') ?? false;
+  // The words come from what was sent: a chat read meanwhile no longer held them, and they were lost.
   useEffect(() => {
-    if (!late) return;
-    const last = messages.at(-1);
-    clearError();
-    const words = last?.role === "user" ? last.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n") : "";
-    if (words) queueWords({ session: id, text: words }, { onError: (error) => { setText(words); toast({ title: error.message, tone: "danger" }); }, onSettled: () => { void client.invalidateQueries({ queryKey: boxKey }); void catchUp(); } });
-    else void catchUp();
-    // Only as it's refused; what the chat holds by then is what was sent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [late]);
+    transport.onBusy = (words) => {
+      if (words) queueWords({ session: id, text: words }, { onError: (error) => { setText(words); toast({ title: error.message, tone: "danger" }); }, onSettled: () => { void client.invalidateQueries({ queryKey: boxKey }); void catchUp(); } });
+      else void catchUp();
+    };
+    return () => { transport.onBusy = () => {}; };
+  }, [transport, id, queueWords, setText, toast, client, boxKey, catchUp]);
+  const late = isBusy(chat.error);
+  useEffect(() => {
+    if (late) clearError();
+  }, [late, clearError]);
   // A run that ended between reading the chat and joining it left the chat without its answer.
   useEffect(() => {
     transport.onEnded = () => void catchUp();

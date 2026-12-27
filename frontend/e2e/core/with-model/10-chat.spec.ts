@@ -42,6 +42,31 @@ test("PC-1 the chat opens from anywhere, and stands beside what's open without c
   test.info().annotations.push({ type: "partial", description: "the button and standing beside the reader pass; double-tap Ctrl is the desktop app's, checked on the company PC (TODO §B)" });
 });
 
+test("PC-1 a message sent just as other work begins in the chat isn't lost", async ({ page, request }) => {
+  await page.goto("/agent/sessions/new?view=full");
+  await ask(page, "Hello there");
+  await expect(status(page)).toContainText("Done");
+  const session = new URL(page.url()).pathname.split("/").pop()!;
+  // The chat is being read again when the person presses Send, and what's read replaces what it holds.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  let reading = () => {};
+  const read = new Promise<void>((done) => { reading = done; });
+  await page.route("**/api/queries/session.get", async (route) => { reading(); await held; await route.continue(); });
+  await page.route("**/api/sessions/chat", async (route) => {
+    release();
+    await expect(page.getByTestId("user-message").filter({ hasText: "a slow one" })).toBeVisible();
+    await route.continue();
+  });
+  const refused = page.waitForResponse((one) => one.url().endsWith("/api/sessions/chat"));
+  await post(request, "/api/commands/session.queue.add", { session, text: "a slow one" });
+  await read;
+  await say(page, "And the second thing");
+  expect((await refused).status()).toBe(409);
+  await expect(page.getByTestId("user-message").filter({ hasText: "And the second thing" })).toBeVisible({ timeout: 20_000 });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 test("PC-2 an answer about mail, files and messages cites its sources, and a source opens the item", async ({ page, request }) => {
   const id = await threadId(request, answers.search.subject);
   await ask(page, `${tool("read_thread", { thread_ids: [id] })} then say Arjun wants it signed off by Friday [mail:${id}].`);
