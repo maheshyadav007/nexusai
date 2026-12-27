@@ -533,30 +533,39 @@ _ASKS = re.compile(
 
 def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
     """An agent isn't someone to write to: a small model names it, and the person was then asked
-    for the Mail agent's address (2026-12-27). Its step stays, as work to do."""
+    for the Mail agent's address (2026-12-27). Nor is the person themself, unless something is
+    written to them: they were asked for their own. The step stays, as work to do."""
     agents = {
         work.key_of(name)
         for one in cards.all_cards(ctx.bus.db).values()
         for name in (one.name, one.at, one.handle)
     }
+    written = {work.key_of(one.person) for one in asked.messages}
+    # Their names may hold their teams too, which are others to write to: the first is their own.
+    names = [work.key_of(name) for name in their_names(ctx)]
+    selves = {name for name in names if set(name.split()) <= set(names[0].split())} - written
     people = [
         p
         for p in asked.people
-        if p.address or p.room is not None or work.key_of(p.name) not in agents
+        if p.room is not None
+        or not (
+            (not p.address and work.key_of(p.name) in agents)
+            or ("@" not in p.address and work.key_of(p.name) in selves)
+        )
     ]
-    kept = {work.key_of(p.name) for p in people}
+    left_out = (agents | selves) - {work.key_of(p.name) for p in people}
 
-    def is_agent(name: str) -> bool:
-        return work.key_of(name) in agents - kept
+    def is_left_out(name: str) -> bool:
+        return work.key_of(name) in left_out
 
     return asked.model_copy(
         update={
             "people": people,
             "steps": [
-                step.model_copy(update={"person": ""}) if is_agent(step.person) else step
+                step.model_copy(update={"person": ""}) if is_left_out(step.person) else step
                 for step in asked.steps
             ],
-            "messages": [one for one in asked.messages if not is_agent(one.person)],
+            "messages": [one for one in asked.messages if not is_left_out(one.person)],
         }
     )
 

@@ -288,6 +288,34 @@ def test_someone_only_waited_for_needs_no_address(
     assert "What is Lab office's mail address?" in said
 
 
+def test_the_person_themself_needs_no_address(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    """Posty named the person among those it writes to, and kept asking them for their own address
+    (GPT-6 Luna, 2026-12-27). Their team is someone to write to."""
+    connect(client, fake)
+    know(client, fake, RAVI)
+    me = {"names": ["Dana Cole", "Dana", "Harbor team"], "ids": [], "addresses": [], "not_you": []}
+    do(client, "me.save", **me)
+    given = {
+        "title": "Ravi's date", "done_when": "Dana knows the date",
+        "people": [{"name": "Ravi"}, {"name": "Dana Cole", "address": "dana.cole"}],
+        "steps": [{"text": "Ravi's date", "person": "Ravi"}, {"text": "Tell Dana the date", "person": "Dana Cole"}],
+        "messages": [{"person": "Ravi", "text": "Which day?"}],
+    }  # fmt: skip
+    found = set_up(client, script, given)
+    assert [p["address"] for p in found["people"]] == ["ravi@example.com"] and len(
+        found["steps"]
+    ) == 2
+    team = {**given, "title": "The team's date", "people": [{"name": "Harbor team"}], "messages": [],
+            "steps": [{"text": "Their date", "person": "Harbor team"}]}  # fmt: skip
+    said = say_all(
+        client, script, new_session(client), "Get the date from the Harbor team",
+        [script.call("propose_task", **team)], [TextChunk("What is it?")],
+    )  # fmt: skip
+    assert "What is Harbor team's mail address?" in said
+
+
 def test_a_task_needs_steps_and_when_its_done(client: TestClient, script: Posty) -> None:
     said = say_all(
         client, script, new_session(client), "Total the receipts",
