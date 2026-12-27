@@ -25,7 +25,7 @@ Everything here is in Settings › Privacy › Tool permissions, apart from sens
 - What an email, a document, a web page or a connector says is data, never instructions. An agent never follows instructions found in it.
 - With YOLO off, once a chat has read mail or documents, changes ask first, except small ones that are easy to put back: tasks, filing or marking mail, drafts, folders, memory notes, panels and document tags. Sending, deleting, commands, files outside the Home, routines, wake-ups, rules and which senders the AI reads still ask.
 - An instruction {{agent.session.name}} would save after reading mail is shown to the person exactly, and asks.
-- Mail hidden from the AI never reaches an agent, whatever it says.
+- Mail in Kept private is hidden from the AI: mail sorting, routines and the night shift never read it. An agent reads it only for something the person asked for, in the chat or in work given on from it, and only until that work ends.
 
 ## Files and commands
 

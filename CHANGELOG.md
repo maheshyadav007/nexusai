@@ -14,6 +14,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A wake-up has a small clock, since it only starts work.
 - A question asked inside a session comes back to the chat you started from, with its choices. Answer it in either place.
 - Work given to an agent has a short title, and a result links the mail and files it's from.
+- When you ask Posty for something and it gives part of it to another agent, that agent can also look in folders hidden from AI, as Posty can. The same goes for a task Posty does for you, until it's done. Mail sorting, routines and the night shift still leave them out.
 
 **Fixed**
 - When the connection to the model drops before an answer has begun, Posty tries again by itself. If it still can't answer, the chat says so.

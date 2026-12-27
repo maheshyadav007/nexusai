@@ -38,11 +38,38 @@ ALL_LABELS = frozenset({"addressed-alone", "names-you", "starred", "marked-impor
 
 
 def asked_by_person(ctx: Context, session: str) -> bool:
-    """The person is asking now, in this conversation, rather than an agent running by itself."""
-    turns = ctx.bus.db.fetch_all(
-        "SELECT origin FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1", (session,)
-    )
-    return bool(turns) and turns[0]["origin"] == "person"
+    """The current run is something the person asked for: here, in the chat that gave it this work,
+    or as a task that's going on. Mail sorting, routines and the night shift never are."""
+    db = ctx.bus.db
+    fields = "SELECT origin, cause, parent_turn, session FROM agent_turns"
+    turns = db.fetch_all(f"{fields} WHERE session = ? ORDER BY id DESC LIMIT 1", (session,))
+    for _ in range(50):  # work is never handed on this deep; stops a loop in bad data
+        if not turns:
+            return False
+        turn = turns[0]
+        if turn["origin"] == "person":
+            return True
+        if turn["origin"] == "wakeup":
+            # A task of theirs works in its own chat, until it's done or stopped.
+            return bool(
+                db.fetch_all(
+                    "SELECT 1 FROM tasks WHERE chat = ? AND done_by = 'posty'"
+                    " AND started IS NOT NULL AND status NOT IN ('done', 'stopped')",
+                    (turn["session"],),
+                )
+            )
+        if turn["origin"] not in {"task", "task-report"}:
+            return False
+        if turn["parent_turn"] is None:
+            # Given by the person themselves, so no run gave it.
+            return bool(
+                db.fetch_all(
+                    "SELECT 1 FROM team_tasks WHERE 'task:' || id = ? AND assigner = 'person'",
+                    (turn["cause"],),
+                )
+            )
+        turns = db.fetch_all(f"{fields} WHERE id = ?", (turn["parent_turn"],))
+    return False
 
 
 def hidden_threads(ctx: Context, threads: list[int]) -> set[int]:

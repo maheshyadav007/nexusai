@@ -2495,7 +2495,7 @@ def build_tools(
             if not lines and hidden and not asked:
                 return (
                     "Nothing you can read has this. Mail in folders hidden from the AI does, and"
-                    " only the chat the person asks in can read it. Say so in what you report."
+                    " only work the person asked for can read it. Say so in what you report."
                 )
             return _untrusted(
                 "\n".join(lines)
