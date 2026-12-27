@@ -97,11 +97,21 @@ export const STATE_WORDS = {
 } as const satisfies Partial<Record<WorkState, StringKey>>;
 export const MARK: Readonly<Record<WorkState, MarkState>> = { asks: "asks", working: "working", next: "next", done: "done", paused: "next", stopped: "stopped", notAccepted: "stopped", canceled: "stopped" };
 
-/** What was said on the task by someone other than the chat shows already: whoever gave it, as a
- *  message from their session, or its own agent, whose words carry no name because this is its chat.
+/** Whoever gave the work: the title of their session, their agent, and the way there. */
+export interface Giver { name?: string | undefined; agent: string; onOpen?: (() => void) | undefined }
+
+/** What this chat's agent sent to the session that gave it the work. */
+export function SentUp({ giver, children }: { giver: Giver; children: ReactNode }) {
+  return (
+    <SessionMessage way="out" name={giver.name || giver.agent} side={giver.name ? <span className="shrink-0 text-sm text-ink-muted">{giver.agent}</span> : null} onOpen={giver.onOpen}>{children}</SessionMessage>
+  );
+}
+
+/** What was said on the task that the chat doesn't show already: by whoever gave it, a message from
+ *  their session, or by its own agent, a message to it.
  *  It stands whole here, since this is where a press on its one line leads. `closed`: sent back for
  *  the last time, so nothing follows. */
-export function Said({ message, owner, giver, closed = false, onOpen }: { message: TeamMessage; owner: string; giver?: string | undefined; closed?: boolean; onOpen?: (() => void) | undefined }) {
+export function Said({ message, owner, giver, closed = false }: { message: TeamMessage; owner: string; giver?: Giver | undefined; closed?: boolean }) {
   const card = useAgentCard()(message.sender);
   const when = useWhen();
   if (message.sender === HERE) {
@@ -116,8 +126,8 @@ export function Said({ message, owner, giver, closed = false, onOpen }: { messag
   const did = message.kind === "reject" ? t(closed ? "trigger.closed" : "trigger.sentBack", { agent }) : agent;
   return (
     <article data-testid="work-said" data-sender={message.sender}>
-      {message.sender === owner ? words : (
-        <SessionMessage way="in" name={giver || agent} side={<span className="shrink-0 text-sm tabular-nums text-ink-muted">{giver || did !== agent ? `${did} · ` : ""}<time dateTime={message.time}>{when(message.time)}</time></span>} onOpen={onOpen}>{words}</SessionMessage>
+      {message.sender === owner ? (giver ? <SentUp giver={giver}>{words}</SentUp> : words) : (
+        <SessionMessage way="in" name={giver?.name || agent} side={<span className="shrink-0 text-sm tabular-nums text-ink-muted">{giver?.name || did !== agent ? `${did} · ` : ""}<time dateTime={message.time}>{when(message.time)}</time></span>} onOpen={giver?.onOpen}>{words}</SessionMessage>
       )}
     </article>
   );
