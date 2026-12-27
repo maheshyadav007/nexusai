@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, findRow, openCoreHome, settle, shot } from "./mailbox";
+import { answers, CONTROL, findRow, openCoreHome, post, settle, shot, threadId } from "./mailbox";
 
 // Section 11 of docs/CORE_FEATURES.md: Posty on mail.
 
@@ -45,7 +45,33 @@ test("PM-9 Hide from AI and Let the AI read: Mail › Folder › Name, one size,
   await dialog.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/is hidden from AI/).first()).toBeVisible();
+  await expect(page.getByText(/^\d+ moved$/).first()).toBeVisible();
   // Undo puts the sender's mail back where it was.
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect(await findRow(page, `${answers.filler.subjectPrefix} 7`)).toBeVisible();
+});
+
+test("PM-9 mail another rule keeps says it can't move, and what keeps it", async ({ page, request }) => {
+  // Mail of its own, since the checks after this one share the mailbox.
+  const { rules } = await post(request, "/api/queries/rules.get");
+  const kept = { name: "Kept by subject", conditions: [{ field: "subject", value: "Parcel" }], actions: { category: "Shopping", skip_agent: true } };
+  await post(request, "/api/commands/rules.save", { rules: [...rules, kept] });
+  for (const subject of ["Parcel 1 sent", "Parcel 2 sent"]) {
+    await post(request, CONTROL, { subject, sender: "Corner Shop <orders@corner.example>" });
+    await threadId(request, subject);
+  }
+  await page.goto("/mail/all");
+  await settle(page);
+  await (await findRow(page, "Parcel 1")).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Let the AI read" }).click();
+  const dialog = page.getByTestId("hide-from-ai");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Let in", exact: true }).click();
+  await expect(page.getByText("Can't move Corner Shop").first()).toBeVisible();
+  await expect(page.getByText("2 stay in Shopping: a rule keeps them there").first()).toBeVisible();
+  await shot(page, "PM-9-cant-move");
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect.poll(async () => ((await post(request, "/api/queries/rules.get")).rules as { name: string }[]).some((rule) => rule.name.startsWith("Let in: "))).toBe(false);
+  await post(request, "/api/commands/rules.save", { rules });
+  await post(request, "/api/commands/categories.remove", { name: "Shopping" });
 });

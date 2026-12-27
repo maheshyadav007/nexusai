@@ -116,7 +116,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | FO-1 | Make, rename and delete a folder; folders can be nested | ☑️ |
 | FO-2 | Move a conversation to a folder (menu, drag onto a folder in the page name's list or Archive/Trash, bulk), with Undo | ☑️ |
 | FO-3 | "Always put mail from this sender here" from a conversation, in two clicks | ☑️ |
-| FO-4 | Rules by sender or subject (starts with, contains); first match wins, shown in order | ☑️ |
+| FO-4 | Rules by sender or subject (starts with, contains); subject before sender, then the newest wins, shown in order | ☑️ |
 | FO-5 | New mail matching a rule lands in its folder, with "filed by rule X" and "This was wrong" | ☑️ |
 | FO-6 | Posty suggests a rule after the person files the same kind of mail a few times; nothing applies until they accept | 🟡 |
 | FO-7 | Two groups in the sidebar, Read by Posty and Kept private; pointing at one lists its folders under New folder and Manage folders, with no heading, and never while its right-click menu is open | ☑️ |
@@ -231,7 +231,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PM-6 | A conversation with a deadline gets a to-do with the date, in Needs you | ☑️ |
 | PM-7 | "Hide from AI": Posty never reads that conversation or sender by itself; asked in a chat, it still can (decided 2026-12-22) | ☑️ |
 | PM-8 | Automated mail (newsletters, notifications) never reaches the model unless it could cost the person something | ❌ |
-| PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step | ☑️ |
+| PM-9 | Right-click Hide from AI (or Let the AI read on hidden mail) opens a dialog of one fixed size whose steps slide sideways under the step names Mail › Folder › Name (a finished one goes back to it). Mail: every [tag] in the subject and every sender in the conversation, ticked with counts (first tag ticked); ticked tags must all be in the subject (AND), ticked senders are any of them (OR), and the two groups combine with AND; a long list scrolls inside. Folder: the group itself (no folder) or one of its folders, then Hide; or New folder… slides to Name (prefilled from the tag, Show in Priority), then Create and hide. The group (Kept private / Read by Posty) is a line under the title; the footer has a ticked \"Move 539 now\" box for the mail already there, beside Back and Hide; Only this conversation stays on the first step. The newest choice replaces the sender's older rules (Undo brings them back); the message says how many moved, and mail that can't move is said so, with its folder and why | ☑️ |
 
 ## 12. Messenger (Matrix)
 

@@ -17,12 +17,14 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { SheetOption, StepSheet } from "@/ui/primitives/StepSheet";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
+import { hideSaid, KEPT_OWN } from "./hideSaid";
 import { t } from "@/ui/strings";
 
 // Everything the app shows that hiding changes, refreshed after it and after its Undo.
 const CHANGED = ["threads", "thread", "categories", "mail-folders", "rules", "tasks", "reminders", "matters", "today"];
-// Kept private's own place, when mail goes to the group and no folder in it.
-const KEPT_OWN = "Automated";
+
+// Stands for a folder not made yet when asking what would move; no folder can have a /.
+const NEW_FOLDER = "/new";
 
 interface Asked { thread: number; reads: boolean }
 const HideContext = createContext<(thread: number, reads?: boolean) => void>(() => undefined);
@@ -75,12 +77,12 @@ function HideDialog({ thread, reads, onClose }: { thread: number; reads: boolean
   const rule = useMemo<MailRule | null>(() => {
     if (!picked) return null;
     const conditions = [...[...tags].map((value) => ({ field: "tag" as const, value })), ...(senders.size ? [{ field: "sender_exact" as const, value: [...senders][0] ?? "", values: [...senders].slice(1) }] : [])];
-    const category = where.kind === "folder" ? where.name : where.kind === "group" && !reads ? KEPT_OWN : null;
-    return { name: "preview", enabled: true, match: "all", conditions, exceptions: [], actions: { category, skip_agent: !reads } } as MailRule;
+    const category = where.kind === "folder" ? where.name : where.kind === "new" ? NEW_FOLDER : where.kind === "group" && !reads ? KEPT_OWN : null;
+    return { name: reads ? "Let in: preview" : "Hidden: preview", enabled: true, match: "all", conditions, exceptions: [], actions: { category, skip_agent: !reads }, lets_in: reads } as MailRule;
   }, [tags, senders, where, reads, picked]);
   const counts = useWholeRulePreview(rule).data;
-  // Into a folder that exists, only what isn't there yet moves; anywhere else, all that matches.
-  const moving = where.kind === "new" || !rule?.actions.category ? counts?.conversations ?? 0 : counts?.to_move ?? 0;
+  // Only what would really move, by the same check as moving it.
+  const moving = counts?.to_move ?? 0;
   const clean = name.trim().replace(/\s+/g, " ");
   const clash = clashOf(name, all, lead);
   // A name in use says Exists on the border; anything else wrong with it is said under it.
@@ -89,11 +91,11 @@ function HideDialog({ thread, reads, onClose }: { thread: number; reads: boolean
   const refresh = () => Promise.all(CHANGED.map((key) => client.invalidateQueries({ queryKey: [key] })));
   const undo = useMutation({ mutationFn: (id: number) => command("mail.hide.undo", { undo: id }), onSettled: refresh });
   const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
-  const done = (result: HiddenFromAi, label: string) => {
+  const done = (result: HiddenFromAi, label: string, alone = false) => {
     void refresh();
     onClose();
     const title = reads ? t("hide.letIn.done", { name: label, group }) : t("hide.done", { name: label });
-    toast({ title, action: { label: t("hide.undo"), run: () => undo.mutate(result.undo, { onError: failed }) } });
+    toast({ ...(alone ? { title } : hideSaid(result, label, title)), action: { label: t("hide.undo"), run: () => undo.mutate(result.undo, { onError: failed }) } });
   };
   const label = [...[...tags].map((tag) => `[${tag}]`), ...[...senders].map((address) => seen?.senders?.find((item) => item.value === address)?.name || address)].join(", ");
   const hide = useMutation({
@@ -107,7 +109,7 @@ function HideDialog({ thread, reads, onClose }: { thread: number; reads: boolean
   const alone = useMutation({
     mutationFn: () => (reads ? toInbox.mutateAsync({ id: thread }).then(() => null) : command("mail.hide", { thread, scope: "conversation" })),
     onSuccess: (result) => {
-      if (result) return done(result, t("hide.thisConversation"));
+      if (result) return done(result, t("hide.thisConversation"), true);
       void refresh();
       onClose();
       toast({ title: t("mail.toInbox.done", { agent: lead }) });
