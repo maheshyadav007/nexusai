@@ -5,6 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-27
 
 **Changed**
+- A task's own chat shows what set Posty going, such as "Priya replied" with the time, the same way a wake-up shows.
+- In a task's steps, the one being waited on has a dot, and Posty's plan says how many steps are done.
+- On a matter's page, a click on a task opens it. Before, a click on its words marked it done. Right-click has Done, with Undo.
 - Tasks has an Overdue group above Today, so Today holds only what's due today. Your day on Today says Overdue for the same ones.
 - Sessions and the chat list fold like Tasks and Routines: Today, Yesterday and Earlier, each folded or open as you left it, with the rest behind "more".
 - In mail lists, the day sits in the middle of a thin line.
@@ -21,6 +24,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The three dots are gone. Right-click a chat in the list for Pin, Rename and Delete. The same goes for an open mail's header, a matter's title, a model in Settings and the name of an agent that uses NexusAI. On the keyboard, Shift F10 opens the same menu.
 
 **Fixed**
+- When Posty writes again to someone it's already mailing, it goes out as a reply in the same conversation, not as a new mail.
+- When someone answers and Posty asks them the next thing, the step they answered is done. Before, it stayed open until they answered again.
+- Opening a matter again also opens the task that closed it, and the chat it came from no longer says it finished.
+- Mail Posty sends for a task stays in the task's matter.
 - Hide from AI and Let the AI read: your newest choice wins. A sender's older rule used to keep its mail where it was, while the app said it was done. Now the older rule is replaced, new mail follows too, and Undo brings the old rule back.
 - When you hide mail or let it in, the app says how many conversations moved. If some can't move, it says so and names the folder and what keeps them there.
 - A new rule, yours or Posty's, comes before an older one of the same kind. Rules by subject still come before rules by sender, and default folders before both.

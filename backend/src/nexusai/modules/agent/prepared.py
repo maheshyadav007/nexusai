@@ -115,6 +115,32 @@ def only_theirs(task: Task, letter: Letter) -> bool:
     return all(a.strip().lower() in theirs for a in (*letter.to, *letter.cc))
 
 
+def in_conversation(ctx: Context, session: str, draft: Draft) -> Draft:
+    """A mail as a reply in the conversation it belongs to: the one it names, or, on a task, the one
+    the task already has with whoever it's for."""
+    found = mail.as_reply(ctx, draft)
+    task = task_runs.task_of(ctx, session)
+    if found.reply_to_message_id is not None or task is None:
+        return found
+    wanted = {person.address.lower() for person in draft.to}
+    people = [p.id for p in task.people if p.address in wanted]
+    held = ctx.bus.db.fetch_all(
+        "SELECT 0 AS answer, m.id, x.thread_id AS thread FROM task_messages m JOIN messages x ON x.message_id = m.sent_ref"
+        " WHERE m.task = ?1 AND EXISTS (SELECT 1 FROM json_each(m.people)"
+        " WHERE value IN (SELECT value FROM json_each(?2)))"
+        " UNION ALL SELECT 1, id, thread FROM task_answers WHERE task = ?1 AND kind = 'mail'"
+        " AND thread IS NOT NULL AND person IN (SELECT value FROM json_each(?2))"
+        " ORDER BY answer, id",
+        (task.id, json.dumps(people)),
+    )
+    # The answers come after what was asked, so the last is where they wrote back.
+    return (
+        mail.as_reply(ctx, draft.model_copy(update={"thread_id": held[-1]["thread"]}))
+        if held
+        else found
+    )
+
+
 def named(ctx: Context, to: list[str]) -> str:
     """Who a mail goes to, by the names mail gives them, else their addresses."""
     names = {
@@ -287,14 +313,17 @@ def send(ctx: Context, letter: Letter) -> str:
     if letter.kind == "mail":
         done = mail.send_mail(
             SendDraft(
-                draft=Draft(
-                    id=letter.draft,
-                    to=[Recipient(name="", address=a) for a in letter.to],
-                    cc=[Recipient(name="", address=a) for a in letter.cc],
-                    subject=letter.subject,
-                    body=letter.text,
-                    thread_id=letter.thread,
-                    source="agent",
+                draft=mail.as_reply(
+                    ctx,
+                    Draft(
+                        id=letter.draft,
+                        to=[Recipient(name="", address=a) for a in letter.to],
+                        cc=[Recipient(name="", address=a) for a in letter.cc],
+                        subject=letter.subject,
+                        body=letter.text,
+                        thread_id=letter.thread,
+                        source="agent",
+                    ),
                 )
             ),
             ctx,

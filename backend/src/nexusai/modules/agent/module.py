@@ -532,6 +532,7 @@ agent_module = Module(
         session_lines.MIGRATION,
         session_lines.QUESTIONS_MIGRATION,
         session_lines.ASKING_MIGRATION,
+        session_lines.REOPENED_MIGRATION,
         wait_checks.MIGRATION,
     ],
 )

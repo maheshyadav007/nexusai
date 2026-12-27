@@ -317,6 +317,17 @@ def _candidates(
     return sorted(scored, reverse=True)
 
 
+def _task_of(db: Database, thread: int) -> Any:
+    """The task a conversation was begun for, when that's part of a matter."""
+    rows = db.fetch_all(
+        "SELECT t.title, t.matter FROM messages x JOIN task_messages m ON m.sent_ref = x.message_id"
+        " JOIN tasks t ON t.id = m.task JOIN matters a ON a.id = t.matter WHERE x.thread_id = ?"
+        " ORDER BY m.id LIMIT 1",
+        (thread,),
+    )
+    return rows[0] if rows else None
+
+
 def link(
     ctx: Context,
     thread: int,
@@ -339,6 +350,8 @@ def link(
         (thread,),
     )
     existing = matter_of(db, thread)
+    if existing is None and (sent_for := _task_of(db, thread)) is not None:
+        choose, because = sent_for["matter"], f'Sent for "{sent_for["title"]}"'
     if not rows or (existing is None and not rows[0]["needs"]):
         return None
     own = signals.own_addresses(ctx)
@@ -936,6 +949,15 @@ def _close_all(ctx: Context, matter: int) -> tuple[dict[str, str], int]:
     return before | {ref(kind, item): "open" for kind, item in rest}, closed + len(rest)
 
 
+def _cut_short(db: Database, item: MatterWork) -> bool:
+    """Whether it was ticked off with steps still open."""
+    return item.kind == "task" and bool(
+        db.fetch_all(
+            "SELECT 1 FROM task_steps WHERE task = ? AND state != 'done' LIMIT 1", (item.id,)
+        )
+    )
+
+
 def _open_again(ctx: Context, matter: int, kind: str) -> None:
     """Undo for the last Done or Dismiss: each thing it closed, back as it was."""
     rows = ctx.bus.db.fetch_all(
@@ -943,6 +965,7 @@ def _open_again(ctx: Context, matter: int, kind: str) -> None:
         (matter, kind),
     )
     before: dict[str, str] = json.loads(rows[0]["undo"] or "{}") if rows else {}
+    by_itself = kind == "done" and not before
     if not before:
         # It closed with its last to-do, not from here: what that closed says what was open.
         before = {
@@ -957,6 +980,10 @@ def _open_again(ctx: Context, matter: int, kind: str) -> None:
         if name.isdigit() and conversations._set_status(ctx, int(name), status, "resolved"):
             conversations.reopen_work(ctx, int(name))
     rest = [item for name in before if (item := parse(name))]
+    last = _done_work(ctx.bus.db, matter, [t["id"] for t in _threads_of(ctx.bus.db, matter)])[:1]
+    if by_itself and last and _cut_short(ctx.bus.db, last[0]):
+        # Ticking one off closed it, so opening it again brings that back.
+        rest.append((last[0].kind, last[0].id))
     conversations.set_items(ctx, rest, closed=False)
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "reopened", "Opened again", by="person")

@@ -3201,6 +3201,48 @@ def _sender_name(ctx: Context) -> str:
     return str(json.loads(rows[0]["value"]).get("name", "")) if rows else ""
 
 
+def _re(subject: str) -> str:
+    already = normalize_subject(subject) != subject.strip().lower()
+    return subject if already or not subject else f"Re: {subject}"
+
+
+def as_reply(ctx: Context, draft: Draft) -> Draft:
+    """Mail an agent writes to someone in the conversation it names goes out as a reply there: to
+    its latest message, under its subject, which mail servers need to keep the two together. To
+    anyone else it stays a mail of its own."""
+    db = ctx.bus.db
+    if draft.id is not None and draft.reply_to_message_id is None:
+        kept = db.fetch_all("SELECT body FROM mail_drafts WHERE id = ?", (draft.id,))
+        if kept:
+            begun = Draft.model_validate_json(kept[0]["body"])
+            draft = draft.model_copy(
+                update={
+                    "reply_to_message_id": begun.reply_to_message_id,
+                    "thread_id": draft.thread_id or begun.thread_id,
+                }
+            )
+    if draft.reply_to_message_id is not None or draft.thread_id is None:
+        return draft
+    rows = db.fetch_all(
+        "SELECT id, subject, from_addr, to_json, cc_json FROM messages WHERE thread_id = ?"
+        " ORDER BY date DESC, id DESC",
+        (draft.thread_id,),
+    )
+    there = {
+        parseaddr(address)[1].lower()
+        for row in rows
+        for address in (row["from_addr"], *json.loads(row["to_json"]), *json.loads(row["cc_json"]))
+    }
+    if not any(person.address.lower() in there for person in draft.to):
+        return draft
+    return draft.model_copy(
+        update={
+            "reply_to_message_id": rows[0]["id"],
+            "subject": _re(rows[0]["subject"]) or draft.subject,
+        }
+    )
+
+
 def _threading_headers(ctx: Context, draft: Draft) -> tuple[str | None, list[str]]:
     if draft.reply_to_message_id is None:
         return None, []
@@ -3294,9 +3336,6 @@ def reply_draft(query: ReplyContext, ctx: Context) -> ReplyDraft:
         address for address in dict.fromkeys(rest) if address != me and address not in primary
     ]
     cc = others if query.reply_all else []
-    subject = message["subject"]
-    already_prefixed = normalize_subject(subject) != subject.strip().lower()
-    prefixed = subject if already_prefixed or not subject else f"Re: {subject}"
     thread = ctx.bus.db.fetch_all(
         "SELECT participants FROM threads WHERE id = ?", (message["thread_id"],)
     )
@@ -3305,7 +3344,7 @@ def reply_draft(query: ReplyContext, ctx: Context) -> ReplyDraft:
         reply_to_message_id=message["id"],
         to=[Recipient(address=parseaddr(a)[1] or a) for a in primary],
         cc=[Recipient(address=a) for a in cc],
-        subject=prefixed,
+        subject=_re(message["subject"]),
         body=outgoing.quoted(message),
     )
     included = {me, *(person.address.lower() for person in (*draft.to, *draft.cc, *draft.bcc))}

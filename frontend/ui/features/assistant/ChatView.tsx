@@ -717,11 +717,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       <TaskCards tasks={tasks.after.get(index)} session={id} />
     </Fragment>
   );
-  const ofTask = (message: UIMessage) => allWakeUps?.find((one) => one.id === factsOf(message).wakeup)?.task != null;
+  // What set a task going stands as its own words say it: "Priya replied".
+  const pastTitle = (message: UIMessage) => {
+    const wakeup = allWakeUps?.find((one) => one.id === factsOf(message).wakeup);
+    return wakeup && wakeup.task == null ? wakeup.title : textOf(message);
+  };
   const chatRow = (message: UIMessage, index: number) =>
-    // Work that came back, or a task going on: its session's line says so, not words nobody typed.
-    factsOf(message).origin === "task-report" || ofTask(message) ? null : factsOf(message).wakeup ? (
-      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} title={allWakeUps?.find((one) => one.id === factsOf(message).wakeup)?.title ?? textOf(message)} purpose={textOf(message)} />
+    // Work that came back: its session's line says so, not words nobody typed.
+    factsOf(message).origin === "task-report" ? null : factsOf(message).wakeup ? (
+      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} title={pastTitle(message)} purpose={textOf(message)} />
     ) : factsOf(message).origin === "task" ? (
       // The task as it was given, or the news that started this run, from whoever said it.
       <Fragment key={message.id}>{said(talk?.at.get(index))}</Fragment>

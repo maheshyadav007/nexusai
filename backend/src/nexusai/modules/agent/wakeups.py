@@ -682,6 +682,7 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
         read: list[int] = []
         threads: list[int] = [arrived["thread"]] if arrived and "thread" in arrived else []
         if on_task is not None:
+            text = task_runs.trigger(db, on_task.id) or text
             came_in, read, more = task_runs.arrivals(ctx, on_task.id)
             threads += more
             if came_in:

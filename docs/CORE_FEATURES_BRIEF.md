@@ -130,6 +130,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-27 ☑️ A task opened: steps, messages, Send all, what's next, the result
 - NY-28 ☑️ An answer by mail finds its task and step
 - NY-29 ☑️ Do it for me / I'll do it, midway, nothing lost
+- NY-30 ☑️ A task on its matter: words open it, Done on right-click, Undo
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers nothing
@@ -176,6 +177,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-43 ☑️ A step that needs your OK: what it found, Confirm, Change
 - PC-44 ☑️ Short work for later is only a wake-up
 - PC-45 ☑️ What comes back from a session: under its title, curve turned round; several as one; the same after a reload
+- PC-46 ☑️ "Priya replied" in a task's chat; steps count the same everywhere
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

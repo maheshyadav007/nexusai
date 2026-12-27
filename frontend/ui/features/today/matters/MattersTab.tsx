@@ -17,7 +17,7 @@ import { useOpenSource } from "@/ui/features/sources/context";
 import { Icon } from "@/ui/icons";
 import { Avatar } from "@/ui/primitives/Avatar";
 import { Button } from "@/ui/primitives/Button";
-import { Checkbox } from "@/ui/primitives/Checkbox";
+import { RoundCheck } from "@/ui/primitives/Checkbox";
 import { DoneGroup, DoneRow } from "@/ui/primitives/DoneGroup";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -28,12 +28,16 @@ import { Page } from "@/ui/primitives/Page";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { WaitingOnYou } from "@/ui/features/today/TodayScreen";
 import { Select } from "@/ui/primitives/Select";
+import { StateMark } from "@/ui/primitives/StateMark";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { MarkGlyph } from "@/ui/primitives/Track";
 import { t, tn, type StringKey } from "@/ui/strings";
 import { useMatterActions, useTimelineActions } from "./matterActions";
 import { DecisionBar, DoneBar, SuggestedFoot } from "./DecisionBar";
+import { MARK } from "@/ui/features/assistant/Work";
+import { taskHref, useFinishTask, useTaskMenu } from "@/ui/features/planner/useTaskMenu";
+import { taskState } from "@/ui/client/workRows";
 import { typing } from "@/ui/features/assistant/Shortcuts";
 import { KIND_MARK, MATTERS_SHOW, StateText, countsOf, kindLabel, useDue, useMattersView, useTodayView, type MattersShow, type MattersTabName } from "./parts";
 
@@ -93,6 +97,8 @@ function WorkItem({ item, onLast, draft }: { item: MatterWork; onLast?: (() => v
   const due = useDue();
   const tasks = useTasks(false);
   const save = useSaveTask();
+  const finishTask = useFinishTask();
+  const taskMenu = useTaskMenu();
   const remove = useRemoveTask();
   const reminders = useReminders();
   const saveReminder = useSaveReminder();
@@ -131,7 +137,13 @@ function WorkItem({ item, onLast, draft }: { item: MatterWork; onLast?: (() => v
     return (
       <li className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-1">
-          <Checkbox label={item.title} checked={false} disabled={!task || save.isPending} onChange={() => task && save.mutate({ id: task.id, title: task.title, notes: task.notes, status: "done", due: task.due ?? null, thread: task.thread ?? null, proposed: false })} />
+          {/* Its words open it. Only the circle ticks it off, and one an agent is doing has none. */}
+          <ContextMenu items={task ? taskMenu(task) : []}>
+            <span className="flex min-w-0 items-start gap-2">
+              {task && task.done_by === "posty" ? <span className="mt-px flex"><StateMark state={MARK[taskState(task)]} /></span> : <RoundCheck label={t("todo.check", { title: item.title })} checked={false} onChange={() => task && finishTask(task)} />}
+              <Link href={taskHref(item.id)} className="focus-ring min-w-0 rounded-sm text-md text-ink-primary hover:underline">{item.title}</Link>
+            </span>
+          </ContextMenu>
           <span className={`pl-5 text-sm tabular-nums ${when?.overdue ? "text-status-danger" : "text-ink-muted"}`}>{meta}</span>
         </span>
         {draft ? <span className="shrink-0">{draft}</span> : null}
