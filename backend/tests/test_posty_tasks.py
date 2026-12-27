@@ -760,11 +760,13 @@ def test_one_that_broke_before_its_report_isnt_called_done(
     client: TestClient, script: Posty
 ) -> None:
     """A real run ticked "Write the report", then failed before writing it, and was called done
-    with nothing to show (2026-12-26)."""
+    with nothing to show (2026-12-26). What its steps found was cut at 300 characters, so the next
+    run couldn't write it from them either (2026-12-27)."""
+    found = "Dots listens on the device. " * 50 + "[Source](https://example.com/dots)"
 
     def breaks(run: Run) -> list[Any]:
         if "update_plan" not in run.called:
-            return [script.call("update_plan", steps=[{"text": t, "state": "done"} for t, _ in run.steps])]  # fmt: skip
+            return [script.call("update_plan", steps=[{"text": t, "state": "done", "note": found} for t, _ in run.steps])]  # fmt: skip
         return [ValueError("broken")]
 
     script.plays["Four topics"] = breaks
@@ -774,11 +776,19 @@ def test_one_that_broke_before_its_report_isnt_called_done(
     wait(lambda: task(client, number)["needs"] and idle(), "it to fail")
     now = task(client, number)
     assert (now["status"], now["stage"]) == ("in_progress", "waiting_you") and not now["result"]
+    assert now["steps"][0]["result"] == found
     # Told to go on, it writes it, and that's what it's done with.
-    script.plays["Four topics"] = lambda _: [TextChunk("The report: all four.")]
+    asked: list[str] = []
+
+    def writes(run: Run) -> list[Any]:
+        asked.append(run.brief)
+        return [TextChunk("The report: all four.")]
+
+    script.plays["Four topics"] = writes
     do(client, "tasks.hand", id=number, to="posty")
     wait(lambda: task(client, number)["status"] == "done" and idle(), "the report")
     assert task(client, number)["result"] == "The report: all four."
+    assert found in asked[0]
     # Today's list says the same as the task: a run that failed on the way needs nobody now.
     everywhere = ask(client, "wakeups.list")["wakeups"]
     assert not [one for one in everywhere if one["task"] == number]

@@ -377,7 +377,10 @@ def test_stopped_work_lets_go_of_the_chat_that_waits_for_it(
 def test_a_question_with_choices_comes_back_with_them(client: TestClient, script: Posty) -> None:
     """GPT-6 Luna left the question itself empty and filled in only the list: the task went on
     saying it was working, and nothing came back (2026-12-27)."""
-    which = {"question": "Which Dots do you mean?", "options": ["The app", "The game"]}
+    which = {
+        "question": "Which Dots do you mean? " + "There are two. " * 30 + "Say which.",
+        "options": ["The app", "The game"],
+    }
 
     def play(run: Run) -> list[Any]:
         if "ask_user" not in run.called:

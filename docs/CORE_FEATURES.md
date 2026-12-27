@@ -217,7 +217,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-42 | A task starts by itself at the time you gave, with no Start to press when nobody else gets a message. In the chat it's one line with its time; a click goes into its own session, whose title has how many steps are done and opens them, and the arrow comes back. On Agents, Routines, Tasks and Today it's one row, by its name | ☑️ |
 | PC-43 | A step that needs your OK waits for you: under the task's title, where you asked and in its own session, is what Posty found, with Confirm and Change. Posty can't tick it. Confirm finishes the task; the question stays where it was, and what came of it stands after it | ☑️ |
 | PC-44 | Something short for later is only a wake-up, with no task, and waits under Up next | ☑️ |
-| PC-45 | Whatever comes back from a session, a message, a question, a result or a stop, stands where it came, under the session's title with the curve turned round. Several together are one curve, each a press away. A question with choices is answered right there. A question answered late or in another chat, work you stop, writing in the chat meanwhile and opening the app again lose nothing and show nothing twice | ☑️ |
+| PC-45 | Whatever comes back from a session, a message, a question, a result or a stop, stands where it came, under the session's title with the curve turned round. Several together are one curve, each a press away. A question with choices is answered right there, and work that ends with nothing to read says so. A question answered late or in another chat, work you stop, writing in the chat meanwhile and opening the app again lose nothing and show nothing twice | ☑️ |
 
 ## 11. Posty on mail
 

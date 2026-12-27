@@ -63,6 +63,9 @@ function useLineMenu(line: SessionLine, task: Task | undefined) {
 
 interface LineProps { line: SessionLine; task: Task | undefined; onOpen: (() => void) | undefined }
 
+/** Said when it finished with nothing to read. */
+const noReport = (line: SessionLine) => (line.kind === "finished" && !line.text ? t("work.noReport") : "");
+
 const asksNow = (line: SessionLine) => line.kind === "asked" && !line.answered;
 
 function WhereTaskIs({ task }: { task: Task }) {
@@ -114,7 +117,7 @@ function Back({ line, task, onOpen, words }: LineProps & { words: boolean }) {
   // Only the last thing a task needs is still open, and it's settled where it's shown.
   const open = line.work === "task" && !line.question && !answered && (asks || kind === "failed") && task?.needs && task.done_by === "posty" ? task : null;
   const name = line.work === "agent" || asks ? who(line) : "";
-  const end = kind === "failed" && line.work === "agent" ? t("work.state.stopped") : kind === "stopped" ? t("work.state.canceled") : "";
+  const end = kind === "failed" && line.work === "agent" ? t("work.state.stopped") : kind === "stopped" ? t("work.state.canceled") : noReport(line);
   // The buttons say what's needed, unless they only take a yes to what was found.
   const shown = line.question ? false : open && !yesStep(open) ? false : asks || told || kind === "said" || line.work === "task" || words;
   return (
@@ -145,7 +148,7 @@ function Together({ lines, onOpen }: { lines: readonly SessionLine[]; onOpen: (l
           {lines.map((line) => {
             const go = onOpen(line);
             const row = "flex w-full items-center gap-3 rounded-md px-3 py-2 text-left";
-            const body = <><StateMark state={line.state ? MARK[workState({ state: line.state as Parameters<typeof workState>[0]["state"] }, line.waiting)] : line.kind === "finished" ? "done" : "stopped"} /><span className="min-w-0 flex-1 truncate text-md text-ink-primary" title={line.title}>{line.title}</span><Side>{who(line)}</Side></>;
+            const body = <><StateMark state={line.state ? MARK[workState({ state: line.state as Parameters<typeof workState>[0]["state"] }, line.waiting)] : line.kind === "finished" ? "done" : "stopped"} /><span className="min-w-0 flex-1 truncate text-md text-ink-primary" title={line.title}>{line.title}</span><Side>{[who(line), noReport(line)].filter(Boolean).join(" · ")}</Side></>;
             return <li key={line.id}>{go ? <Pressable onClick={go} className={`focus-ring ${row} transition-colors duration-fast hover:bg-hover`}>{body}</Pressable> : <div className={row}>{body}</div>}</li>;
           })}
         </ul>
