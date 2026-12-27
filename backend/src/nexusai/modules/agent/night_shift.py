@@ -261,6 +261,29 @@ NEGATIVE = re.compile(r"\b(?:not|no|never|nor|without|neither|cannot)\b|n(?:'|�
 CONNECTING = frozenset(
     "they their them person user has have had who works work working based does do its also".split()  # noqa: SIM905
 )
+# Little words that open a sentence or are written with a capital out of politeness, and are nobody's
+# name, in the languages with capitals that are met most. "Her extension is 4417" was thrown away for
+# a name nobody had said (2026-12-27). A language that isn't here only loses such a note. Left out
+# because they're names too: Ella, Mia, Will, May, Per, An, Su, Al, Van and more like them. "Das" is a
+# surname as well, but stays, since so many German sentences start with it.
+LITTLE = frozenset(
+    """
+    a the this that these those it its he his she her hers him we our us you your i my me there
+    here in on at for from to of by with as if when where who which what how and or but not no yes
+    all each both only please after before since until while also der die das ein eine einen
+    einem einer eines dies diese dieser dieses es er sie ihr ihre ihren ihrem ihrer sein seine seinen
+    seinem seiner wir uns unser unsere im am auf mit von zu zum zur bei für aus nach und oder aber
+    wenn wo wer wie was nicht kein keine alle nur dort hier le la les l un une du de ce cet cette
+    ces c il ils elles nous notre nos vous votre vos son sa ses leur leurs au aux dans en sur avec
+    pour par chez et ou mais quand où qui que ne pas tous toutes el los las unos unas este esta
+    estos estas ese esa esto eso él ellos ellas nosotros sus se del con para por sin sobre y o
+    pero cuando donde quien todos todas os um uma isto isso ele eles elas nós nosso nossa seu seus
+    suas ao à nas da dos com sem e mas quando onde quem não gli questo questa questi queste esso
+    essa essi noi nostro nostra suo suoi nel nella nei sul sulla dal dalla è dove non tutti tutte
+    het een deze dit dat hij zij ze wij onze hun haar zijn op met voor naar bij maar als waar niet
+    geen
+    """.split()  # noqa: SIM905
+)
 NAMES = re.compile(r"(?<![\w'’])[A-Z][\w-]*|\w*\d[\w.:-]*")
 
 
@@ -302,25 +325,18 @@ def outright(text: str, quote: str, words: str) -> bool:
 
 
 def _first(text: str, said_words: Collection[str]) -> set[str]:
-    """A sentence's first word is written with a capital whatever it is, so it's a name only when
+    """The note's first word is written with a capital whatever it is, so it's a name only when
     no form of it was said."""
-    return {word for word in _starts(text) if backed(word, said_words)}
+    first = tokens(text)[:1]
+    return set(first) if first and backed(first[0], said_words) else set()
 
 
-# A full stop that ends no sentence, so what follows is still read as a name.
-SHORT = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|Hr|Fr|Sr|Sra|Mme|No|Nr|ext)\.$", re.I)
-
-
-def _starts(text: str) -> set[str]:
-    """The first word of each sentence. A number is never only a start. The first sentence's word
-    was let through, but "Her" at the start of the second was taken for a name nobody had said, and
-    a right note was thrown away (2026-12-27)."""
-    found, before = set[str](), ""
-    for part in re.split(r"(?<=[.!?])\s+|\n", text):
-        if not SHORT.search(before) and (words := tokens(part)) and not re.search(r"\d", words[0]):
-            found.add(words[0])
-        before = part.rstrip()
-    return found
+def _starts(text: str, source: str) -> set[str]:
+    """The words that only start a sentence, so their capital makes no name of them: a form of one
+    the source writes small. "Marta" is no form of a "Martin" there."""
+    small = {word for word in re.findall(r"\w+", source) if word.isalpha() and word.islower()}
+    firsts = {w for part in re.split(r"(?<=[.!?])\s+|\n", text) for w in tokens(part)[:1]}
+    return {word for word in firsts if word.isalpha() and backed(word, small)}
 
 
 # Collect
@@ -649,10 +665,11 @@ def _backs(work: Work, note: _Found) -> bool:
 
 
 def held(text: str, source: str) -> bool:
-    """Whether every link, name and number in the text is in what it came from."""
+    """Whether every link, name and number in the text is in what it came from. What can't be told
+    from a name counts as one: a note lost is better than a person nobody mentioned."""
     links = [link.strip(".,;:()[]<>\"'") for link in LINK.findall(text)]
     names = {w for name in NAMES.findall(LINK.sub(" ", text)) for w in tokens(name)}
-    there = {*tokens(source), *CONNECTING, *_starts(text)}
+    there = {*tokens(source), *CONNECTING, *LITTLE, *_starts(text, source)}
     return all(link in source for link in links) and names <= there
 
 

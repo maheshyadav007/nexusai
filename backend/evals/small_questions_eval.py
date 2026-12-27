@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Checks the three small questions Posty asks the model beside its work: what a message wants and
 whether it tells something new, whether something that came is what was waited for, and whether an
-answer is worth a note. 104 short calls, about 60,000 tokens. Many of the right answers are "no".
+answer is worth a note. 104 short calls, about 57,000 tokens. Many of the right answers are "no".
 
     cd backend && uv run python evals/small_questions_eval.py --run "6 Luna:light"
 

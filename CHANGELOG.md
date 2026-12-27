@@ -17,6 +17,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - When you ask Posty for something and it gives part of it to another agent, that agent can also look in folders hidden from AI, as Posty can. The same goes for a task Posty does for you, until it's done. Mail sorting, routines and the night shift still leave them out.
 
 **Fixed**
+- Asking several people for something, or for several things later, is set up as a task more reliably, also in other languages. A reminder that repeats is a reminder, not a routine.
+- What you ask for is no longer mistaken for something new to remember.
+- A right note isn't thrown away for a second sentence such as "Her extension is 4417". A person nobody mentioned is never kept.
+- A file is recognised as the one Posty waits for by what its name means, also shortened or in another language.
 - Tell Posty something new in passing, such as "the call moved to Monday", and it's kept for the next chat, with Undo. Before, it was often lost when you asked for nothing. Something that won't matter another day isn't kept.
 - Posty tells a task, a routine, something for later and something for now apart by what you mean, in any language, and doesn't end its answer before it's set up. A routine it only talked about, or a "do this at 9" it only promised, is now set up as well.
 - When a task needs your OK, waits for something or writes to someone, Posty says so for each step instead of the app guessing from English words. Give a time in your own words, in any language, and the task starts by itself then.
