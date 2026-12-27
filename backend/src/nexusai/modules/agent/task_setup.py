@@ -3,13 +3,12 @@ it filled in, above all who the people are: an address counts only when the pers
 just one person fits. Everything that's missing comes back in one answer, so Posty asks once."""
 
 import re
-from collections.abc import Iterable
 from dataclasses import replace
 from typing import Annotated, Any, Literal, cast
 from zoneinfo import ZoneInfo
 
 from langchain_core.tools import InjectedToolCallId
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from nexusai.contracts.agent import PermissionMode, WaitFor
 from nexusai.contracts.mail import RecipientSuggestions, SuggestRecipients
@@ -59,7 +58,7 @@ NOT_STARTED = (
 
 
 class _Person(BaseModel):
-    name: str = Field(description="As the person said it, such as Ravi.")
+    name: str = Field(description="As the person said it.")
     address: str = Field(default="", description="Their mail address, only if you found it.")
     room: int | None = Field(
         default=None, description="Or the room to reach them in, from messages_rooms."
@@ -67,9 +66,7 @@ class _Person(BaseModel):
 
 
 class _WaitsFor(BaseModel):
-    on: Literal["mail", "message", "file", "you"] = Field(
-        description="you: the person has to look and say yes before you go on."
-    )
+    on: Literal["mail", "message", "file"]
     sender: str = Field(default="", description="Who it comes from.")
     words: str = Field(
         default="",
@@ -81,11 +78,31 @@ class _WaitsFor(BaseModel):
 
 
 class _Step(BaseModel):
-    text: str = Field(description="Short, such as 'Ravi's number'.")
-    person: str = Field(default="", description="Whose answer it needs, one of people.")
-    waits_for: _WaitsFor | None = Field(
-        default=None, description="What must come first, when that isn't an answer from person."
+    text: str = Field(description="Short, such as 'The plumber's day'.")
+    needs: Literal["work", "tell", "answer", "arrival", "ok"] = Field(
+        description="work: you do it alone, or with your agents. tell: you write to person, and need"
+        " nothing back. answer: person has to answer. arrival: something has to come first, in"
+        " waits_for. ok: the person you work for has to look and say yes before you go on."
     )
+    person: str = Field(
+        default="",
+        description="With tell and answer: who, one of people. Several people are a step each.",
+    )
+    waits_for: _WaitsFor | None = Field(default=None, description="With arrival: what comes.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _filled(cls, given: Any) -> Any:
+        """A model that leaves needs out has said it with the other two."""
+        if not isinstance(given, dict):
+            return given
+        waits_for = given.get("waits_for")
+        if isinstance(waits_for, dict) and waits_for.get("on") == "you":
+            return {**given, "needs": "ok", "waits_for": None}
+        if not given.get("needs"):
+            needs = "arrival" if waits_for else "answer" if given.get("person") else "work"
+            return {**given, "needs": needs}
+        return given
 
 
 class _Message(BaseModel):
@@ -97,7 +114,7 @@ class _Message(BaseModel):
 
 
 class TaskSetup(BaseModel):
-    title: str = Field(description="The goal, such as 'Budget numbers from three people'.")
+    title: str = Field(description="The goal, such as 'A day that suits both workers'.")
     done_when: str = Field(
         default="",
         description="What has to be true, something you can check. Needed for a new task.",
@@ -107,12 +124,19 @@ class TaskSetup(BaseModel):
         description="In order, one per answer or piece of work. Needed for a new task. For one"
         " that's going on, only new or changed ones: the others stay.",
     )
-    people: list[_Person] = Field(default_factory=list, description="Who you'll write to.")
+    people: list[_Person] = Field(
+        default_factory=list,
+        description="Everyone you'll write to. Not your agents, nor the person you work for.",
+    )
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
     start_at: str | None = Field(
         default=None,
         description="YYYY-MM-DDTHH:MM in their time, when you begin, if they gave a time ('at 11"
         " tonight', 'tomorrow morning'). Leave out to begin now.",
+    )
+    start_words: str = Field(
+        default="",
+        description="With start_at: their own words for the time, copied, such as 'at 11 tonight'.",
     )
     remind_at: str | None = Field(
         default=None,
@@ -212,11 +236,7 @@ def _by_mail(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
         return f"Which {person.name}? {options}"
     if given:
         return f"Is {given} right for {person.name}? Nothing here confirms it"
-    return _no_address(person.name)
-
-
-def _no_address(name: str) -> str:
-    return f"What is {name}'s mail address? No mail has it"
+    return f"What is {person.name}'s mail address? No mail has it"
 
 
 def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> TaskPersonInput | str:
@@ -358,17 +378,15 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     ):
         return "Not done: give at least one step, and done_when as something you can check."
 
+    if asked.start_at and not asked.start_words.strip():
+        return (
+            "Not done: with start_at, copy the person's own words for the time into start_words. If"
+            " they gave none, leave both out."
+        )
     asked = _without_agents(ctx, asked)
-    for step in asked.steps:
-        if step.person and step.waits_for is not None and step.waits_for.on == "you":
-            return (
-                f'Not done: "{step.text}" needs an answer from {step.person}, so it can\'t also wait'
-                " for the person's yes. Leave out waits_for, or make their yes a step of its own"
-                " before it."
-            )
-    unnamed = _asks_someone(ctx, asked, before)
-    if unnamed:
-        return unnamed
+    unclear = _unclear(asked, before)
+    if unclear:
+        return unclear
     questions: list[str] = []
     people: list[TaskPersonInput] = []
     renamed: dict[str, str] = {}
@@ -389,11 +407,6 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             found = _in_room(ctx, person, words, asked.thread_id)
         else:
             found = _by_mail(ctx, person, words, asked.thread_id)
-            if found == _no_address(person.name) and _only_awaited(asked, person.name):
-                for step in asked.steps:
-                    if work.key_of(step.person) == work.key_of(person.name):
-                        step.person = ""
-                continue
         if isinstance(found, str):
             questions.append(found)
         else:
@@ -453,7 +466,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     if yes and (task.sending == "auto" or not unseen):
         start(ctx, task.id)
         return f"{said} {_started(ctx, task.id)}"
-    if by_person and _starts_itself(ctx, session, task, words):
+    if by_person and _starts_itself(ctx, session, task, _gave_the_time(asked, words)):
         if _mode_here(ctx, session).confirm_actions:
             work.note(replace(ctx, actor="agent"), task.id, asks_first=1)
         start(ctx, task.id)
@@ -487,11 +500,10 @@ def _started(ctx: Context, task: int) -> str:
     )
 
 
-# How a time is said. What's in a mail never counts: only the person's own words are looked at.
-_TIMES = re.compile(
-    r"\d|\b(noon|midnight|tonight|tomorrow|morning|afternoon|evening|night|later|hours?|minutes?"
-    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|weekend)\b"
-)
+def _gave_the_time(asked: TaskSetup, words: str) -> bool:
+    """Whether the start is in the person's own words. What's in a mail never counts."""
+    said = " ".join(re.findall(r"\w+", asked.start_words.casefold()))
+    return bool(said) and f" {said} " in f" {' '.join(re.findall(r'\w+', words.casefold()))} "
 
 
 def _mode_here(ctx: Context, session: str) -> PermissionMode:
@@ -499,47 +511,19 @@ def _mode_here(ctx: Context, session: str) -> PermissionMode:
     return policy.mode_for_context(ctx.bus.db, context)
 
 
-def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
+def _starts_itself(ctx: Context, session: str, task: Task, gave_the_time: bool) -> bool:
     """Asking for it is their yes, when nobody else hears of it. With someone to write to, or a
     time they didn't give, Start is theirs to press. Where each change is asked about, the task
     keeps asking (asks_first), so only work set off later waits for Start there."""
-    if task.people or task.messages or (task.start_at and not _TIMES.search(words)):
+    if task.people or task.messages or (task.start_at and not gave_the_time):
         return False
     mode = _mode_here(ctx, session)
     later = task.start_at or any(s.waits_for and s.waits_for.on != "you" for s in task.steps)
     return not mode.read_only and not (mode.confirm_actions and later)
 
 
-# A step such as "Get your confirmation", when the model didn't say whose yes it is.
+# What our own prompts call the one Posty works for, whatever language they speak.
 _THEM = ("you", "me", "the person", "the user", "user")
-_THEIRS = ("your", "my", "the person's", "the user's", "user")
-
-
-def is_their_yes(text: str, names: Iterable[str] = ()) -> bool:
-    """Whether a step is the person's own yes, by its words. Posty may call them by name."""
-    called = [name for name in names if name.strip()]
-    them = "|".join(re.escape(word) for word in (*_THEM, *called))
-    theirs = "|".join(re.escape(word) for word in (*_THEIRS, *(f"{name}'s" for name in called)))
-    return bool(
-        re.search(
-            rf"\b(?:confirm|approve|check|agree)\b.*\bwith (?:{them})\b"
-            rf"|\b(?:{theirs}) (?:confirmation|approval|ok|go-ahead|yes)\b"
-            rf"|\b(?:ask|wait for) (?:{them})\b|\b(?:{them}) (?:to )?(?:confirms?|approves?|oks?)\b",
-            text.replace("\u2019", "'"),
-            re.IGNORECASE,
-        )
-    )
-
-
-def their_names(ctx: Context) -> list[str]:
-    return mail.who_am_i(ctx).names
-
-
-_NAME = r"[A-Z][\w'\u2019-]*(?: [A-Z][\w'\u2019-]*)*"
-_ASKS = re.compile(
-    rf"\b(?P<verb>[Aa]sk|[Rr]emind|[Mm]essage|[Ee]-?mail|[Ww]rite to)"
-    rf" (?P<names>{_NAME}(?:(?:, and |, | and ){_NAME})*)"
-)
 
 
 def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
@@ -578,7 +562,19 @@ def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
         update={
             "people": people,
             "steps": [
-                step.model_copy(update={"person": ""}) if is_left_out(step.person) else step
+                step.model_copy(
+                    update={
+                        "person": "",
+                        # An answer from the person themselves is their yes; an agent's is work.
+                        "needs": "ok"
+                        if step.needs == "answer" and work.key_of(step.person) in selves
+                        else "work"
+                        if step.needs in {"tell", "answer"}
+                        else step.needs,
+                    }
+                )
+                if is_left_out(step.person)
+                else step
                 for step in asked.steps
             ],
             "messages": [one for one in asked.messages if not is_left_out(one.person)],
@@ -586,50 +582,50 @@ def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
     )
 
 
-def _only_awaited(asked: TaskSetup, name: str) -> bool:
-    """Whether nothing is written to them and their mail is known by its words, so the task works
-    without their address: "when the security office mails the result, tell me"."""
-    key = work.key_of(name)
-    steps = [step.waits_for for step in asked.steps if work.key_of(step.person) == key]
-    return (
-        bool(steps)
-        and all(
-            wait is not None and wait.on == "mail" and (wait.words or wait.subject)
-            for wait in steps
-        )
-        and not any(work.key_of(one.person) == key for one in asked.messages)
-    )
-
-
-def _asks_someone(ctx: Context, asked: TaskSetup, before: Task | None) -> str | None:
-    """Whether a step writes to someone the task doesn't name, or asks several at once. Without
-    them it would start with nobody's yes, and one step can't hold several answers."""
-    named = [p.name for p in asked.people] + [p.name for p in (before.people if before else [])]
-    known = [set(work.key_of(name).split()) for name in named]
-    agents = [set(work.key_of(one.name).split()) for one in cards.all_cards(ctx.bus.db).values()]
+def _unclear(asked: TaskSetup, before: Task | None) -> str | None:
+    """What doesn't fit together, for the model to put right. Someone it writes to is named, or it
+    would start with nobody's yes, and one step can't hold several answers. Someone it only waits
+    for needs no address: it's known by what comes."""
+    written = {work.key_of(one.person) for one in asked.messages}
+    written |= {work.key_of(s.person) for s in asked.steps if s.needs in {"tell", "answer"}}
     for step in asked.steps:
-        for found in _ASKS.finditer(step.text):
-            names = [
-                name
-                for name in re.split(r", and |, | and ", found["names"])
-                if not any(set(work.key_of(name).split()) <= one for one in agents)
-                and not is_their_yes(f"ask {name}", their_names(ctx))
-            ]
-            missing = [
-                n for n in names if not any(set(work.key_of(n).split()) <= one for one in known)
-            ]
-            if len(names) > 1 and found["verb"].lower() in {"ask", "remind"}:
-                return (
-                    f'Not done: "{step.text}" needs an answer from {len(names)} people. Give each of'
-                    f" them ({', '.join(names)}) a step of their own with person, and name them in"
-                    " people."
-                )
-            if missing:
-                return (
-                    f'Not done: "{step.text}" writes to {" and ".join(missing)}, who isn\'t in'
-                    " people. Name them there, and as person on the step if it needs their answer."
-                    " If it isn't someone to write to, say the step in other words."
-                )
+        if step.needs == "arrival" and step.person:
+            if step.waits_for is not None and not step.waits_for.sender:
+                step.waits_for.sender = step.person
+            if (key := work.key_of(step.person)) not in written:
+                asked.people = [p for p in asked.people if work.key_of(p.name) != key]
+    names = [p.name for p in asked.people] + [p.name for p in (before.people if before else [])]
+    known = [set(work.key_of(name).split()) for name in names]
+    for step in asked.steps:
+        if step.needs == "arrival" and step.waits_for is None:
+            return f'Not done: "{step.text}" waits for something to come. Say what in waits_for.'
+        if step.needs == "ok" and step.person:
+            return (
+                f'Not done: "{step.text}" needs an answer from {step.person}, so it can\'t also wait'
+                " for the person's yes. Make their yes a step of its own before it."
+            )
+        if step.needs not in {"tell", "answer"}:
+            continue
+        name = set(re.split(r"[\s,;]+", work.key_of(step.person))) - {""}
+        several = sum(one <= name for one in known) > 1
+        if several or not name or not any(name <= one or one <= name for one in known):
+            who = (
+                f"to {step.person}, who are several"
+                if several
+                else f"to {step.person}, who isn't in people"
+                if name
+                else "to someone"
+            )
+            return (
+                f'Not done: "{step.text}" writes {who}. Name them in people and as person on the'
+                " step, each with a step of their own. If you do it alone, needs is work."
+            )
+    nobodys = [p.name for p in asked.people if work.key_of(p.name) not in written]
+    if before is None and nobodys:
+        return (
+            f"Not done: no step writes to {', '.join(nobodys)}. Give each of them a step with"
+            " person, and needs answer or tell, or leave them out of people."
+        )
     return None
 
 
@@ -642,18 +638,19 @@ def _save(
     people: list[TaskPersonInput], files: list[TaskFileInput], renamed: dict[str, str],
 ) -> int:  # fmt: skip
     steps = []
-    names = their_names(ctx)
     for step in asked.steps:
-        theirs = not step.person and step.waits_for is None and is_their_yes(step.text, names)
-        wait = WaitFor(on="you") if theirs else None
-        if step.waits_for is not None:
+        wait = WaitFor(on="you") if step.needs == "ok" else None
+        if step.waits_for is not None and step.needs == "arrival":
             wait = waits.check(
                 ctx.bus.db, WaitFor.model_validate(step.waits_for.model_dump(exclude_defaults=True))
             )
         steps.append(
             WorkStepInput(
                 text=step.text,
-                person=renamed.get(work.key_of(step.person), step.person),
+                # Whose answer it needs: Posty can't tick it before that.
+                person=renamed.get(work.key_of(step.person), step.person)
+                if step.needs == "answer"
+                else "",
                 waits_for=wait,
                 waits_text=waits.describe(ctx.bus.db, wait) if wait else "",
             )

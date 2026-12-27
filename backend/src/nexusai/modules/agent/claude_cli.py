@@ -32,6 +32,7 @@ from nexusai.modules.agent.providers import (
     ModelRateLimited,
     ModelRequest,
     ModelResponseInvalid,
+    ModelServerError,
     ModelUnavailable,
     ReplyReader,
     Usage,
@@ -210,7 +211,11 @@ class ClaudeCliProvider:
                     "Claude Code isn't signed in. The person signs in with Sign in on Claude's row"
                     " in Settings › Models (/settings?section=models)."
                 )
-            raise ModelUnavailable(f"Claude Code stopped (code {run.returncode}).")
+            # Refused (4xx), the same call is refused again. Anything else is its server or its
+            # connection, or Claude Code itself ended.
+            status = int(result.get("api_error_status") or 0)
+            failed = ModelUnavailable if 400 <= status < 500 else ModelServerError
+            raise failed(f"Claude Code stopped (code {run.returncode}).")
         text = result.get("result")
         if not wrote:
             # Nothing came in pieces: the whole answer is in the result.

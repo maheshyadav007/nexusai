@@ -45,6 +45,7 @@ from nexusai.modules.agent import (
     citations,
     context,
     delete_chat,
+    finish,
     first_look,
     found_answer,
     gateway,
@@ -60,7 +61,6 @@ from nexusai.modules.agent import (
     routines,
     skills,
     sources,
-    task_hold,
     task_runs,
     team,
     tools,
@@ -1418,28 +1418,26 @@ class SessionRuntime:
             or settings_effort(self.ctx, chosen)
             or ""
         )
-        # A message that asks for a task ends with the task set up, whatever the model remembers.
-        hold: Any = None
+        # A run doesn't end without what it owes, whatever the model remembers.
+        owes: Any = None
+        has = {tool.name for tool in built}
         if routine is not None:
-            hold = task_hold.HoldReport(lambda: routines.unreported(self.db, session))
-        elif (
-            keeps
-            and origin == PERSON
-            and turn is not None
-            and their_task is None
-            and any(tool.name == task_hold.SET_UP for tool in built)
-        ):
+            owes = finish.reported(lambda: routines.unreported(self.db, session))
+        elif origin == PERSON and turn is not None and not subagent:
 
             def is_me(to: str) -> bool:
                 found = cards.resolve(self.db, to)
                 return found is not None and found.id == agent
 
-            if task_hold.handed_over(self.ctx, session):
-                hold = task_hold.HoldTask(task_hold.always(), is_me)
-            elif task_hold.CHECKS:
-                hold = task_hold.HoldTask(
-                    task_hold.ask(self.ctx, session, turn["id"], turn["text"], chosen), is_me
-                )
+            # In a task's own chat the work is set up already.
+            sets_up = keeps and their_task is None and finish.SET_UP in has
+            remembers = finish.REMEMBER in has
+            if sets_up and finish.handed_over(self.ctx, session):
+                answer = finish.known(finish.Wants("TASK"))
+                owes = finish.asked_for(answer, is_me, sets_up=True, remembers=False)
+            elif finish.CHECKS and (sets_up or remembers):
+                answer = finish.ask(self.ctx, session, turn["id"], turn["text"], chosen)
+                owes = finish.asked_for(answer, is_me, sets_up=sets_up, remembers=remembers)
         model = GatewayChatModel(
             ctx=self.ctx,
             agent=agent,
@@ -1472,7 +1470,7 @@ class SessionRuntime:
                 tool_names=[tool.name for tool in built],
                 owners=tools.owners_of_withheld(self.db, engine),
                 keeps_findings=engine == "session",
-                hold=hold,
+                owes=owes,
             ),
             checkpointer=self.saver,
         )

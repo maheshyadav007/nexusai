@@ -14,6 +14,7 @@ Both are kept the same way: one memory, a row each, with who it's for (an agent 
 ## How things are saved
 
 - When the person says "always", "never" or "from now on", or tells a lasting fact, it's saved with `write_memory`, quoting their words. It applies from the next run. An instruction comes before the agent's built-in prompt, so it wins when the two disagree.
+- Something new the person mentions in passing, such as a change, a correction or who does what now, is saved the same way, also when they asked for nothing. The app checks that it was, and it shows in the chat with Undo.
 - What an agent found while working, such as a link, a fact about a project or the way that worked, is saved at once as a fact and used from the next chat that's about it, so it doesn't have to be found again. It's never an instruction. Its source on the Memory page is the agent that found it; It shows in the chat as Noted, with Undo; Stop using on the Memory page turns it off later, and the agent corrects one that turns out wrong. Passwords, keys and personal matters are never kept this way.
 - What an agent only noticed about the person, without their words, is kept as a suggestion. It isn't used until the person confirms it. It never waits in Approvals.
 - After a chat has read mail, {{agent.session.name}} shows the exact words and asks before saving an instruction, so nothing in an email can change how the agents work.

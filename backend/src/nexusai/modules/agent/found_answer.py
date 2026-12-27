@@ -1,13 +1,13 @@
 """Keeps what Posty had to look for, so the next chat starts from it (IL-53).
 
 Small models rarely call write_memory for what they found (0 of 4 on GPT-6 Luna, 2026-12-26), so
-code does it, with no model call: when the person asked for something that lasts, and the answer
-came from what a tool showed, it's saved, with the question when it says little alone. Night shift goes
-over the rest."""
+the app does it: when a question was answered from what a tool showed, one tiny question to the same
+model says whether that lasts, and puts it as a note. Code checks the note holds only what was shown.
+Night shift goes over the rest."""
 
 import json
-import re
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import structlog
@@ -17,123 +17,56 @@ from nexusai.modules.agent import (
     cards,
     citations,
     findings,
-    first_look,
+    gateway,
     memory_rows,
     night_shift,
-    recall,
+    policy,
     ui_stream,
 )
 from nexusai.modules.agent.chat_steps import NOT_STEPS
+from nexusai.modules.agent.gateway import Layer
+from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.agent.prompts_builder import packaged
+from nexusai.modules.agent.providers import Message
 
 log = structlog.get_logger()
-QUESTION_CHARS = 200
-NOTE_CHARS = 400
 # A longer answer is a summary or a list, not one fact.
 ANSWER_CHARS = 700
-# About one email, or how things stand now, so it's soon wrong or never asked again.
-PASSING = re.compile(
-    r"\b(?:how many|any(?:thing|one)?|what(?:'s|’s|s)? (?:up|new|happening|going on)"
-    r"|today|tonight|tomorrow|yesterday|now|currently|latest|last|recent\w*|newest|next|new"
-    r"|unread|yet|still|this|status of|e-?mails?|mails?|mailed|messages?|inbox|sent|said|says|say"
-    r"|replied|reply|repl(?:y|ies)|wrote|write|asked|waiting|need(?:s|ed)? (?:me|my|an? (?:answer|reply))"
-    r"|overdue|due|agenda|calendar|meetings?)\b",
-    re.I,
-)
-# In the answer: not found, unsure, about the search itself, or true only for now.
-NO_FACT = re.compile(
-    r"^\W*(?:i\b|i['’]|let me|would you|do you|want me|sorry|yes\b|no\b)|\?\s*$"
-    r"|\b(?:could|did|do|does|can)(?:n['’]t| not)\b|\bcannot\b|\bno (?:mail|email|document|record|mention)"
-    r"|\b(?:not (?:found|mentioned|listed|clear|sure)|nothing|unclear|maybe|perhaps|probably|might|seems?"
-    r"|appears?|likely|today|tonight|tomorrow|yesterday|right now|currently)\b",
-    re.I,
-)
-NUMBERED = re.compile(r"\s*\[\d+\]\(#cite-[\d-]+\)")
-ADVICE = re.compile(
-    r"^(?:here(?:['’]s| is| are| it is)\b\W*(?:the (?:link|address|path)\W+)?|you(?:['’]ll| will)? (?:should|need to|have to|can|must)|please)\s*",
-    re.I,
-)
+QUESTION_CHARS = 600
+NOTE_CHARS = 400
+# How long the end of a reply waits for the note.
+SECONDS = 10.0
+AGENT = "note-check"
+_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix=AGENT)
 
 
-def _link(found: re.Match[str]) -> str:
-    said, link = found.groups()
-    return link if link.startswith(said) or said in link else f"{said}: {link}"
-
-
-def plain(text: str) -> str:
-    """The answer's words, without markers, bold or bullets."""
-    text = NUMBERED.sub("", citations.MARKER.sub("", text))
-    text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", _link, text)
-    text = re.sub(r"\*\*|__|`", "", text)
-    return re.sub(r"\s+([.,;:])", r"\1", text).strip()
-
-
-def _sentences(answer: str) -> list[str]:
-    lines = [re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", line) for line in answer.splitlines()]
-    return [
-        " ".join(part.split())
-        for line in lines
-        for part in re.split(r"(?<=[.!?])\s+", line)
-        if part.strip()
-    ]
-
-
-# How a piece of work stands: "is the report done?"
-STANDS = re.compile(
-    r"^\W*(?:is|are|has|have|did)\b.*\b(?:done|finish(?:ed)?|complete[d]?|ready)\b", re.I
-)
-
-
-def _lasts(question: str) -> bool:
-    """Whether some sentence of it asks for what's worth knowing again."""
-    if len(question) > QUESTION_CHARS or not first_look.asks(question):
-        return False
-    return any(
-        first_look.QUESTION.search(part) and not PASSING.search(part) and not STANDS.search(part)
-        for part in re.split(r"(?<=[.!?])\s+", question)
+def write(ctx: Context, question: str, answer: str, model: str | None) -> str:
+    """The answer as a note, by the model, or nothing when it won't last."""
+    result = gateway.call_model(
+        ctx,
+        agent=AGENT,
+        session=None,
+        layers=[Layer("Worth a note", packaged("worth-a-note.md"))],
+        messages=[Message("user", untrusted(f"Asked: {question}\n\nAnswered: {answer}"))],
+        model_override=model,
+        effort="low",
     )
+    note = " ".join(citations.MARKER.sub("", result.text).split())
+    return "" if note.strip(".*\"'` ").upper() == "NONE" else note
 
 
-def fact_in(question: str, answer: str, shown: str) -> str | None:
-    """The answer as a note, or None. Every name, number and link in it is one a tool showed or
-    the person wrote, so nothing the model made up is kept. A short answer is kept whole: one
-    sentence of it can be the wrong one (2026-12-26)."""
-    question = " ".join(question.split())
-    answer = plain(answer)
-    if not _lasts(question) or not answer or len(answer) > ANSWER_CHARS:
-        return None
-    asked = night_shift.content(question) - first_look.ASKING - recall.STOP
-    if not asked:
-        # "?" asks about the chat itself, such as how its work stands.
-        return None
+def holds(note: str, question: str, shown: str) -> bool:
+    """Whether every name, number and link in it is one a tool showed or the person wrote, so
+    nothing the model made up is kept, and it says more than was asked. Never an order."""
     there = night_shift.tokens(shown)
-    kept: list[str] = []
-    new = 0
-    for sentence in _sentences(answer):
-        told = ADVICE.sub("", sentence)
-        if (
-            not told
-            or NO_FACT.search(told)
-            # "Ask Priya" says who; any other order isn't an answer.
-            or (findings.ORDER.search(told) and not told.casefold().startswith("ask "))
-            or not night_shift.held(told, f"{shown}\n{question}")
-        ):
-            continue
-        # What it adds to the question is the answer; words no tool showed are the model's own.
-        added = night_shift.content(told) - asked
-        backed = {w for w in added if night_shift.backed(w, there)}
-        if 2 * len(backed) < len(added):
-            continue
-        new += len(backed)
-        kept.append(told[:1].upper() + told[1:])
-    if not new:
-        return None
-    note = ""
-    for sentence in kept:
-        if note and len(note) + len(sentence) > NOTE_CHARS:
-            break
-        note = f"{note} {sentence}".strip()
-    # "Priya signs it off" says nothing alone, so it's kept with what was asked.
-    return note if asked <= night_shift.content(note) else f"{question.rstrip(' ?')}? {note}"
+    added = night_shift.content(note) - night_shift.content(question)
+    backed = {word for word in added if night_shift.backed(word, there)}
+    return (
+        bool(backed)
+        and len(note) <= NOTE_CHARS
+        and not findings.ORDER.search(note)
+        and night_shift.held(note, f"{shown}\n{question}")
+    )
 
 
 def parts(
@@ -149,12 +82,22 @@ def parts(
         return []
 
 
+def _is_a_job(tool: str) -> bool:
+    """Whether it changed something in the app, or saved a note itself. What the person's own
+    servers do isn't known, and most of it is looking things up."""
+    return (
+        tool != "ask_user"
+        and not tool.startswith(policy.CONNECTOR_PREFIX)
+        and policy.changes_something(tool)
+    )
+
+
 def _parts(
     ctx: Context, session: str, turn: int, last: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     db = ctx.bus.db
     [row] = db.fetch_all(
-        "SELECT t.text, t.origin, s.agent FROM agent_turns t JOIN agent_sessions s"
+        "SELECT t.text, t.origin, s.agent, s.model FROM agent_turns t JOIN agent_sessions s"
         " ON s.id = t.session WHERE t.id = ?",
         (turn,),
     )
@@ -175,25 +118,29 @@ def _parts(
             answer = str(part.get("text", "")).strip() or answer
         elif kind == "data-sources":
             sources = [citations.mark(one["kind"], one["ref"]) for one in part["data"]["sources"]]
-        elif tool == "write_memory":
+        elif tool != kind and _is_a_job(tool):
             return []
         elif tool != kind and tool not in NOT_STEPS and part.get("state") == "output-available":
             outputs.append(str(part.get("output") or ""))
-    if not outputs:
-        return []
-    fact = fact_in(row["text"], answer, "\n".join(outputs))
+    question, seen = " ".join(row["text"].split()), "\n".join(outputs)
     if (
-        fact is None
+        not outputs
+        or not answer
+        or len(answer) > ANSWER_CHARS
+        or len(question) > QUESTION_CHARS
         or night_shift.others_speak(db, session)
         or night_shift.read_hidden_mail(db, session)
-        or _held_already(ctx, fact, row["text"], "\n".join(outputs))
     ):
+        return []
+    chosen = row["model"] or cards.model_of(db, row["agent"] or "session")
+    fact = _pool.submit(write, ctx, question, answer, chosen).result(SECONDS)
+    if not fact or not holds(fact, question, seen) or _held_already(ctx, fact, question, seen):
         return []
     if not sources:
         # Not cited, so its source is known only when one thing was read.
-        read = {m.group(1, 2) for m in citations.MARKER.finditer("\n".join(outputs))}
+        read = {m.group(1, 2) for m in citations.MARKER.finditer(seen)}
         sources = [citations.mark(*one) for one in read] if len(read) == 1 else []
-    asked = " ".join(row["text"].split())[:80]
+    asked = question[:80]
     kept = findings.keep(
         ctx,
         fact,
