@@ -16,6 +16,10 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Work given to an agent has a short title, and a result links the mail and files it's from.
 
 **Fixed**
+- When the connection to the model drops before an answer has begun, Posty tries again by itself. If it still can't answer, the chat says so.
+- A longer job you give Posty is always set up as a task you can see. Sometimes it gave the job to itself instead, and no task showed.
+- A task that waits for a mail wakes on any mail from the person it waits for, or when the mail is worded another way. If it isn't the one, the task keeps waiting.
+- A routine that found the answer but didn't record it no longer counts as failed.
 - "When the security office mails the result, tell me": Posty no longer needs their address first. It asks only when it has to write to them.
 - Posty no longer asks you for your own mail address when it sets up a task that tells you something.
 - A task that ends with telling you something finishes with the answer, instead of looking for a way to write to you.

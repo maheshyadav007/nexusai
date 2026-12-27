@@ -1419,19 +1419,26 @@ class SessionRuntime:
             or ""
         )
         # A message that asks for a task ends with the task set up, whatever the model remembers.
-        hold = None
-        if (
+        hold: Any = None
+        if routine is not None:
+            hold = task_hold.HoldReport(lambda: routines.unreported(self.db, session))
+        elif (
             keeps
             and origin == PERSON
             and turn is not None
             and their_task is None
             and any(tool.name == task_hold.SET_UP for tool in built)
         ):
+
+            def is_me(to: str) -> bool:
+                found = cards.resolve(self.db, to)
+                return found is not None and found.id == agent
+
             if task_hold.handed_over(self.ctx, session):
-                hold = task_hold.HoldTask(task_hold.always())
+                hold = task_hold.HoldTask(task_hold.always(), is_me)
             elif task_hold.CHECKS:
                 hold = task_hold.HoldTask(
-                    task_hold.ask(self.ctx, session, turn["id"], turn["text"], chosen)
+                    task_hold.ask(self.ctx, session, turn["id"], turn["text"], chosen), is_me
                 )
         model = GatewayChatModel(
             ctx=self.ctx,

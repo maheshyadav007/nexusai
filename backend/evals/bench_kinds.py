@@ -467,6 +467,8 @@ def on_mail(text: str, other: tuple[str, str, str], mail: tuple[str, str, str], 
     """A routine on some mail: other mail doesn't start it, the right one does."""
 
     def play(world: World) -> None:
+        # "Use the addresses you find in my mail" sent it to another sender than the one they gave.
+        world.answer = "Exactly as I wrote it. Go ahead and set it up."
         made = _kept_routine(world, text)
         if made is None:
             return

@@ -37,6 +37,11 @@ class ChatGptServerError(ChatGptError):
     pass
 
 
+# The server took the request and then let go of it. Not a server that can't be reached, or one
+# that stays silent for the whole wait: trying those again only makes the person wait longer.
+DROPPED = (httpx.RemoteProtocolError, httpx.ReadError)
+
+
 @dataclass(frozen=True)
 class DeviceCode:
     device_auth_id: str
@@ -236,10 +241,13 @@ class ChatGptClient:
                     kind = event.get("type")
                     if kind in {"response.failed", "error"}:
                         detail = (event.get("response") or event).get("error") or {}
-                        raise ChatGptError(
+                        theirs = "server_error" in {detail.get("code"), detail.get("type")}
+                        raise (ChatGptServerError if theirs else ChatGptError)(
                             detail.get("message") or "ChatGPT couldn't answer. Try again."
                         )
                     yield event
+        except DROPPED as error:
+            raise ChatGptServerError("The connection to ChatGPT dropped. Try again.") from error
         except httpx.HTTPError as error:
             raise ChatGptError("The connection to ChatGPT dropped. Try again.") from error
 

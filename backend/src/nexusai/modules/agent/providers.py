@@ -14,6 +14,7 @@ from nexusai.kernel.config import Config
 from nexusai.kernel.module import Context
 from nexusai.modules.models import module as models
 from nexusai.modules.models.chatgpt import (
+    DROPPED,
     ChatGptError,
     ChatGptLimited,
     ChatGptServerError,
@@ -299,7 +300,8 @@ class ChatGptProvider:
         except ChatGptLimited as error:
             raise ModelRateLimited(str(error)) from error
         except ChatGptServerError as error:
-            raise ModelServerError(str(error)) from error
+            # Only a reply that hadn't begun is asked for again.
+            raise (ModelUnavailable if started else ModelServerError)(str(error)) from error
         except ChatGptError as error:
             if CONTEXT_EXCEEDED.search(str(error)):
                 raise ModelContextExceeded(CONTEXT_HELP) from error
@@ -575,6 +577,7 @@ class OpenAiCompatibleProvider:
                 for t in request.tools
             ]
         calls: dict[int, dict[str, str]] = {}
+        started = False
         started_in_thought = (self.base_url, request.model) in _THINKING_OPENED_BY_SERVER
         reader = ReplyReader(
             request.tools, bool(request.tools) and not self.supports_tools, started_in_thought
@@ -611,6 +614,7 @@ class OpenAiCompatibleProvider:
                     if not line.startswith("data:") or line.strip() == "data: [DONE]":
                         continue
                     event = json.loads(line[5:].strip())
+                    started = True
                     if event.get("usage"):
                         usage = event["usage"]
                         yield Usage(
@@ -636,6 +640,9 @@ class OpenAiCompatibleProvider:
                             slot["id"] = call.get("id") or slot["id"]
                             slot["name"] = function.get("name") or slot["name"]
                             slot["arguments"] += function.get("arguments") or ""
+        except DROPPED as error:
+            failed = ModelUnavailable if started else ModelServerError
+            raise failed("The connection to the model server dropped. Try again.") from error
         except httpx.HTTPError as error:
             raise ModelUnavailable("Couldn't reach the model server.") from error
         yield from reader.finish()
