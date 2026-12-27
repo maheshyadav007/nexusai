@@ -209,7 +209,11 @@ def _by_mail(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
         return f"Which {person.name}? {options}"
     if given:
         return f"Is {given} right for {person.name}? Nothing here confirms it"
-    return f"What is {person.name}'s mail address? No mail has it"
+    return _no_address(person.name)
+
+
+def _no_address(name: str) -> str:
+    return f"What is {name}'s mail address? No mail has it"
 
 
 def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> TaskPersonInput | str:
@@ -351,6 +355,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     ):
         return "Not done: give at least one step, and done_when as something you can check."
 
+    asked = _without_agents(ctx, asked)
     for step in asked.steps:
         if step.person and step.waits_for is not None and step.waits_for.on == "you":
             return (
@@ -358,7 +363,6 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 " for the person's yes. Leave out waits_for, or make their yes a step of its own"
                 " before it."
             )
-    asked = _without_agents(ctx, asked)
     unnamed = _asks_someone(ctx, asked, before)
     if unnamed:
         return unnamed
@@ -382,6 +386,11 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             found = _in_room(ctx, person, words, asked.thread_id)
         else:
             found = _by_mail(ctx, person, words, asked.thread_id)
+            if found == _no_address(person.name) and _only_awaited(asked, person.name):
+                for step in asked.steps:
+                    if work.key_of(step.person) == work.key_of(person.name):
+                        step.person = ""
+                continue
         if isinstance(found, str):
             questions.append(found)
         else:
@@ -532,31 +541,60 @@ _ASKS = re.compile(
 
 def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
     """An agent isn't someone to write to: a small model names it, and the person was then asked
-    for the Mail agent's address (2026-12-27). Its step stays, as work to do."""
+    for the Mail agent's address (2026-12-27). Nor is the person themself, unless something is
+    written to them: they were asked for their own. The step stays, as work to do."""
     agents = {
         work.key_of(name)
         for one in cards.all_cards(ctx.bus.db).values()
         for name in (one.name, one.at, one.handle)
     }
+    written = {work.key_of(one.person) for one in asked.messages}
+    me = mail.who_am_i(ctx)
+    # Their names may hold their teams too, which are others to write to: the first is their own.
+    names = [work.key_of(name) for name in me.names]
+    own = {name for name in names if set(name.split()) <= set(names[0].split())}
+    selves = own.union(map(work.key_of, _THEM)) - written
     people = [
         p
         for p in asked.people
-        if p.address or p.room is not None or work.key_of(p.name) not in agents
+        if p.room is not None
+        or not (
+            (not p.address and work.key_of(p.name) in agents)
+            or (
+                ("@" not in p.address or p.address.strip().lower() in me.addresses)
+                and work.key_of(p.name) in selves
+            )
+        )
     ]
-    kept = {work.key_of(p.name) for p in people}
+    left_out = (agents | selves) - {work.key_of(p.name) for p in people}
 
-    def is_agent(name: str) -> bool:
-        return work.key_of(name) in agents - kept
+    def is_left_out(name: str) -> bool:
+        return work.key_of(name) in left_out
 
     return asked.model_copy(
         update={
             "people": people,
             "steps": [
-                step.model_copy(update={"person": ""}) if is_agent(step.person) else step
+                step.model_copy(update={"person": ""}) if is_left_out(step.person) else step
                 for step in asked.steps
             ],
-            "messages": [one for one in asked.messages if not is_agent(one.person)],
+            "messages": [one for one in asked.messages if not is_left_out(one.person)],
         }
+    )
+
+
+def _only_awaited(asked: TaskSetup, name: str) -> bool:
+    """Whether nothing is written to them and their mail is known by its words, so the task works
+    without their address: "when the security office mails the result, tell me"."""
+    key = work.key_of(name)
+    steps = [step.waits_for for step in asked.steps if work.key_of(step.person) == key]
+    return (
+        bool(steps)
+        and all(
+            wait is not None and wait.on == "mail" and (wait.words or wait.subject)
+            for wait in steps
+        )
+        and not any(work.key_of(one.person) == key for one in asked.messages)
     )
 
 
