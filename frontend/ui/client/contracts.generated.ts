@@ -9364,8 +9364,8 @@ export interface ListSchedules {
   [k: string]: unknown;
 }
 /**
- * The one mail or room message a wake-up waits for, looked for with no model. Everything
- * given has to match.
+ * The one mail, room message or file a wake-up or a task's step waits for. Its room, folder,
+ * address and flags are facts that have to match. The rest describes it (wait_checks.py).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "WaitFor".

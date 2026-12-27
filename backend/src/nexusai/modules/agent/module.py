@@ -332,6 +332,7 @@ from nexusai.modules.agent import (
     tools,
     trace,
     triggers,
+    wait_checks,
     waits,
     wakeups,
 )
@@ -530,6 +531,7 @@ agent_module = Module(
         session_lines.MIGRATION,
         session_lines.QUESTIONS_MIGRATION,
         session_lines.ASKING_MIGRATION,
+        wait_checks.MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1124,30 +1126,28 @@ def learn_from_pst(event: AppEvent, ctx: Context) -> None:
 @agent_module.on("mail.*", "agent.custom_triggers")
 def custom_triggers(event: AppEvent, ctx: Context) -> None:
     if event.type in triggers.EVENT_CHOICES:
-        # Kept even while the app is starting or stopping: what it waited for comes once.
-        came = wakeups.came(ctx, event)
-        if _runtime:
-            came = task_runs.came(ctx, _runtime, event) or came
+        _came(event, ctx)
         if _triggers:
             _triggers.on_event(event)
-            if came:
-                _triggers.wake.set()
+
+
+def _came(event: AppEvent, ctx: Context) -> None:
+    """Mail, a message or a file, for whatever waits for it."""
+    came = _runtime is not None and task_runs.came(ctx, _runtime, event)
+    # Kept even while the app is starting or stopping: what it waited for comes once.
+    if (wait_checks.came(ctx, _runtime, event) or came) and _triggers:
+        _triggers.wake.set()
 
 
 @agent_module.on("message.received", "agent.message_waits")
 def message_waits(event: AppEvent, ctx: Context) -> None:
-    came = wakeups.came(ctx, event)
-    if _runtime:
-        came = task_runs.came(ctx, _runtime, event) or came
-    if came and _triggers:
-        _triggers.wake.set()
+    _came(event, ctx)
 
 
 @agent_module.on("documents.changed", "agent.file_waits")
 def file_waits(event: AppEvent, ctx: Context) -> None:
     """A file added or changed goes to the tasks that wait for one."""
-    if _runtime and task_runs.came(ctx, _runtime, event) and _triggers:
-        _triggers.wake.set()
+    _came(event, ctx)
 
 
 @agent_module.on("task.*", "agent.task_work")

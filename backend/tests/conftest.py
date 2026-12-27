@@ -11,7 +11,7 @@ from nexusai.api import app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config, load_config
 from nexusai.kernel.database import Database, connect_raw, key_pragma
-from nexusai.modules.agent import task_hold
+from nexusai.modules.agent import task_hold, wait_checks
 from nexusai.modules.semantic import downloader
 
 TEMPLATE_KEY = "0" * 64
@@ -88,6 +88,30 @@ def no_task_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """Whether a message is a task is one more question to the model for each message, which a
     script of replies doesn't expect. test_task_hold.py turns it on."""
     monkeypatch.setattr(task_hold, "CHECKS", False)
+
+
+@pytest.fixture(autouse=True)
+def arrivals_judged_by_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whether what came is what was waited for is a question to the model too, which a script of
+    replies doesn't expect. Here a word of the description settles it. test_wait_checks.py asks."""
+
+    def by_words(
+        ctx: object, waiting: list[wait_checks.Waiting], items: list[wait_checks.Item]
+    ) -> list[set[int] | None]:
+        return [
+            {
+                place
+                for place, one in enumerate(waiting)
+                if (not one.wait.sender or wait_checks._is_from(item, one.wait.sender))
+                and any(
+                    word in f"{item.title} {item.text}".casefold()
+                    for word in f"{one.wait.subject} {one.wait.words}".casefold().split()
+                )
+            }
+            for item in items
+        ]
+
+    monkeypatch.setattr(wait_checks, "judge", by_words)
 
 
 @pytest.fixture(autouse=True)

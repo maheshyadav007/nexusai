@@ -73,10 +73,9 @@ class _WaitsFor(BaseModel):
     sender: str = Field(default="", description="Who it comes from.")
     words: str = Field(
         default="",
-        description="Words in it, in the few ways it may be put (pen test, penetration test), or"
-        " in the file's name.",
+        description="What it is, in plain words, such as 'the result of the lift inspection'.",
     )
-    subject: str = Field(default="", description="Mail only.")
+    subject: str = Field(default="", description="Mail only, when they gave the subject itself.")
     room: int | None = Field(default=None, description="Message only.")
     folder: str = Field(default="", description="File only: the folder it lands in.")
 

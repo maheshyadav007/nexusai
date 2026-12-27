@@ -19,7 +19,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Fixed**
 - When the connection to the model drops before an answer has begun, Posty tries again by itself. If it still can't answer, the chat says so.
 - A longer job you give Posty is always set up as a task you can see. Sometimes it gave the job to itself instead, and no task showed.
-- A task that waits for a mail wakes on any mail from the person it waits for, or when the mail is worded another way. If it isn't the one, the task keeps waiting.
+- When Posty waits for something, a mail, a message in a room or a file, it understands what it's waiting for instead of matching words. The mail can come from another address, in other words or another language. If the model can't be reached, what came is looked at later, so nothing is missed.
+- A step that waits is ticked only when what it waits for has come, or when you say so. Before, Posty could look, find nothing, and tick it anyway, and the task never came back.
 - A message you send at the very moment other work begins in that chat waits its turn. Now and then it was lost without a word.
 - When a task stops to ask before it changes something, its chat offers Answer, which opens what it asks. Before, Confirm there could tick another step and leave the task waiting.
 - A routine that found the answer but didn't record it no longer counts as failed.

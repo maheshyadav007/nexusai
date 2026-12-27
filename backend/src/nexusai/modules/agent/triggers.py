@@ -28,6 +28,7 @@ from nexusai.modules.agent import (
     scheduler,
     task_runs,
     team,
+    wait_checks,
     wakeups,
 )
 from nexusai.modules.agent.context import TurnRequest
@@ -128,6 +129,7 @@ class Triggers:
         self.night = night_shift.NightShift(
             ctx, model_ready=self._model_ready, hold=self.hold_for_model, settle=self._night_settled
         )
+        self.arrivals = wait_checks.Checker(ctx, runtime, self.wake.set)
 
     def start(self) -> None:
         mail_agent.ensure_session(self.ctx)
@@ -144,6 +146,7 @@ class Triggers:
         self.wake.set()
         self.thread.join(timeout=10)
         self.night.stop()
+        self.arrivals.stop()
         self.runtime.on_turn_end = None
         self.runtime.on_hold = None
 
@@ -258,7 +261,7 @@ class Triggers:
             timeout = (
                 self.config.triage_retry_seconds if self.waiting_for_model else TASK_CHECK_SECONDS
             )
-            self.wake.wait(timeout)
+            self.wake.wait(self.arrivals.look_within(timeout))
             self.wake.clear()
             if self.stopping.is_set():
                 return
@@ -271,6 +274,7 @@ class Triggers:
 
     def tick(self) -> None:
         with self.lock:
+            self.arrivals.start()
             self._start_mail()
             self._start_rooms()
             self._start_pending_digests()
