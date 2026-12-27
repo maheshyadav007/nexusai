@@ -182,7 +182,7 @@ test("SH-11 left bar: one row height with Today two rows tall, icons and words i
 });
 
 test("SH-12 one frame: every page starts with the same header row, beside the sidebar's button, Back, Forward and search", async ({ page }) => {
-  const pages = ["/today", "/matters", "/documents", "/messages", "/mail/all", "/mail/drafts", "/agent/sessions", "/agent/memory", "/agents", "/planner", "/agent/schedules", "/addons", "/search"];
+  const pages = ["/matters", "/documents", "/messages", "/mail/all", "/mail/drafts", "/agent/sessions", "/agent/memory", "/agents", "/planner", "/agent/schedules", "/addons", "/search"];
   const rows: { path: string; top: number; height: number; name: number; size: string }[] = [];
   for (const path of pages) {
     await page.goto(path);
@@ -193,7 +193,7 @@ test("SH-12 one frame: every page starts with the same header row, beside the si
   for (const part of ["top", "height", "name", "size"] as const) expect(new Set(rows.map((row) => row[part])).size, `${part}: ${JSON.stringify(rows)}`).toBe(1);
   // What scrolls starts under the header, so its scrollbar does too, and the header stays.
   await page.setViewportSize({ width: 1280, height: 420 });
-  for (const path of ["/planner", "/agent/schedules", "/documents", "/today"]) {
+  for (const path of ["/planner", "/agent/schedules", "/documents"]) {
     await page.goto(path);
     const body = page.locator("[data-page-body]").first();
     await expect(body, path).toBeVisible();
@@ -202,6 +202,10 @@ test("SH-12 one frame: every page starts with the same header row, beside the si
     expect(await page.locator("#main").evaluate((main) => main.scrollHeight - main.clientHeight), `${path}: only the part under the header scrolls`).toBe(0);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Today has no header row: its greeting is the page's name, and the left bar says Today.
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1, name: /^Good / })).toBeVisible();
+  await expect(page.getByTestId("page-bar")).toHaveCount(0);
   // The app's name alone in the bar; under it the sidebar's button, Back, Forward, and search at the right.
   // Slid in for a look, the sidebar brings its own set over the page's.
   const button = (name: string) => page.getByRole("button", { name, exact: true }).last();

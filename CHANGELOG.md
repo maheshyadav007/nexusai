@@ -10,6 +10,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - In Integrations, Uses NexusAI is now called Front desk. Agents you already connected keep working.
 - An agent's setup is always there to copy, on its page and its row, for stdio or Streamable HTTP. Before, it was shown once. For an agent connected earlier, it appears after that agent is next used.
+- Today starts with its greeting: the row that only said "Today" is gone. The page uses the window's width, also between the sidebar and the chat. A thin line stands between Your day and Posty's day, and both read the same way: the name first, the time at the end.
 
 ## 2026-12-27
 
