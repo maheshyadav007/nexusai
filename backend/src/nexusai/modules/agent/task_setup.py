@@ -355,6 +355,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     ):
         return "Not done: give at least one step, and done_when as something you can check."
 
+    asked = _without_agents(ctx, asked)
     for step in asked.steps:
         if step.person and step.waits_for is not None and step.waits_for.on == "you":
             return (
@@ -362,7 +363,6 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 " for the person's yes. Leave out waits_for, or make their yes a step of its own"
                 " before it."
             )
-    asked = _without_agents(ctx, asked)
     unnamed = _asks_someone(ctx, asked, before)
     if unnamed:
         return unnamed
@@ -541,16 +541,21 @@ def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
         for name in (one.name, one.at, one.handle)
     }
     written = {work.key_of(one.person) for one in asked.messages}
+    me = mail.who_am_i(ctx)
     # Their names may hold their teams too, which are others to write to: the first is their own.
-    names = [work.key_of(name) for name in their_names(ctx)]
-    selves = {name for name in names if set(name.split()) <= set(names[0].split())} - written
+    names = [work.key_of(name) for name in me.names]
+    own = {name for name in names if set(name.split()) <= set(names[0].split())}
+    selves = own.union(map(work.key_of, _THEM)) - written
     people = [
         p
         for p in asked.people
         if p.room is not None
         or not (
             (not p.address and work.key_of(p.name) in agents)
-            or ("@" not in p.address and work.key_of(p.name) in selves)
+            or (
+                ("@" not in p.address or p.address.strip().lower() in me.addresses)
+                and work.key_of(p.name) in selves
+            )
         )
     ]
     left_out = (agents | selves) - {work.key_of(p.name) for p in people}
