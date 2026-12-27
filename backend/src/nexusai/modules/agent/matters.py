@@ -960,7 +960,12 @@ def _open_again(ctx: Context, matter: int, kind: str) -> None:
     conversations.set_items(ctx, rest, closed=False)
     with ctx.bus.unit_of_work() as work:
         _event(work.tx, matter, "reopened", "Opened again", by="person")
-        work.emit("matters.changed", {"matter": matter}, source="agent", trace_id=ctx.trace_id)
+        work.emit(
+            "matters.changed",
+            {"matter": matter, "what": "reopened"},
+            source="agent",
+            trace_id=ctx.trace_id,
+        )
 
 
 def done(ctx: Context, matter: int) -> int:

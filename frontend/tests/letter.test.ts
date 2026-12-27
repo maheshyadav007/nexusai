@@ -27,6 +27,14 @@ describe("what needs you on Today", () => {
     expect(countOf(done, [])).toBe(0);
   });
 
+  it("doesn't count a brief that only says nothing is new, and counts a line about no matter", () => {
+    const only = needsOf({ sections: { lead: [{ text: "Nothing new since yesterday." }], new: [], open: [] }, matters: [], stopped: [], todos: [], now });
+    expect(only[0]).toMatchObject({ kind: "line", says: true });
+    expect(countOf(only, [])).toBe(0);
+    const more = needsOf({ sections: { lead: [{ text: "Check your accounts." }], new: [{ text: "Verify the sign-in.", matter: 9 }], open: [] }, matters: [], stopped: [], todos: [], now });
+    expect(countOf(more, [])).toBe(2);
+  });
+
   it("puts what setup still needs first, and counts only the steps the person can take", () => {
     const step = (id: string, action?: SetupStep["action"]) => ({ id, title: "start.model.title", detail: "", tone: "waiting", ...(action ? { action } : {}) }) as SetupStep;
     const needs = needsOf({ setup: [step("model", { label: "start.connect", href: "/settings" }), step("reading")], sections: null, matters, stopped: [stopped], todos: [], now });

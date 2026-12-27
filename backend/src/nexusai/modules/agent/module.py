@@ -243,6 +243,7 @@ from nexusai.contracts.agent import (
     TestGuardRules,
     ThreadRuns,
     ThreadSummary,
+    TickBriefLine,
     TodayThread,
     TodayView,
     ToolCatalog,
@@ -2474,6 +2475,15 @@ def react_to_brief(command: ReactToBrief, ctx: Context) -> BriefReacted:
         new={"comment": said, "memory": row.id},
     )
     return BriefReacted(comment=said, memory=row.id)
+
+
+@agent_module.command("brief.tick")
+def tick_brief_line(command: TickBriefLine, ctx: Context) -> AgentDone:
+    if not briefs.tick(ctx, command.artifact, command.text, command.done):
+        raise CommandError(
+            "brief.not_found", "That brief is no longer available. Reload and try again.", 404
+        )
+    return AgentDone()
 
 
 @agent_module.query("agents.registry")

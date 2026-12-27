@@ -8,10 +8,10 @@ import { isManagedSession, useSession, useSessions, useUnreadAnswers } from "@/u
 import { useAgentCards } from "@/ui/client/work";
 import { groupSessions } from "@/ui/features/sessions/sessionGroups";
 import { Icon } from "@/ui/icons";
-import { IconButton } from "@/ui/primitives/IconButton";
 import { StateMark } from "@/ui/primitives/StateMark";
 import { Mascot } from "@/ui/primitives/Mascot";
-import { Menu, type MenuItem } from "@/ui/primitives/Menu";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import type { MenuItem } from "@/ui/primitives/Menu";
 import { NewMark } from "@/ui/primitives/NewMark";
 import { Popover } from "@/ui/primitives/Popover";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
@@ -32,23 +32,12 @@ function Lead({ row }: { row: SessionRow }) {
   return <Icon name={row.pinned ? "roomPin" : "chat"} className="h-3 w-3 text-ink-faint" />;
 }
 
-// Gives way to the ⋯ while the row is pointed at, focused or its menu is open.
-const UNDER_MORE = "transition-opacity duration-fast group-focus-within:opacity-0 group-hover:opacity-0 group-data-[state=open]:opacity-0";
-
-/** A chat's line in the list, with its ⋯ at the end when there's something to do with it. */
+/** A chat's line in the list. What can be done with it is on right-click. */
 function Line({ row, current, menu, children }: { row: SessionRow; current: boolean; menu: RowMenu; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const items = menu(row);
-  const label = t("chatMenu.label", { title: row.title });
   return (
-    <li data-state={open ? "open" : "closed"} className={`group relative rounded-md transition-colors duration-fast hover:bg-selected focus-within:bg-selected data-[state=open]:bg-selected ${current ? "bg-surface-sunken" : ""}`}>
-      {children}
-      {items.length ? (
-        <span className="absolute inset-y-0 right-1 flex items-center opacity-0 transition-opacity duration-fast group-focus-within:opacity-100 group-hover:opacity-100 group-data-[state=open]:opacity-100">
-          <Menu label={label} items={items} onOpenChange={setOpen} trigger={<IconButton icon="more" label={label} tooltip={false} />} />
-        </span>
-      ) : null}
-    </li>
+    <ContextMenu items={menu(row)}>
+      <li className={`rounded-md transition-colors duration-fast hover:bg-selected focus-within:bg-selected data-[state=open]:bg-selected ${current ? "bg-surface-sunken" : ""}`}>{children}</li>
+    </ContextMenu>
   );
 }
 
@@ -62,11 +51,11 @@ function Row({ row, current, menu, onPick }: { row: SessionRow; current: boolean
         <span className="flex w-4 shrink-0 justify-center"><Lead row={row} /></span>
         <span className="min-w-0 flex-1 truncate text-ink-primary">{row.title}</span>
         {row.status === "waiting" ? (
-          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-waiting ${row.own ? UNDER_MORE : ""}`}><StateMark state="asks" />{t("switcher.yourAnswer")}</span>
+          <span className="flex shrink-0 items-center gap-2 text-sm text-agent-waiting"><StateMark state="asks" />{t("switcher.yourAnswer")}</span>
         ) : row.status === "running" || row.status === "queued" ? (
-          <span className={`flex shrink-0 items-center gap-2 text-sm text-agent-running ${row.own ? UNDER_MORE : ""}`}><StateMark state="working" />{t("sessions.status.running")}</span>
+          <span className="flex shrink-0 items-center gap-2 text-sm text-agent-running"><StateMark state="working" />{t("sessions.status.running")}</span>
         ) : (
-          <span className={`shrink-0 text-sm tabular-nums text-ink-muted ${row.own ? UNDER_MORE : ""}`}>{today ? time(row.updated) : day(row.updated)}</span>
+          <span className="shrink-0 text-sm tabular-nums text-ink-muted">{today ? time(row.updated) : day(row.updated)}</span>
         )}
       </Pressable>
     </Line>
@@ -83,7 +72,7 @@ function NewRow({ row, preview, current, menu, onPick }: { row: SessionRow; prev
           <span className="truncate font-medium text-ink-primary">{row.title}</span>
           {preview ? <span className="truncate text-sm text-ink-secondary">{preview}</span> : null}
         </span>
-        <span className={`flex h-5 items-center ${row.own ? UNDER_MORE : ""}`}><NewMark /></span>
+        <span className="flex h-5 items-center"><NewMark /></span>
       </Pressable>
     </Line>
   );

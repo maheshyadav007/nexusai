@@ -6,7 +6,7 @@ import type { BriefLine, MatterRow, SourceRef } from "@/ui/client/contracts.gene
 import { useTimeOnly } from "@/ui/client/format";
 import { useDismissChecklist } from "@/ui/client/onboarding";
 import { useWakeUpAction } from "@/ui/client/sessions";
-import { useMatterList, useMatterReopen, useMatterUndismiss, useRoutineSeen } from "@/ui/client/work";
+import { useMatterList, useMatterReopen, useMatterUndismiss, useRoutineSeen, useTickBriefLine } from "@/ui/client/work";
 import type { DayItem } from "@/ui/features/agent/routines/dayView";
 import { Markdown } from "@/ui/features/assistant/Markdown";
 import { fullHref, mailSource } from "@/ui/features/sources/kinds";
@@ -17,6 +17,7 @@ import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Reveal, Tick } from "@/ui/primitives/Motion";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { TextLink } from "@/ui/primitives/TextLink";
+import { useToast } from "@/ui/primitives/Toast";
 import { t, type StringKey } from "@/ui/strings";
 import { SetupRing, SORTING, useSetup, type SetupStep } from "../FinishSetup";
 import { useMatterActions } from "../matters/matterActions";
@@ -70,25 +71,44 @@ function Line({ title, done = false, testid, mark, items = [], onTick, onOpen, a
 
 const ACTION = "rounded-sm text-ink-muted no-underline hover:text-ink-primary hover:underline";
 
-function BriefRow({ line, row, sources }: { line: BriefLine; row: MatterRow | undefined; sources: SourceRef[] }) {
-  return row ? <MatterBriefRow line={line} row={row} sources={sources} /> : <PlainBriefRow line={line} sources={sources} />;
+interface BriefRowProps {
+  line: BriefLine;
+  says?: boolean | undefined;
+  /** The brief it's in, for a line with no matter to finish. */
+  artifact: number | null | undefined;
+  sources: SourceRef[];
 }
 
-function MatterBriefRow({ line, row, sources }: { line: BriefLine; row: MatterRow; sources: SourceRef[] }) {
-  return <PlainBriefRow line={line} row={row} items={useMatterActions(row)} sources={sources} />;
+function BriefRow({ row, ...rest }: BriefRowProps & { row: MatterRow | undefined }) {
+  return row ? <MatterBriefRow row={row} {...rest} /> : <PlainBriefRow {...rest} />;
 }
 
-function PlainBriefRow({ line, row, items = [], sources }: { line: BriefLine; row?: MatterRow; items?: readonly MenuItem[]; sources: SourceRef[] }) {
+function MatterBriefRow({ row, ...rest }: BriefRowProps & { row: MatterRow }) {
+  return <PlainBriefRow row={row} items={useMatterActions(row)} {...rest} />;
+}
+
+/** Every line can be ticked: with a matter it finishes that, open or not (mail that only informs leaves
+ *  nothing open in it), and without one the line itself is ticked off. */
+function PlainBriefRow({ line, says, artifact, row, items = [], sources }: BriefRowProps & { row?: MatterRow; items?: readonly MenuItem[] }) {
   const router = useRouter();
   const time = useTimeOnly();
   const finish = useMatterDoneWithUndo();
   const reopen = useMatterReopen();
   const undismiss = useMatterUndismiss();
+  const tickLine = useTickBriefLine();
+  const toast = useToast();
   const closed = CLOSED.has(line.mark ?? "");
   const { matter } = line;
   const title = row?.title ?? plainOf(line.text);
   const open = matter != null && !closed ? () => router.push(matterHref(matter)) : undefined;
-  const tick = matter == null ? undefined : closed ? () => (line.mark === "done" ? reopen : undismiss).mutate(matter) : row ? () => finish(row) : undefined;
+  const tickOff = (id: number, done: boolean) => tickLine.mutate({ artifact: id, text: line.text, done }, {
+    onSuccess: () => { if (done) toast({ title: t("matters.done.toast.none"), description: title, action: { label: t("matters.undo"), run: () => tickOff(id, false) } }); },
+    onError: (error) => toast({ title: error.message, tone: "danger" }),
+  });
+  const tick = says ? undefined
+    : matter == null ? (artifact == null ? undefined : () => tickOff(artifact, !closed))
+    : closed ? () => (line.mark === "done" ? reopen : undismiss).mutate(matter)
+    : () => finish(row ?? { id: matter, title });
   const asks = row?.action;
   // Reply starts the draft on its mail; the others are the matter's own page.
   const href = asks === "reply" && row?.action_thread ? `${fullHref(mailSource(row.action_thread))}?draft` : matterHref(matter);
@@ -142,7 +162,7 @@ function RoutineLine({ item, items, onOpen }: { item: DayItem; items: MenuItem[]
 
 /** What needs the person, one list with no heading: what's left of setup, the brief's lines and
  *  routines that stopped. To-dos are in Your day. The first few, and the rest in place under "more". */
-export function NeedsYou({ needs, sources, routineItems, onOpenRoutine }: { needs: readonly Need[]; sources: SourceRef[]; routineItems: (item: DayItem) => MenuItem[]; onOpenRoutine: (item: DayItem) => void }) {
+export function NeedsYou({ needs, artifact, sources, routineItems, onOpenRoutine }: { needs: readonly Need[]; artifact: number | null | undefined; sources: SourceRef[]; routineItems: (item: DayItem) => MenuItem[]; onOpenRoutine: (item: DayItem) => void }) {
   const matters = useMatterList(false).data?.matters ?? [];
   const [open, setOpen] = useState(false);
   const shown = useShown();
@@ -158,7 +178,7 @@ export function NeedsYou({ needs, sources, routineItems, onOpenRoutine }: { need
   const { first, rest, beyond } = planOf(live, shown, OPENED);
   const row = (need: Need) =>
     need.kind === "setup" ? <SetupLine key={need.key} step={need.step} />
-    : need.kind === "line" ? <BriefRow key={need.key} line={need.line} row={matters.find((matter) => matter.id === need.line.matter)} sources={sources} />
+    : need.kind === "line" ? <BriefRow key={need.key} line={need.line} says={need.says} artifact={artifact} row={matters.find((matter) => matter.id === need.line.matter)} sources={sources} />
     : need.kind === "routine" ? <RoutineLine key={need.key} item={need.item} items={routineItems(need.item)} onOpen={() => onOpenRoutine(need.item)} />
     : null;
   if (!live.length) return null;

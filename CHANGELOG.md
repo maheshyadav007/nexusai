@@ -15,6 +15,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A question asked inside a session comes back to the chat you started from, with its choices. Answer it in either place.
 - Work given to an agent has a short title, and a result links the mail and files it's from.
 - When you ask Posty for something and it gives part of it to another agent, that agent can also look in folders hidden from AI, as Posty can. The same goes for a task Posty does for you, until it's done. Mail sorting, routines and the night shift still leave them out.
+- The three dots are gone. Right-click a chat in the list for Pin, Rename and Delete. The same goes for an open mail's header, a matter's title, a model in Settings and the name of an agent that uses NexusAI. On the keyboard, Shift F10 opens the same menu.
 
 **Fixed**
 - When the connection to the model drops before an answer has begun, Posty tries again by itself. If it still can't answer, the chat says so.
@@ -37,6 +38,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - A finished task's answer comes with headings, lists and links.
 - A chat no longer mixes in work another chat asked for.
 - When matching mail is in a folder hidden from AI, an agent that can't read it says so.
+- Every line of Today's letter has its circle now. The first ones had none when they were about no matter, or about a mail that only tells you something. Tick any of them, and Undo puts it back.
 - When two emails arrive close together, the second no longer shows up to a minute late.
 - Posty no longer asks you for an agent's email address.
 - Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.

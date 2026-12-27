@@ -3,7 +3,7 @@
 import { newId } from "@/ui/client/browser";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { Importance, Draft, MessageView } from "@/ui/client/contracts.generated";
 import { useDateTime } from "@/ui/client/format";
@@ -26,6 +26,7 @@ import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t, tn } from "@/ui/strings";
 import { typing } from "@/ui/features/assistant/Shortcuts";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { Menu } from "@/ui/primitives/Menu";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import type { ThreadRow } from "@/ui/client/contracts.generated";
@@ -252,8 +253,9 @@ function MoveMenu({ row }: { row: ThreadRow }) {
   return <Menu label={t("mail.moveTo")} items={items} trigger={<IconButton icon="folder" label={t("mail.moveTo")} />} />;
 }
 
-/** The rare actions: always file this sender here, keep it from the AI, ask about it. */
-function MoreMenu({ row, sender, name }: { row: ThreadRow; sender: string; name: string }) {
+/** The rare actions, on right-click on the mail's header: always file this sender here, keep it from
+ *  the AI, ask about it. */
+function HeaderMenu({ row, sender, name, children }: { row: ThreadRow; sender: string; name: string; children: ReactNode }) {
   const categories = useCategories();
   const fileSender = useFileSender();
   const toast = useToast();
@@ -269,7 +271,7 @@ function MoreMenu({ row, sender, name }: { row: ThreadRow; sender: string; name:
       : { id: "always", label: t("mail.always", { sender: name, folder: "…" }), icon: "folderRule" as const, items: folders.map((item) => ({ id: `always-${item.name}`, label: item.name, onSelect: () => always(item.name) })) }] : []),
     ...actions.filter((item) => ["hide", "inbox", "not-about-me", "ask"].includes(item.id)),
   ];
-  return <Menu label={t("mail.moreActions")} items={items} trigger={<IconButton icon="more" label={t("mail.moreActions")} />} />;
+  return <ContextMenu items={items}>{children}</ContextMenu>;
 }
 
 /** Up and down to the conversations around this one in the list, also with k and j. */
@@ -378,6 +380,7 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
   const canRestore = messages.some((message) => message.folder === "archive" || message.folder === "trash") && !messages.some((message) => message.folder === "inbox");
   return (
     <div data-reading className="mx-auto flex max-w-reading animate-fade flex-col gap-4 px-5 pb-6 pt-2">
+      <HeaderMenu row={row} sender={messages[0]?.from_addr ?? ""} name={messages[0]?.from_name || messages[0]?.from_addr || ""}>
       <header className="group/meta flex flex-col gap-3">
         <div className="flex items-center gap-1">
           <span className="mail-back -ml-2"><IconButton icon="chevronLeft" label={t("mail.backToList")} onClick={() => router.push(folder)} /></span>
@@ -392,7 +395,6 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
           {canRestore ? <Button disabled={move.isPending} onClick={() => move.mutate({ id, to: "inbox" })}>{t("mail.restore")}</Button> : null}
           <IconButton icon="archive" label={t("mail.archive")} disabled={move.isPending} onClick={() => moveAway("archive")} />
           <IconButton icon="trash" label={t("mail.delete")} disabled={move.isPending} onClick={() => moveAway("trash")} />
-          <MoreMenu row={row} sender={messages[0]?.from_addr ?? ""} name={messages[0]?.from_name || messages[0]?.from_addr || ""} />
         </div>
         <h2 className="break-words text-xl font-medium text-ink-primary">{row.subject || t("mail.noSubject")}</h2>
         {/* Status and importance wait for the pointer, like a row's meta in the list. */}
@@ -405,6 +407,7 @@ export function ThreadScreen({ id, onLeave, folder: backTo, cited }: { id: numbe
         {row.why ? <WhyHere thread={id} reason={row.why} /> : null}
         <SummaryBlock id={id} pending={summarize.isPending} phase={summarize.phase} error={summarize.error?.message ?? null} retry={() => summarize.mutate(id)} />
       </header>
+      </HeaderMenu>
       <div className="flex flex-col">
         {messages.map((message, index) => (
           <MessageCard threadWhy={row.why} key={message.id} message={message} open={index === messages.length - 1} cited={message.id === cited} onReply={reply} onForward={forward} onOpenFile={(file) => { const files = readable(message); setViewing({ files, at: Math.max(0, files.findIndex((item) => item.index === file)) }); }} />

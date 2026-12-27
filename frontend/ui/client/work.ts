@@ -163,6 +163,7 @@ export const useSaveMailAgent = () => useCommand(["mail-agent"], (input: MailAge
 export const useKnowledge = () => useReady(["knowledge"], () => query("mailAgent.knowledge", {}));
 export const useReadMore = () => useCommand(["knowledge", "mail-agent", "cockpit"], (count: number) => command("mailAgent.readMore", { count }));
 export const useReactToBrief = () => useCommand(["today", "knowledge", "memory"], (input: { session: string; artifact?: number; comment: string }) => command("brief.react", input));
+export const useTickBriefLine = () => useCommand(["today"], (input: { artifact: number; text: string; done: boolean }) => command("brief.tick", input));
 export const useAgents = () => useReady(["agents"], () => query("agents.registry", {}));
 
 // Agent cards: who each agent is. Names come only from here, never from the code.

@@ -1874,6 +1874,18 @@ class ReactToBrief(BaseModel):
     comment: str = Field(min_length=1, max_length=2000)
 
 
+class TickBriefLine(BaseModel):
+    """A line of the brief that has no matter, ticked off on Today, or put back. One with a matter
+    follows the matter's own Done."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    artifact: int
+    # The line as Today shows it: its place changes as others come in above it.
+    text: str = Field(min_length=1, max_length=10_000)
+    done: bool
+
+
 class BriefReaction(BaseModel):
     day: str
     comment: str = ""

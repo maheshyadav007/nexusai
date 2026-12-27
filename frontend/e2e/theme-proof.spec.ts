@@ -152,7 +152,7 @@ test("ChatGPT connects, lists models, remembers the choice and answers a test", 
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 
-  await page.getByRole("button", { name: "More for ChatGPT" }).click();
+  await page.getByTestId("provider-chatgpt").getByTestId("provider-line").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Connect ChatGPT" })).toBeVisible();
 });

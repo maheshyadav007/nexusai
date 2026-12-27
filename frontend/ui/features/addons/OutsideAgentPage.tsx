@@ -14,7 +14,6 @@ import { Dialog } from "@/ui/primitives/Dialog";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { Menu } from "@/ui/primitives/Menu";
 import { Page, PageHeader } from "@/ui/primitives/Page";
 import { Popover } from "@/ui/primitives/Popover";
 import { Select, SelectButton } from "@/ui/primitives/Select";
@@ -97,14 +96,12 @@ export function OutsideAgentPage({ id }: { id: number }) {
   const all = categories.data?.categories ?? [];
   const access = accessOf(agent, all);
   const change = (next: Omit<UpdateMcpConnection, "id">) => update.mutate({ id, ...next }, { onError: failed });
-  const more = t("outside.more", { name: agent.name });
   return (
     <Page label={agent.name}>
-      <PageHeader title={agent.name} rename={{ label: t("outside.rename"), save: (name) => change({ name }) }} action={(
+      <PageHeader title={agent.name} menu={[{ id: "remove", label: t("outside.remove"), icon: "trash", danger: true, onSelect: () => setRemoving(true) }]} rename={{ label: t("outside.rename"), save: (name) => change({ name }) }} action={(
         <>
           <CopySetup agent={agent} primary />
           {agent.connected ? <Switch label={t("addons.switch", { name: agent.name })} hideLabel checked={agent.on} onChange={(on) => change({ on })} /> : null}
-          <Menu label={more} trigger={<IconButton icon="more" label={more} />} items={[{ id: "remove", label: t("outside.remove"), danger: true, onSelect: () => setRemoving(true) }]} />
         </>
       )} />
       <div className="flex flex-col gap-5">

@@ -26,7 +26,6 @@ export const ICONOIR = {
   pin: SidebarExpand,
   unpin: SidebarCollapse,
   repeat: Repeat,
-  more: MoreHoriz,
   thinking: LightBulb,
   copy: Copy,
   download: Download,

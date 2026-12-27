@@ -31,7 +31,7 @@ test("ST-2 accounts: mail account and model sign-in, each with status and Test",
   await page.goto("/settings?section=models");
   const claude = page.getByTestId("provider-claude-cli");
   for (const id of ["chatgpt", "claude-cli", "gemini"]) await expect(page.getByTestId(`provider-${id}`).getByText(/signed in|Not signed in|Signed in|Ready/i).first()).toBeVisible();
-  await claude.getByRole("button", { name: "More for Claude" }).click();
+  await claude.getByTestId("provider-line").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Send a test message" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Send test" }).click();
   await expect(page.getByTestId("model-reply")).not.toBeEmpty({ timeout: 30_000 });

@@ -72,7 +72,7 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
     </Pressable>
   ) : null;
   const line = (
-    <ContextMenu items={[{ id: "open", label: t("menu.open"), icon: "chat", onSelect: () => assistant.openSession(row.id) }, ...items(row)]}>
+    <ContextMenu items={items(row)}>
       <ListRow
         testid="session-row"
         state={row.status}

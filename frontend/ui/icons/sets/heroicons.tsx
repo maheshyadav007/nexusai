@@ -37,7 +37,6 @@ export const HEROICONS = {
   pin: ViewColumnsIcon,
   unpin: WindowIcon,
   repeat: ArrowPathIcon,
-  more: EllipsisHorizontalIcon,
   thinking: LightBulbIcon,
   copy: DocumentDuplicateIcon,
   download: ArrowDownTrayIcon,
