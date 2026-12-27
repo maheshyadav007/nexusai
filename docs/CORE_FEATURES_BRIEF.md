@@ -178,6 +178,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-44 ☑️ Short work for later is only a wake-up
 - PC-45 ☑️ What comes back from a session: under its title, curve turned round; several as one; the same after a reload
 - PC-46 ☑️ "Priya replied" in a task's chat; steps count the same everywhere
+- PC-47 ☑️ Triggers in a chat: yours on the right, every other in one kind of box on the left with what and when
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

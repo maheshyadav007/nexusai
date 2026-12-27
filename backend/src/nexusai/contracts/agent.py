@@ -1265,6 +1265,8 @@ class WakeUp(BaseModel):
     chat: str = ""
     # The task it's part of, and that task's name.
     task: int | None = None
+    # It's the one that starts that task.
+    starts_task: bool = False
     task_title: str = ""
 
 

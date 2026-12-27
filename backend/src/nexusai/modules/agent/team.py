@@ -1581,6 +1581,10 @@ def _close(
         # A file named by a relative path becomes its full path, so anyone can open it.
         folder = work_folder(ctx, session)
         evidence = [str(folder / item) if (folder / item).is_file() else item for item in evidence]
+        # [task:N] is one of the person's tasks. This work's own number would cite an unrelated one.
+        own = f"[task:{task}]"
+        cut = cut.replace(own, "").strip() or cut
+        evidence = [item for item in evidence if item.strip() not in {own, own[1:-1]}]
         is_untrusted = bool(
             db.fetch_all("SELECT 1 FROM agent_sessions WHERE id = ? AND untrusted = 1", (session,))
         )
@@ -1955,7 +1959,7 @@ def report_text(db: Database, row: Any) -> str:
     """What the assigner is told when it wakes for this task."""
     owner = cards.name(db, row["owner"])
     head = {
-        "reported": f"{owner} reported task {row['id']}. Check it against its done criteria with your own tools, then call team_close with verify or reject, and tell the person what matters.",
+        "reported": f"{owner} reported task {row['id']}. Check it against its done criteria with your own tools, then call team_close with verify or reject, and tell the person what matters: what was or wasn't done and what they can do next, without task numbers or how you checked it.",
         "input_required": f"{owner} asked a question on task {row['id']}. Answer it with team_message kind answer, or ask the person if only they know.",
         "blocked": f"Task {row['id']} given to {owner} is blocked: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Decide whether to retry it yourself, give it again, or tell the person. An answer without its part says which part is missing.",
         "failed": f"Task {row['id']} given to {owner} failed: {FAILURES.get(row['failure'] or '', row['failure'] or 'see the task')}. Tell the person which part is missing.",

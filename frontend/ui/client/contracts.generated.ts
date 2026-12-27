@@ -2835,6 +2835,7 @@ export type Error6 = string | null;
 export type Turn6 = number | null;
 export type Ran = string | null;
 export type Chat = string;
+export type StartsTask = boolean;
 export type TaskTitle = string;
 export type Wakeups = WakeUp[];
 export type Session12 = string | null;
@@ -9432,6 +9433,7 @@ export interface WakeUp {
   ran?: Ran;
   chat?: Chat;
   task?: number | null;
+  starts_task?: StartsTask;
   task_title?: TaskTitle;
   [k: string]: unknown;
 }

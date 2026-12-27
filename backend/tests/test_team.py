@@ -435,7 +435,12 @@ def test_a_report_citing_mail_never_sends_the_lead_back_to_do_the_work_again(
             ToolCall(
                 "r",
                 "team_close",
-                {"task": 1, "action": "report", "outcome": "Updated.", "evidence": ["mail:1"]},
+                {
+                    "task": 1,
+                    "action": "report",
+                    "outcome": "Updated. [task:1]",
+                    "evidence": ["[task:1]", "mail:1"],
+                },
             )
         ],
         [TextChunk("Reported.")],
@@ -454,6 +459,9 @@ def test_a_report_citing_mail_never_sends_the_lead_back_to_do_the_work_again(
         20,
     )
     assert any("[mail:1]" in t for t in script.told(lead()))
+    # The work's own number would cite whichever of the person's tasks has it (2026-12-27).
+    assert not any("[task:1]" in t for t in script.told(lead()))
+    assert task_row(1)["outcome"] == "Updated."
     assert len([1 for speaker, _ in script.requests if speaker == lead()]) == 4
     assert len(db.fetch_all("SELECT * FROM team_tasks")) == 1
 

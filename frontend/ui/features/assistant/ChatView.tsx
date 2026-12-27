@@ -20,7 +20,7 @@ import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
 import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
 import { useCompactSession, useSessionContext, usePrepared, useSessionLines, useSetContext } from "@/ui/client/work";
-import { Icon } from "@/ui/icons";
+import { Icon, type IconName } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
 import { MessageSources } from "./MessageSources";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -59,6 +59,7 @@ import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, is
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
 import { askAbout, NewLine, placeRoomMessages, type OpenAt, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
+import { Trigger } from "./Trigger";
 import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
 import { isWaiting, placeWakeUps } from "./placeWakeUps";
 import type { ShownMessage, TeamMessage, WakeUp } from "@/ui/client/contracts.generated";
@@ -73,13 +74,13 @@ const SETTLE_MS = 1500;
 // Written the way the person would say it, with a small line saying what really sent it.
 const tokensOf = (count: number) => (count >= 1000 ? `${Math.round(count / 1000)}K` : String(count));
 
-const ORIGIN_LABEL: Readonly<Record<string, StringKey>> = {
-  mail: "chat.origin.mail",
-  "mail-hourly": "chat.origin.hourly",
-  "mail-learn": "chat.origin.learn",
-  setup: "chat.origin.setup",
-  schedule: "chat.origin.schedule",
-  event: "chat.origin.event",
+const ORIGIN: Readonly<Record<string, readonly [IconName, StringKey]>> = {
+  mail: ["fromEmail", "chat.origin.mail"],
+  "mail-hourly": ["time", "chat.origin.hourly"],
+  "mail-learn": ["memory", "chat.origin.learn"],
+  setup: ["chat", "chat.origin.setup"],
+  schedule: ["schedules", "chat.origin.schedule"],
+  event: ["activity", "chat.origin.event"],
 };
 
 function ActionButton({ label, hint, pressed, disabled, onClick, children }: { label: string; hint?: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -169,7 +170,15 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
   const text = textOf(message);
   const { quote, rest } = splitQuote(text);
   const { origin, attached = [] } = factsOf(message);
-  const source = origin ? ORIGIN_LABEL[origin] : undefined;
+  const source = origin ? ORIGIN[origin] : undefined;
+  // Nobody typed it: what started it, like a wake-up or another agent.
+  if (source) {
+    return (
+      <Rise as="article" data-testid="user-message">
+        <Trigger mark={<Icon name={source[0]} className="h-4 w-4 shrink-0" />} cause={t(source[1])} time={timeOf(message)} items={[{ id: "copy", label: t("menu.copy"), icon: "copy", onSelect: () => void copyText(text) }]}>{text}</Trigger>
+      </Rise>
+    );
+  }
   return (
     <Rise as="article" data-testid="user-message" className={`group flex flex-col gap-1 ${side === "left" ? "items-start" : "items-end"}`}>
       {name ? <span className={`text-sm font-medium ${inkFor(name)}`}>{name}</span> : null}
@@ -180,7 +189,6 @@ function UserMessage({ message, onEdit, note, side = "right", name, extra, names
         {quote ? <blockquote className={`border-l-2 border-line-strong pl-3 text-ink-secondary ${rest ? "mb-2" : ""}`}>{quote}</blockquote> : null}
         {verifiedMentions ? inlineMentions(rest, verifiedMentions).map((part, at) => part.userId ? <mark key={at} data-mention-id={part.userId} title={part.userId} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text) : splitMentions(rest).map((part, at) => (part.mention ? <mark key={at} className="rounded-sm bg-chat-mention px-1 font-medium text-chat-mentionInk">{part.text}</mark> : part.text))}
       </div>
-      {source ? <p data-testid="message-origin" className="text-sm text-ink-muted">{t(source)}</p> : null}
       {note ? <p data-testid="message-note" className="flex items-center gap-1 text-sm text-ink-muted">{note}</p> : null}
       <div className={`flex items-center gap-1 transition-opacity duration-fast focus-within:opacity-100 group-hover:opacity-100 ${persistentTime ? "" : "opacity-0"}`}>
         <MessageTime value={timeOf(message)} />
@@ -426,7 +434,8 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const cardOf = useAgentCard();
   const giver = work && work.task.assigner !== "person" ? cardOf(work.task.assigner)?.name : undefined;
   const talk = useMemo(() => (work ? placeTalk(work.messages, messages.map((message) => ({ role: message.role, origin: factsOf(message).origin, time: timeOf(message), text: textOf(message) })), work.task.owner) : null), [work, messages]);
-  const said = (list: readonly TeamMessage[] | undefined) => (work ? (list ?? []).map((message) => <Said key={`said-${message.id}`} message={message} owner={work.task.owner} />) : null);
+  const lastSentBack = work?.messages.findLast((message) => message.kind === "reject")?.id;
+  const said = (list: readonly TeamMessage[] | undefined) => (work ? (list ?? []).map((message) => <Said key={`said-${message.id}`} message={message} owner={work.task.owner} closed={work.task.state === "rejected" && message.id === lastSentBack} />) : null);
   const asks = work?.task.state === "input_required";
   const format = useDateTime();
   const setModel = useSetSessionModel();
@@ -717,15 +726,10 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       <TaskCards tasks={tasks.after.get(index)} session={id} />
     </Fragment>
   );
-  // What set a task going stands as its own words say it: "Priya replied".
-  const pastTitle = (message: UIMessage) => {
-    const wakeup = allWakeUps?.find((one) => one.id === factsOf(message).wakeup);
-    return wakeup && wakeup.task == null ? wakeup.title : textOf(message);
-  };
   const chatRow = (message: UIMessage, index: number) =>
     // Work that came back: its session's line says so, not words nobody typed.
     factsOf(message).origin === "task-report" ? null : factsOf(message).wakeup ? (
-      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} title={pastTitle(message)} purpose={textOf(message)} />
+      markers.at.has(index) ? marker(markers.at.get(index)!, timeOf(message)) : <PastWakeUp time={timeOf(message)} wakeup={allWakeUps?.find((one) => one.id === factsOf(message).wakeup)} said={textOf(message)} />
     ) : factsOf(message).origin === "task" ? (
       // The task as it was given, or the news that started this run, from whoever said it.
       <Fragment key={message.id}>{said(talk?.at.get(index))}</Fragment>

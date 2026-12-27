@@ -6,16 +6,17 @@ import type { WakeUp } from "@/ui/client/contracts.generated";
 import { useWhen } from "@/ui/client/format";
 import { useWakeUpAction } from "@/ui/client/sessions";
 import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
-import { Icon } from "@/ui/icons";
+import { Icon, type IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { IconButton } from "@/ui/primitives/IconButton";
 import type { MenuItem } from "@/ui/primitives/Menu";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useToast } from "@/ui/primitives/Toast";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import { useAssistantIfAny } from "./AssistantProvider";
 import { isWaiting } from "./placeWakeUps";
+import { Trigger } from "./Trigger";
 
 function useAct() {
   const toast = useToast();
@@ -28,16 +29,45 @@ function useStart() {
   return (wakeup: WakeUp) => (wakeup.due ? when(wakeup.due) : (wakeup.waits_text ?? ""));
 }
 
-/** One light line after a small clock: its title and where it is. A click opens
+const ARRIVED = { mail: ["fromEmail", "trigger.mail"], message: ["chat", "trigger.message"], file: ["file", "trigger.file"], you: ["check", "trigger.taskOn"] } as const satisfies Record<string, readonly [IconName, StringKey]>;
+
+/** What set this run going: its time, what it waited for, or its task. `said` is the run's own words. */
+function causeOf(wakeup: WakeUp | undefined, ranAt: string | null, said: string): { icon: IconName; cause: string; about: string } {
+  if (!wakeup) return { icon: "time", cause: t("trigger.wakeup"), about: said };
+  if (wakeup.task != null) {
+    if (!said.startsWith(wakeup.purpose)) return { icon: "reply", cause: t("trigger.reply"), about: said };
+    return wakeup.starts_task ? { icon: "play", cause: t("trigger.taskStarted"), about: wakeup.task_title || wakeup.title } : { icon: "tasks", cause: t("trigger.taskOn"), about: wakeup.title };
+  }
+  const { waits_for: waits, due, title } = wakeup;
+  // With a time as well, whichever came first set it going.
+  if (waits && !(due && ranAt && new Date(ranAt) >= new Date(due))) return { icon: ARRIVED[waits.on][0], cause: t(ARRIVED[waits.on][1]), about: title };
+  return { icon: "time", cause: t("trigger.wakeup"), about: title };
+}
+
+/** One that ran, over what it did. A click opens what Posty told itself to do. */
+function Ran({ wakeup, ranAt, said, now, items = [], side, status }: { wakeup?: WakeUp | undefined; ranAt: string | null; said: string; now?: ReactNode; items?: readonly MenuItem[]; side?: ReactNode; status?: string }) {
+  const [open, setOpen] = useState(false);
+  const { icon, cause, about } = causeOf(wakeup, ranAt, said);
+  const more = wakeup?.task == null && said !== about;
+  return (
+    <div role="note" data-testid="wakeup-marker" data-status={status} className="flex flex-col items-start gap-2">
+      <Trigger mark={<Icon name={icon} className="h-4 w-4 shrink-0" />} cause={cause} time={ranAt} now={now} items={items} {...(more ? { open, onPress: () => setOpen(!open) } : {})}>{about}</Trigger>
+      {side}
+      {open && more ? <p data-testid="wakeup-open" className="whitespace-pre-wrap break-words px-3 text-md text-ink-secondary">{said}</p> : null}
+    </div>
+  );
+}
+
+/** One still to come: a light line after a small clock, with its title and where it is. A click opens
  *  what Posty told itself to do, with what can be done about it. */
-function Line({ up = false, title, purpose, now, error, side, action, status, items = [] }: { up?: boolean; title: string; purpose: string; now: ReactNode; error?: string | null; side?: ReactNode; action?: ReactNode; status?: string; items?: readonly MenuItem[] }) {
+function Line({ title, purpose, now, error, side, action, status, items = [] }: { title: string; purpose: string; now: ReactNode; error?: string | null; side?: ReactNode; action?: ReactNode; status?: string; items?: readonly MenuItem[] }) {
   const [open, setOpen] = useState(false);
   const more = purpose !== title || Boolean(action);
   const row = "flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left";
   const line = (
     <>
       <Icon name="time" className="h-4 w-4 shrink-0 text-ink-faint" />
-      <span title={title} className={`min-w-0 truncate text-md ${up || status === "cancelled" ? "text-ink-secondary" : "text-ink-primary"}`}>{title}</span>
+      <span title={title} className={`min-w-0 truncate text-md ${status === "cancelled" ? "text-ink-secondary" : "text-ink-primary"}`}>{title}</span>
       <span data-testid="wakeup-now" className="flex shrink-0 items-center gap-1 text-sm tabular-nums text-ink-muted">{now}</span>
     </>
   );
@@ -60,7 +90,7 @@ function Line({ up = false, title, purpose, now, error, side, action, status, it
   );
 }
 
-/** A wake-up in its chat: what it's for, when, and what can be done about it. `ranAt` is when its
+/** A wake-up in its chat, a line until it runs and then the box over its run: what it's for, when, and what can be done about it. `ranAt` is when its
  *  run started, once it has one here; `asks` is that run waiting for the person's answer or OK.
  *  `onHidden` hears whether a waiting one is out of view. */
 export function WakeUpMarker({ wakeup, agent, ranAt, asks, onHidden }: { wakeup: WakeUp; agent: string; ranAt?: string | null; asks: boolean; onHidden: (id: number, hidden: boolean) => void }) {
@@ -94,25 +124,22 @@ export function WakeUpMarker({ wakeup, agent, ranAt, asks, onHidden }: { wakeup:
   else if (waiting) now = due ? t("wakeup.starts", { when: start }) : t("task.next.until", { what: waits ?? "" });
   else if (missed) now = <span className="font-medium text-status-warning">{t(status === "missed" ? "wakeup.missed" : "wakeup.failed")}{start ? ` · ${start}` : ""}</span>;
   else if (status === "cancelled") now = t("wakeup.cancelled");
-  else if (status === "running") now = asks ? <span className="text-agent-waiting">{t("work.asks", { agent })}</span> : t("work.working");
-  else {
-    const ran = ranAt ?? due;
-    now = <>{wakeup.late && ranAt && due ? t("wakeup.ranLate", { time: when(ranAt, due) }) : ran ? when(ran) : null}<Icon name="check" className="h-3 w-3" /><span className="sr-only">{t("work.finished")}</span></>;
-  }
+  else if (status === "running" && asks) now = <span className="text-agent-waiting">{t("work.asks", { agent })}</span>;
+  else if (wakeup.late && ranAt && due) now = t("wakeup.ranLate", { time: when(ranAt, due) });
   const menu = undoable ? [{ id: "undo", label: t("wakeup.undo"), icon: "retry" as const, onSelect: () => act("undo", id) }] : items({ wakeup }).filter((item) => inApp || item.id !== "edit");
+  const again = missed ? press("runNow", t("wakeup.runNow")) : null;
+  if (ranAt || status === "running" || status === "done") return <div>{dialogs}<Ran wakeup={wakeup} ranAt={ranAt ?? wakeup.ran ?? due} said={purpose} now={now} items={menu} side={again} status={status} /></div>;
   return (
     <div ref={place}>
       {dialogs}
-      {/* With a run here, that run's own answer says what went wrong. */}
-      <Line up={status === "running" || status === "done"} title={title} purpose={purpose} now={now} status={status} items={menu} error={ranAt ? null : wakeup.error} side={missed ? press("runNow", t("wakeup.runNow")) : null} action={waiting ? press("cancel", t("wakeup.cancel")) : undoable ? press("undo", t("wakeup.undo")) : null} />
+      <Line title={title} purpose={purpose} now={now} status={status} items={menu} error={wakeup.error} side={again} action={waiting ? press("cancel", t("wakeup.cancel")) : undoable ? press("undo", t("wakeup.undo")) : null} />
     </div>
   );
 }
 
-/** A run whose wake-up has moved on to a later run, or isn't loaded yet. */
-export function PastWakeUp({ time, title, purpose }: { time: string | null; title: string; purpose: string }) {
-  const when = useWhen();
-  return <Line up title={title} purpose={purpose} now={time ? when(time) : ""} />;
+/** A run whose wake-up has moved on to a later run, is its task's, or isn't loaded yet. */
+export function PastWakeUp({ time, wakeup, said }: { time: string | null; wakeup: WakeUp | undefined; said: string }) {
+  return <Ran wakeup={wakeup} ranAt={time} said={said} />;
 }
 
 /** Everything this chat waits for, in one line above the box while a marker is out of view. */

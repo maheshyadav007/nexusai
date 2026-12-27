@@ -68,6 +68,7 @@ test("PC-12 Posty carries on in the same chat at the time set, once; late ones s
   await expect(ran).toHaveAttribute("data-status", "done");
   await expect(ran).toHaveCount(1);
   await expect(ran).not.toContainText("ran late");
+  await expect(ran.getByTestId("trigger-cause")).toHaveText(/^Wake-up · .*\d+:\d\d/);
   await expect(ran.getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("agent-message").last()).toContainText("Hello from gpt-best");
   await expect(page.getByTestId("user-message").filter({ hasText: onTime })).toHaveCount(1); // what was asked, not the wake-up

@@ -440,6 +440,7 @@ test("PC-46 A task's own chat says what set Posty going, and its steps count the
   await post(request, CONTROL, { subject: `Re: ${title}`, sender: `${priya.name} <${priya.address}>`, body: `It takes 45 to 60 working days. use tool update_plan ${JSON.stringify(plan)}` });
   // What came is a line of its own, with its time, above what Posty did about it.
   await expect(page.getByTestId("wakeup-marker").filter({ hasText: "Priya Nair replied" })).toContainText(/\d+:\d\d/, { timeout: 30_000 });
+  await expect(page.getByTestId("trigger-cause").filter({ hasText: "New reply" })).toHaveCount(1);
   await finished(page);
   await openSteps(page, "1/3");
   await expect(page.getByTestId("task-step").first()).toHaveAttribute("data-state", "done");
