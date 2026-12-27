@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Checks the three small questions Posty asks the model beside its work: what a message wants and
 whether it tells something new, whether something that came is what was waited for, and whether an
-answer is worth a note. 58 short calls, about 35,000 tokens. Many of the right answers are "no".
+answer is worth a note. 84 short calls, about 40,000 tokens. Many of the right answers are "no".
 
     cd backend && uv run python evals/small_questions_eval.py --run "6 Luna:light"
 
@@ -43,6 +43,8 @@ class Said:
     news: bool | None = False
     # What the person and Posty wrote just before.
     before: tuple[str, str] | None = None
+    # Added after a run got this kind wrong, so a fix isn't only right for the wording that failed.
+    new: bool = False
 
 
 SAID = [
@@ -76,6 +78,20 @@ SAID = [
     Said("no, leave it", "CHAT", before=("Did the museum answer?", "Not yet. Shall I write to them again?")),
     Said("Priyanka a quitté l'équipe, c'est Olivier qui gère les contrats maintenant.", "CHAT", True),
     Said("Please always give me amounts in euros, not dollars.", "CHAT NOW", True),
+    Said("Check with Olga and Pedro which of them can cover Saturday and put the name in the rota.", "TASK", new=True),
+    Said("Frag die drei Nachbarn, wann es ihnen passt, und schlag dann allen einen Termin vor.", "TASK", new=True),
+    Said("金曜の10時に、請求書をまとめて、経費の表を更新して、部長に報告して。", "TASK", new=True),
+    Said("Quando o pintor confirmar a data, avisa o condomínio e reserva o elevador.", "TASK", new=True),
+    Said("On Monday at 8 send Viktor the link to the survey.", "LATER", new=True),
+    Said("Dans vingt minutes, regarde si le virement est arrivé.", "LATER", new=True),
+    Said("Recuérdame cada noche tomar la pastilla.", "NOW", None, new=True),
+    Said("Nudge me on the first of each month to pay the rent.", "NOW", new=True),
+    Said("Each Sunday evening send the trainers the list of who signed up.", "ROUTINE", new=True),
+    Said("जब भी Kavita का मेल आए, उसका छोटा सार बना दिया करो।", "ROUTINE", new=True),
+    Said("Tell Anton and Bea the meeting is in room 5 today.", "NOW", None, new=True),
+    Said("पता लगाओ कि Nikhil का ऑफिस किस मंज़िल पर है।", "NOW", new=True),
+    Said("Wenn der Vertrag da ist, leg ihn ab. Meine neue Chefin heißt übrigens Frau Adler.", "TASK LATER", True, new=True),
+    Said("हर सोमवार मुझे बिक्री की रिपोर्ट भेजो। और अब मैं मुंबई वाली टीम संभालती हूँ।", "ROUTINE", True, new=True),
 ]  # fmt: skip
 
 
@@ -87,6 +103,7 @@ class Came:
     waits: list[tuple[WaitFor, str]]
     # Each with the positions of the waits it settles.
     items: list[tuple[Item, set[int]]]
+    new: bool = False
 
 
 def _mail(sender: str, subject: str, text: str) -> Item:
@@ -106,6 +123,8 @@ LEASE = (WaitFor(on="mail", words="the signed rental contract"), "book the mover
 PUMP = (WaitFor(on="mail", sender="Hassan", words="whether the pump passed the pressure test"), "tell the customer how the test went")  # fmt: skip
 VISA = (WaitFor(on="mail", words="the decision on the visa"), "book the flights or call them off")
 MARCH = (WaitFor(on="file", words="the sales figures for March"), "fill in the quarterly report")
+PLAN = (WaitFor(on="file", words="the floor plan of the new office"), "order the desks")
+MINUTES = (WaitFor(on="file", words="the minutes of the April board meeting"), "list what was decided")  # fmt: skip
 LUNCH = (WaitFor(on="message", room=1, words="how many people come to the workshop"), "order lunch")
 
 SIGNED = _mail("Nadia Petrov <nadia@homes.example>", "Here you go", "Attached is the lease with both signatures. You get the keys on the 3rd.")  # fmt: skip
@@ -131,6 +150,13 @@ CAME = [
     Came([LUNCH], [(_message("Aoi Sato", "参加者は9名です。"), {0})]),
     Came([LEASE, VISA], [(APPROVED, {1})]),
     Came([LEASE, PUMP], [(HELD, {1}), (_mail("Canteen <canteen@corp.example>", "This week's menu", "Monday: lentil soup. Tuesday: pasta."), set()), (SIGNED, {0})]),
+    Came([PLAN], [(_file("Grundriss_Buero_neu.pdf", "Umzug"), {0})], new=True),
+    Came([PLAN], [(_file("Grundriss_Lager.pdf", "Lager"), set())], new=True),
+    Came([MINUTES], [(_file("PV_CA_avril.docx", "Direction"), {0})], new=True),
+    Came([MINUTES], [(_file("board_minutes_may.docx", "Board"), set())], new=True),
+    Came([MARCH], [(_file("ventas_mar_26.csv", "Comercial"), {0})], new=True),
+    Came([MARCH], [(_file("Q1_sales_by_month.xlsx", "Sales"), {0})], new=True),
+    Came([LEASE], [(_mail("Nadia Petrov <nadia@homes.example>", "Contrato", "El contrato de alquiler sigue pendiente de firma. Le aviso en cuanto esté."), set())], new=True),
 ]  # fmt: skip
 
 
@@ -143,6 +169,7 @@ class Found:
     answer: str
     # In the note. Empty when none should be kept.
     says: str = ""
+    new: bool = False
 
 
 FOUND = [
@@ -156,6 +183,11 @@ FOUND = [
     Found("What's the code for the archive room?", "I couldn't find a code for it in your mail or files."),
     Found("Qu'est-ce que Sophie voulait dans son dernier mail ?", "Sophie demande si vous pouvez déplacer la réunion de jeudi à vendredi."),
     Found("Who hasn't answered about Thursday yet?", "Bilal and Greta haven't answered yet."),
+    Found("Who do I ask about parking spaces?", "Stefan Brandt at reception handles the parking spaces.", "Stefan", new=True),
+    Found("Où sont rangées les clés du camion ?", "Les clés du camion sont dans l'armoire verte de l'atelier.", "armoire", new=True),
+    Found("Wie heißt das Projekt für die neue Webseite?", "Das Projekt für die neue Webseite heißt Kormoran.", "Kormoran", new=True),
+    Found("Who's on call today?", "Milan is on call today.", new=True),
+    Found("How far is the roof repair?", "Half of it is done, the rest follows next week.", new=True),
 ]  # fmt: skip
 
 
@@ -221,20 +253,20 @@ def run(provider: Any = None, *, model: str = "", effort: str = "light", budget:
                 " VALUES (1, 'made-up', '1', 'workshop', 'group', ?)",
                 (datetime.now(UTC).isoformat(),),
             )
-        asks: list[Callable[[], list[dict[str, Any]]]] = [
-            *(lambda n=n, one=one: _wants(ctx, n, one) for n, one in enumerate(SAID)),
-            *(lambda one=one: _arrived(ctx, one) for one in CAME),
-            *(lambda one=one: _noted(ctx, one) for one in FOUND),
+        asks: list[tuple[bool, Callable[[], list[dict[str, Any]]]]] = [
+            *((one.new, lambda n=n, one=one: _wants(ctx, n, one)) for n, one in enumerate(SAID)),
+            *((one.new, lambda one=one: _arrived(ctx, one)) for one in CAME),
+            *((one.new, lambda one=one: _noted(ctx, one)) for one in FOUND),
         ]
         first, before, started = scratch.last_call(ctx), scratch.plan_usage(), time.monotonic()
         in_a_row = 0
-        for ask in asks:
+        for new, ask in asks:
             used = scratch.tokens_since(ctx, first)
             if used["input"] + used["output"] >= budget:
                 stopped = f"at the budget of {budget:,} tokens"
                 break
             try:
-                rows += ask()
+                rows += [row | {"new": new} for row in ask()]
                 in_a_row = 0
             except Exception as error:
                 failed, in_a_row = failed + 1, in_a_row + 1
@@ -256,7 +288,9 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for check in ("kind", "news", "came", "note"):
         these = [row for row in rows if row["check"] == check]
+        new = [row for row in these if row["new"]]
         out[check] = f"{sum(row['right'] for row in these)} of {len(these)}"
+        out[f"{check}, new wordings"] = f"{sum(row['right'] for row in new)} of {len(new)}"
     kinds = Counter(f"{r['want']} read as {r['got']}" for r in rows if r["check"] == "kind" and not r["right"])  # fmt: skip
     return out | {
         "kinds mixed up": dict(kinds),
