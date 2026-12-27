@@ -37,7 +37,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - When two emails arrive close together, the second no longer shows up to a minute late.
 - Posty no longer asks you for an agent's email address.
 - Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.
-- When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message, or when Posty is set to ask first.
+- When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message.
+- In Confirm actions, work that only looks things up and asks you starts at once too. Work that waits for a mail, a message, a file or a time still needs Start there. A task that started this way asks you before each change it makes.
 - A task is only done when it has something to show. If its last try failed, it says so instead of ending without an answer.
 - When the model sends a broken instruction, Posty asks it to send it again, instead of the whole answer failing.
 - Work given to another agent starts again by itself when the model was away for a moment.
