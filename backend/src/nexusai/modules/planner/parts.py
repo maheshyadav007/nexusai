@@ -61,6 +61,11 @@ START_MIGRATION = Migration(
     # When Posty begins. Every task from before has none: it began with Start.
     "ALTER TABLE tasks ADD COLUMN start_at TEXT;",
 )
+ASKS_MIGRATION = Migration(
+    "task_asks_first_001",
+    # Begun with no Start pressed where the person is asked before each change: it keeps asking.
+    "ALTER TABLE tasks ADD COLUMN asks_first INTEGER NOT NULL DEFAULT 0;",
+)
 CLOSED = ("done", "stopped")
 OPEN = "status NOT IN ('done', 'stopped')"
 # The tables that hold a task's parts, each row by its task.
