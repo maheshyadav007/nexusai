@@ -1450,6 +1450,14 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** masking works on text, so a picture could carry sensitive data out unmasked: what may be sent, and does it ask? Which other models come after Gemini? How long are pictures kept, and do old ones leave the context?
 **Done when:** Gemini answers about an attached picture; browser tasks that fail on text alone pass with a screenshot; a model that can't see works as before.
 
+## 91. Memory: what the benchmark shows, for later (2026-12-27)
+
+**What:** make Posty better at using what it was told and what it found before. The report: [`docs/MEMORY_FINDINGS.md`](MEMORY_FINDINGS.md).
+**Why:** memory is the weakest part of the benchmark: 1 of 3 train samples and 0 of 2 test samples passed. The person asked to note it and take it up later (2026-12-27).
+**Found:** with memory Posty knows what it was told 79% of the time, without it 17%. Of 21 misses on the train set, 8 are one question that needs search by meaning, which the benchmark switches off, and 4 are a change the person told it that wasn't saved (fix merged, not yet run on the train set).
+**Approach:** run the train memory samples again on the newest code (ask first, it spends allowance); give the benchmark search by meaning; trace the misses nobody has explained. Belongs with 80, 81 and 84.
+**Done when:** the train memory samples pass three times in a row, and nothing was changed because of the test set.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
