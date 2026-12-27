@@ -63,7 +63,7 @@ export function currentStep(task: Task): WorkStep | undefined {
 /** The step that's the person's own yes, once it's the one they're asked for. */
 export const yesStep = (task: Task): WorkStep | undefined => {
   const step = (task.steps ?? []).find((one) => one.state !== "done");
-  return task.needs && step?.waits_for?.on === "you" ? step : undefined;
+  return step?.waits_for?.on === "you" && step.text === task.needs ? step : undefined;
 };
 
 /** What's shown under each step: messages not sent yet, and those sent while it's still open. One

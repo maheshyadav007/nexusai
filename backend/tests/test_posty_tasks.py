@@ -524,6 +524,47 @@ def test_one_that_waits_for_a_mail_then_goes_on(
     wait(lambda: task(client, found["id"])["status"] == "done", "it to finish")
 
 
+@pytest.mark.parametrize(
+    "awaited",
+    [
+        {"sender": "Lab office", "words": "inspection findings", "subject": "final report"},
+        {"words": "lift inspection, inspection", "subject": "lift inspection results"},
+    ],
+)
+def test_a_step_waits_on_when_the_mail_wasnt_the_one(
+    client: TestClient, script: Posty, fake: FakeMail, awaited: dict[str, str]
+) -> None:
+    """The mail was worded another way, so the task never woke (GPT-6 Luna, 2026-12-27)."""
+    connect(client, fake)
+    title, woken = "Tell what the inspection found", []
+
+    def play(run: Run) -> list[Any]:
+        if "update_plan" in run.called:
+            return [script.call("save_checkpoint", summary="4 findings")]
+        woken.append(run.asked)
+        if "LIFT-4" in run.asked:
+            steps = [{"text": t, "state": "done"} for t, _ in run.steps]
+            return [script.call("update_plan", steps=steps)]
+        return [TextChunk("Not yet.")]
+
+    script.plays[title] = play
+    found = set_up(client, script, {
+        "title": title, "done_when": "The findings are told",
+        "steps": [{"text": "The mail", "waits_for": {"on": "mail", **awaited}}, {"text": "Tell it"}],
+    })  # fmt: skip
+    start(client, found["id"])
+    begun = len(woken)
+    lab = "Lab office <lab@example.com>"
+    fake.state.deliver(make_mail(subject="Lunch", sender="Mia <mia@example.com>", body="Noon?"))
+    fake.state.deliver(make_mail(subject="Inspection date", sender=lab, body="It is on Monday"))
+    wait(lambda: len(woken) == begun + 1 and idle(), "a look at the first")
+    assert "It is on Monday" in woken[-1] and task(client, found["id"])["status"] == "in_progress"
+    fake.state.deliver(make_mail(subject="Inspection: result", sender=lab, body="LIFT-4"))
+    wait(lambda: task(client, found["id"])["status"] == "done", "it to finish")
+    # Each mail once, and the lunch never.
+    assert len(woken) == begun + 2 and not any("Noon?" in asked for asked in woken)
+
+
 def test_three_at_once_and_each_answer_reaches_its_own(
     client: TestClient, script: Posty, fake: FakeMail
 ) -> None:

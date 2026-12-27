@@ -156,9 +156,25 @@ def test_a_claim_is_checked_and_a_run_without_one_fails(client: TestClient, scri
     assert (
         said_done["result"] == "failed" and "put nothing in draft to Ravi" in said_done["summary"]
     )
-    script.replies = [[TextChunk("All finished.")]]
+    script.replies = [[TextChunk("All finished.")], [TextChunk("It's all there.")]]
     silent = run_now(client, routine)
     assert silent["result"] == "failed" and "without reporting" in silent["summary"]
+
+
+def test_a_run_that_answers_without_reporting_is_asked_for_its_result_once(
+    client: TestClient, script: Script
+) -> None:
+    """Its answer was right and it counted as failed (GPT-6 Luna, 2026-12-27)."""
+    routine = make_routine(client, deliver_to="chat")
+    script.replies = [[TextChunk("Jin is blocked on the DBA.")], report("done", "Jin: the DBA.")]
+    run = run_now(client, routine)
+    assert (run["result"], run["summary"]) == ("done", "Jin: the DBA.")
+    asked = script.requests[-1]
+    assert asked.must == "report_run_result" and len(asked.tools) == 1
+    # Without an answer there's nothing to report.
+    before = len(script.requests)
+    script.replies = [[TextChunk("")]]
+    assert run_now(client, routine)["result"] == "failed" and len(script.requests) == before + 1
 
 
 def test_needs_you_is_told_once_per_problem_and_shows_until_seen(

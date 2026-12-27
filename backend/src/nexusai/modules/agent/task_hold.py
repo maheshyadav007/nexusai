@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import gateway
-from nexusai.modules.agent.context import TASK_HOLD, _starts_run, _tool_name
+from nexusai.modules.agent.context import TASK_HOLD, _starts_run, _text, _tool_name
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.prompts_builder import packaged
 from nexusai.modules.agent.providers import Message
@@ -146,9 +146,10 @@ def _asked_for(message: Any) -> bool:
 
 
 class HoldTask(AgentMiddleware):
-    def __init__(self, answer: Future[bool]) -> None:
+    def __init__(self, answer: Future[bool], is_me: Callable[[str], bool]) -> None:
         super().__init__()
         self.answer = answer
+        self.is_me = is_me
         self.held: list[str] = []
 
     def _is_task(self, seconds: float) -> bool:
@@ -208,7 +209,12 @@ class HoldTask(AgentMiddleware):
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call = request.tool_call
-        if call["name"] not in INSTEAD or _tried(_this_run(request.state["messages"])):
+        # Given to itself, the work ran in a chat nobody was told of and no task was set up
+        # (GPT-6 Luna, 2026-12-27).
+        to_itself = call["name"] == GIVE and self.is_me(str(call["args"].get("to", "")))
+        if not (call["name"] in INSTEAD or to_itself) or _tried(
+            _this_run(request.state["messages"])
+        ):
             return handler(request)
         # Those of one step are one try: the next step's go through.
         last = request.state["messages"][-1]
@@ -221,6 +227,41 @@ class HoldTask(AgentMiddleware):
             name=call["name"],
             tool_call_id=call["id"],
         )
+
+
+REPORT = "report_run_result"
+REPORT_NOW = (
+    "Your run isn't recorded yet. Call report_run_result now, with what you just wrote as summary:"
+    " done if the outcome is there, nothing_new, needs_you or failed if it isn't."
+)
+
+
+class HoldReport(AgentMiddleware):
+    """A routine's run that ends with an answer but doesn't report it goes back once to do so. It
+    had the right answer and counted as failed (GPT-6 Luna, 2026-12-27)."""
+
+    def __init__(self, unreported: Callable[[], bool]) -> None:
+        super().__init__()
+        self.unreported = unreported
+
+    @hook_config(can_jump_to=["model"])
+    def after_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
+        last = state["messages"][-1]
+        # With no answer there's nothing to report: that run failed.
+        if not isinstance(last, AIMessage) or last.tool_calls or not _text(last).strip():
+            return None
+        if any(_asked_for(m) for m in _this_run(state["messages"])) or not self.unreported():
+            return None
+        nudge = HumanMessage(content=REPORT_NOW, id=f"{TASK_HOLD}{uuid.uuid4().hex}")
+        return {"messages": [nudge], "jump_to": "model"}
+
+    def wrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        if not request.messages or not _asked_for(request.messages[-1]):
+            return handler(request)
+        only = [tool for tool in request.tools if _tool_name(tool) == REPORT]
+        return handler(request.override(tools=only, tool_choice=REPORT) if only else request)
 
 
 def _tried(run: list[Any]) -> list[str]:

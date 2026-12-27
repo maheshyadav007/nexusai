@@ -159,6 +159,22 @@ def mail_waited_for(
     )
 
 
+def mail_may_be_it(
+    db: Database, wait: WaitFor, event: str, payload: dict[str, Any], me: MailMe | None
+) -> bool:
+    """For a task's step, which waits on when it wasn't the one: rather a look too many than a mail
+    missed. Any mail from who it's from; with nobody named, any of the wordings, wherever they are.
+    "Penetration test results" as the subject missed "Pen test: result" (2026-12-27)."""
+    if wait.sender:
+        tries = [wait.model_copy(update={"subject": "", "words": ""})]
+    else:
+        named = [part.strip() for part in wait.subject.split(",") if part.strip()]
+        tries = [wait.model_copy(update={"subject": part, "words": ""}) for part in named]
+        if wait.words or not named:
+            tries.append(wait.model_copy(update={"subject": ""}))
+    return any(mail_waited_for(db, one, event, payload, me) for one in tries)
+
+
 def message_waited_for(db: Database, wait: WaitFor, message: Any) -> bool:
     if wait.on != "message" or wait.room != message["room"]:
         return False

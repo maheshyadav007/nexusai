@@ -365,6 +365,12 @@ def _open_tasks(db: Database, session: str) -> bool:
     )
 
 
+def unreported(db: Database, session: str) -> bool:
+    """A run that would end now with nothing said of its result, and waits on nobody."""
+    run = run_of(db, session)
+    return run is not None and run["claim"] is None and not _open_tasks(db, session)
+
+
 def _evidence(db: Database, session: str, since: str | None, routine: Routine) -> bool:
     wanted = DELIVER_TOOLS[deliver_kind(routine.deliver_to)]
     if not wanted:
