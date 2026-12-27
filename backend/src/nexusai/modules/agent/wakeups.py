@@ -15,12 +15,10 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from nexusai.contracts.agent import PermissionMode, WaitFor, WakeUp, WakeUpList
-from nexusai.contracts.events import AppEvent
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import clock, delete_chat, policy, rooms, scheduler, waits, waking
 from nexusai.modules.agent.context import WAKEUP, TurnRequest
-from nexusai.modules.mail import mentions
 
 MIGRATION = Migration(
     "agent_wakeups_001",
@@ -585,50 +583,29 @@ def came_due(ctx: Context, event: str, schedule: int) -> bool:
     return True
 
 
-def came(ctx: Context, event: AppEvent) -> bool:
-    """New mail or new room messages: each wait they answer gets its one run. True when one did.
-    Told again, or told of something from before it was set, nothing happens."""
-    db = ctx.bus.db
-    mail = event.type in waits.MAIL_EVENTS
-    messages = (
-        []
-        if mail
-        else db.fetch_all(
-            "SELECT * FROM chat_messages WHERE deleted_at IS NULL"
-            " AND id IN (SELECT value FROM json_each(?)) ORDER BY sent_at, id",
-            (json.dumps(event.payload.get("new", [])),),
-        )
-    )
-    if not mail and not messages:
-        return False
-    me = mentions.load(ctx.config.home) if mail else None
-    any_came = False
+def waiting(db: Database) -> list[tuple[int, WaitFor, str, str]]:
+    """Those that wait for something to come: which, for what, since when, and what they'll do."""
+    return [
+        (row["id"], wait, row["updated"], row["purpose"])
+        for row in db.fetch_all(f"{_ROWS} AND r.waits_for IS NOT NULL AND r.status = 'waiting' AND t.id IS NULL")
+        if (wait := _wait(row)) is not None
+    ]  # fmt: skip
+
+
+def arrived(ctx: Context, identifier: int, key: str, what: dict[str, Any]) -> bool:
+    """What it waited for came: its one run. Told again, or once it was cancelled, moved or run,
+    nothing happens."""
     with ctx.bus.unit_of_work() as work:
-        for row in db.fetch_all(
-            f"{_ROWS} AND r.waits_for IS NOT NULL AND r.status = 'waiting' AND t.id IS NULL"
-        ):
-            wait = _wait(row)
-            if wait is None or datetime.fromisoformat(event.time) < datetime.fromisoformat(
-                row["updated"]
-            ):
-                continue
-            arrived: dict[str, Any] | None = None
-            if mail:
-                if waits.mail_waited_for(db, wait, event.type, event.payload, me):
-                    arrived = {"thread": event.payload.get("thread_id")}
-            else:
-                found = [m for m in messages if waits.message_waited_for(db, wait, m)]
-                arrived = {"message": found[0]["id"]} if found else None
-            if arrived is None:
-                continue
-            work.tx.execute(
-                "UPDATE routines SET arrived = ? WHERE id = ?", (json.dumps(arrived), row["id"])
-            )
-            # One event can answer several waits, and a run's event is unique.
-            _queue(work.tx, f"{event.id}:{row['id']}", row["schedule"], manual=False)
-            _changed(ctx, work, row["id"], row["session"])
-            any_came = True
-    return any_came
+        row = _row(ctx.bus.db, identifier)
+        if row is None or not row["waits_for"] or row["state"] != "waiting" or row["run"]:
+            return False
+        work.tx.execute(
+            "UPDATE routines SET arrived = ? WHERE id = ?", (json.dumps(what), identifier)
+        )
+        # One thing that came can answer several waits, and a run's event is unique.
+        _queue(work.tx, f"{key}:{identifier}", row["schedule"], manual=False)
+        _changed(ctx, work, identifier, row["session"])
+    return True
 
 
 def run_waiting(ctx: Context, runtime: Any, session: str) -> bool:

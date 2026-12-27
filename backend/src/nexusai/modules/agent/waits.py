@@ -1,5 +1,5 @@
-"""What a run can wait for besides a time: a mail or a room message, looked for with no model.
-Mail routines and one-time waits match here, so both mean the same by "from Ravi"."""
+"""What a run can wait for besides a time: a mail, a room message or a file. Whether something that
+came is it is settled in wait_checks.py. A mail routine's filter, which the person sets, matches here."""
 
 from typing import Any
 
@@ -139,59 +139,6 @@ def describe(db: Database, wait: WaitFor) -> str:
         said += f" from {wait.sender}" if wait.sender else ""
         said += f" in {rows[0]['name']}" if rows else " in a room that's gone"
     return said + (f" with {wait.words}" if wait.words else "")
-
-
-def mail_waited_for(
-    db: Database, wait: WaitFor, event: str, payload: dict[str, Any], me: MailMe | None
-) -> bool:
-    if wait.on != "mail" or event != MAIL_EVENTS[wait.urgent]:
-        return False
-    return mail_matches(
-        db,
-        {
-            "match_from": wait.sender,
-            "match_subject": wait.subject,
-            "match_words": wait.words,
-            "match_me": wait.mentions_me,
-        },
-        payload,
-        me,
-    )
-
-
-def mail_may_be_it(
-    db: Database, wait: WaitFor, event: str, payload: dict[str, Any], me: MailMe | None
-) -> bool:
-    """For a task's step, which waits on when it wasn't the one: rather a look too many than a mail
-    missed. Any mail from who it's from; with nobody named, any of the wordings, wherever they are.
-    "Penetration test results" as the subject missed "Pen test: result" (2026-12-27)."""
-    if wait.sender:
-        tries = [wait.model_copy(update={"subject": "", "words": ""})]
-    else:
-        named = [part.strip() for part in wait.subject.split(",") if part.strip()]
-        tries = [wait.model_copy(update={"subject": part, "words": ""}) for part in named]
-        if wait.words or not named:
-            tries.append(wait.model_copy(update={"subject": ""}))
-    return any(mail_waited_for(db, one, event, payload, me) for one in tries)
-
-
-def message_waited_for(db: Database, wait: WaitFor, message: Any) -> bool:
-    if wait.on != "message" or wait.room != message["room"]:
-        return False
-    if not posty_on(db, store.get_room(db, message["room"])):
-        return False
-    sender = f"{message['sender_name']} {message['sender_id']}".casefold()
-    if wait.sender and not any(word in sender for word in _words(wait.sender)):
-        return False
-    text = str(message["text"]).casefold()
-    if wait.words and not any(word in text for word in _words(wait.words)):
-        return False
-    if wait.answer_to is not None:
-        asked = db.fetch_all(
-            "SELECT source_message_id AS id FROM chat_messages WHERE id = ?", (wait.answer_to,)
-        )
-        return bool(asked) and asked[0]["id"] in (message["reply_to"], message["thread_root"])
-    return True
 
 
 def arrived_text(ctx: Context, arrived: dict[str, Any]) -> str:

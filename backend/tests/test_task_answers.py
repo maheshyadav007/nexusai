@@ -334,5 +334,6 @@ def test_a_new_file_wakes_only_the_task_that_waits_for_it(
     wait(lambda: task(client, made["Add the receipt"])["status"] == "done", "the file to be seen")
     wait(idle, "nothing more")
     assert task(client, made["Read the lease"])["status"] == "in_progress"
-    noted = db().fetch_all("SELECT ref FROM task_answers")
+    # Seen as it was made and again once written, it is still one file.
+    noted = {r["ref"].partition("@")[0] for r in db().fetch_all("SELECT ref FROM task_answers")}
     assert len(noted) == 1

@@ -14,7 +14,7 @@ import fake_messages
 from fake_mail import FakeMail, make_mail
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import module, waits
+from nexusai.modules.agent import module
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_agent_sessions import new_session, start_turn, status, stream_parts
 from test_agent_work import (  # noqa: F401 - fixtures
@@ -47,7 +47,9 @@ def state(client: TestClient, session: str) -> str:
 
 
 def idle() -> bool:
-    return not db().fetch_all("SELECT 1 FROM agent_turns WHERE closed = 0")
+    return not db().fetch_all(
+        "SELECT 1 FROM agent_turns WHERE closed = 0 UNION ALL SELECT 1 FROM wait_checks WHERE done = 0"
+    )
 
 
 def woken(session: str) -> list[Any]:
@@ -284,9 +286,3 @@ def test_what_it_cant_wait_for_is_refused_in_words(
     session = new_session(client)
     assert says in set_wait(client, script, session, **given)
     assert not listed(client, session)
-
-
-def test_mail_routines_and_waits_match_with_the_same_code() -> None:
-    from nexusai.modules.agent import triggers
-
-    assert triggers.mail_matches is waits.mail_matches

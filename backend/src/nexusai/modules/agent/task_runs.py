@@ -10,7 +10,6 @@ and one that doesn't answer leaves the wait standing: a wait ends only when its 
 import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
-from pathlib import PurePosixPath
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -23,7 +22,6 @@ from nexusai.kernel.module import Context
 from nexusai.modules.agent import channel, clock, policy, scheduler, waits, wakeups
 from nexusai.modules.agent.context import WAKEUP
 from nexusai.modules.agent.prompts_builder import packaged
-from nexusai.modules.mail import mentions
 from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import outgoing, work
 
@@ -660,22 +658,44 @@ def _unseen(db: Database, task: int) -> list[Any]:
     )
 
 
+# Task, person, step, kind, what it was, and its mail conversation.
+Found = tuple[int, int | None, int | None, str, str, int | None]
+
+
 def came(ctx: Context, runtime: Any, event: AppEvent) -> bool:
-    """New mail, room messages or files, noted on every task they matter to. True when one did."""
-    db = ctx.bus.db
-    # Those handed back to the person too: what comes is noted on them, and nothing runs.
-    rows = db.fetch_all(
-        "SELECT id FROM tasks WHERE started IS NOT NULL AND status NOT IN ('done', 'stopped')"
-    )
-    tasks = [task for row in rows if (task := work.find(ctx, row["id"])) is not None]
+    """Answers from the people a task wrote to, noted on it. True when one came. What a step waits
+    for from anyone else is settled in wait_checks.py."""
+    tasks = _open(ctx)
     if not tasks:
         return False
-    if event.type in waits.MAIL_EVENTS:
-        found = _from_mail(ctx, tasks, event)
-    elif event.type == "message.received":
-        found = _from_rooms(ctx, tasks, event)
-    else:
-        found = _from_files(ctx, tasks, event)
+    if event.type == "mail.received":
+        return arrived(ctx, runtime, _from_mail(ctx, tasks, event))
+    if event.type == "message.received":
+        return arrived(ctx, runtime, _from_rooms(ctx, tasks, event))
+    return False
+
+
+def _open(ctx: Context) -> list[Task]:
+    """Those handed back to the person too: what comes is noted on them, and nothing runs."""
+    rows = ctx.bus.db.fetch_all(
+        "SELECT id FROM tasks WHERE started IS NOT NULL AND status NOT IN ('done', 'stopped')"
+    )
+    return [task for row in rows if (task := work.find(ctx, row["id"])) is not None]
+
+
+def waiting(ctx: Context) -> list[tuple[int, int, WaitFor, str, str]]:
+    """Open steps that wait for something to come: task, step, for what, since when, and what
+    it's for."""
+    return [
+        (task.id, step.id, step.waits_for, task.started or "", f"{step.text} (for: {task.title})")
+        for task in _open(ctx)
+        for step in task.steps
+        if step.state != "done" and step.waits_for is not None and step.waits_for.on != "you"
+    ]
+
+
+def arrived(ctx: Context, runtime: Any, found: list[Found]) -> bool:
+    """Notes what came on each task it's for, once, and sets it going."""
     noted = set()
     with ctx.bus.unit_of_work() as change:
         for number, person, step, kind, ref, thread in found:
@@ -688,8 +708,9 @@ def came(ctx: Context, runtime: Any, event: AppEvent) -> bool:
                 noted.add(number)
         for number in noted:
             change.emit("tasks.changed", {"id": number}, source="planner", trace_id=ctx.trace_id)
-    for one in tasks:
-        if one.id in noted and going(one):
+    for number in noted:
+        one = work.find(ctx, number)
+        if one is not None and going(one):
             if one.needs:
                 work.note(_actor(ctx), one.id, needs="")
             waited = next(step for t, _, step, *_ in found if t == one.id)
@@ -706,9 +727,6 @@ def _only(people: list[int]) -> int | None:
     return people[0] if len(people) == 1 else None
 
 
-Found = tuple[int, int | None, int | None, str, str, int | None]
-
-
 def _owes(task: Task, person: TaskPerson) -> bool:
     theirs = [step for step in task.steps if step.person == person.id]
     if theirs:
@@ -722,14 +740,6 @@ def _step_of(task: Task, person: int | None) -> int | None:
         if person
         else None
     )
-
-
-def _waiting_steps(task: Task, on: str) -> list[tuple[WorkStep, WaitFor]]:
-    return [
-        (step, step.waits_for)
-        for step in task.steps
-        if step.state != "done" and step.waits_for is not None and step.waits_for.on == on
-    ]
 
 
 def _from_mail(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]:
@@ -748,21 +758,14 @@ def _from_mail(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]:
             (message,),
         )
     }
-    me = mentions.load(ctx.config.home)
     mail: list[Found] = []
     for task in tasks:
-        if event.type == "mail.received":
-            person = next(
-                (p.id for p in task.people if p.address and p.address == sender and _owes(task, p)),
-                answers.get(task.id),
-            )
-            if person is not None or task.id in answers:
-                mail.append((task.id, person, None, "mail", str(message), thread))
-                continue
-        for step, wait in _waiting_steps(task, "mail"):
-            if waits.mail_may_be_it(db, wait, event.type, event.payload, me):
-                mail.append((task.id, None, step.id, "mail", str(message), thread))
-                break
+        person = next(
+            (p.id for p in task.people if p.address and p.address == sender and _owes(task, p)),
+            answers.get(task.id),
+        )
+        if person is not None or task.id in answers:
+            mail.append((task.id, person, None, "mail", str(message), thread))
     return mail
 
 
@@ -798,40 +801,7 @@ def _from_rooms(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]
             )
             if person is not None or task.id in answers:
                 found.append((task.id, person, None, "message", str(message["id"]), None))
-                continue
-            for step, wait in _waiting_steps(task, "message"):
-                if waits.message_waited_for(db, wait, message):
-                    found.append((task.id, None, step.id, "message", str(message["id"]), None))
-                    break
     return found
-
-
-def _from_files(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]:
-    key, changed = event.payload.get("key"), event.payload.get("changed")
-    # Without a time, something else about it changed.
-    if not key or not changed:
-        return []
-    name = str(event.payload.get("name", "")).casefold()
-    folders = event.payload.get("folders") or []
-    return [
-        # A file changed again is news again.
-        (task.id, None, step.id, "file", f"{key}@{changed}", None)
-        for task in tasks
-        # One that was there before the task isn't what it waits for.
-        if task.started is not None and changed > task.started
-        for step, wait in _waiting_steps(task, "file")
-        if (not wait.folder or any(in_folder(folder, wait.folder) for folder in folders))
-        and (not wait.words or any(w in name for w in wait.words.casefold().split()))
-    ]
-
-
-def in_folder(folder: str, wanted: str) -> bool:
-    """Whether a folder is the one named, or inside it."""
-    here = [part.casefold() for part in PurePosixPath(folder.replace("\\", "/")).parts]
-    want = [
-        part.casefold() for part in PurePosixPath(wanted.replace("\\", "/")).parts if part != "/"
-    ]
-    return any(here[i : i + len(want)] == want for i in range(len(here))) if want else True
 
 
 def arrivals(ctx: Context, task: int) -> tuple[str, list[int], list[int]]:
@@ -997,6 +967,17 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
             ):
                 refused.append(f"\"{step.text}\" isn't done: it needs the person's yes")
                 state = "in_progress"
+            elif (
+                step.waits_for is not None
+                and step.waits_for.on != "you"
+                and not _came_for(ctx, task, step, str(item.get("source") or ""))
+                and not _told(ctx.bus.db, task)
+            ):
+                refused.append(
+                    f'"{step.text}" isn\'t done: it waits for {step.waits_text or "something to come"}.'
+                    " If that's already here, tick it again with where it is as source"
+                )
+                state = "in_progress"
             elif waiting and all(answered_since(ctx.bus.db, task.id, m.people, m.created) for m in waiting):  # fmt: skip
                 # It asks for what has come since, so it isn't sent any more.
                 unneeded += [m.id for m in waiting]
@@ -1027,6 +1008,20 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
         said += "\n" + "\n".join(f"- {s.text}: {s.result or 'done'}" for s in after.steps) + "\n"
         said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the whole answer as summary, any table first. That is all the person reads, so write it in markdown, a short heading and a list for each part, with links. That finishes the task.'
     return said
+
+
+def _came_for(ctx: Context, task: Task, step: WorkStep, source: str) -> bool:
+    """Whether something came for a step that waits, or was here before: what's named as its source
+    is looked at like anything that comes. A small model looked, found nothing, and ticked it with
+    another mail as its source (GPT-6 Luna, 2026-12-27)."""
+    if ctx.bus.db.fetch_all(
+        "SELECT 1 FROM task_answers WHERE task = ? AND step = ?", (task.id, step.id)
+    ):
+        return True
+    from nexusai.modules.agent import wait_checks
+
+    about = f"{step.text} (for: {task.title})"
+    return step.waits_for is not None and wait_checks.is_it(ctx, step.waits_for, about, source)
 
 
 def _told(db: Database, task: Task) -> bool:

@@ -598,8 +598,14 @@ class _Wait(_Call):
     mail_from: str = Field(
         default="", max_length=200, description="Wait for mail from this person or address."
     )
-    mail_subject: str = Field(default="", max_length=200, description="mail: words in its subject.")
-    mail_words: str = Field(default="", max_length=500, description="mail: any of these words.")
+    mail_subject: str = Field(
+        default="", max_length=200, description="mail: when they gave the subject itself."
+    )
+    mail_words: str = Field(
+        default="",
+        max_length=500,
+        description="mail: what it is, in plain words, such as 'the result of the lift inspection'.",
+    )
     mentions_me: bool = Field(default=False, description="mail: only mail that names the person.")
     urgent_only: bool = Field(default=False, description="mail: only mail judged urgent.")
     room: int | None = Field(
@@ -608,7 +614,9 @@ class _Wait(_Call):
     message_from: str = Field(
         default="", max_length=200, description="room: only from this person."
     )
-    message_words: str = Field(default="", max_length=500, description="room: any of these words.")
+    message_words: str = Field(
+        default="", max_length=500, description="room: what it says, in plain words."
+    )
     answer_to: int | None = Field(
         default=None, description="room: only an answer to this message, by its #number."
     )

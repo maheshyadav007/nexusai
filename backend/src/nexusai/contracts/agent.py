@@ -1210,8 +1210,8 @@ class ListSchedules(BaseModel):
 
 
 class WaitFor(BaseModel):
-    """The one mail or room message a wake-up waits for, looked for with no model. Everything
-    given has to match."""
+    """The one mail, room message or file a wake-up or a task's step waits for. Its room, folder,
+    address and flags are facts that have to match. The rest describes it (wait_checks.py)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1219,7 +1219,7 @@ class WaitFor(BaseModel):
     on: Literal["mail", "message", "file", "you"]
     # An address, a domain or a name; in a room, who wrote it.
     sender: str = Field(default="", max_length=200)
-    # Any of these words, anywhere in it.
+    # What it is, in plain words, such as "the result of the lift inspection".
     words: str = Field(default="", max_length=500)
     # Mail only.
     subject: str = Field(default="", max_length=200)
