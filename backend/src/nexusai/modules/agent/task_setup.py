@@ -481,13 +481,15 @@ _TIMES = re.compile(
 
 
 def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
-    """Asking for it is their yes, when nobody else hears of it. In a mode that asks first, or
-    with someone to write to, Start is theirs to press. So is a time they didn't give."""
+    """Asking for it is their yes, when nobody else hears of it. With someone to write to, or a
+    time they didn't give, Start is theirs to press. A mode that asks before each change still does
+    so inside the task (task_runs.mode_of), so only work set off later waits for Start there."""
     if task.people or task.messages or (task.start_at and not _TIMES.search(words)):
         return False
     context, _ = tools.run_context_of(ctx, session)
     mode = policy.mode_for_context(ctx.bus.db, context)
-    return not (mode.read_only or mode.confirm_actions)
+    later = task.start_at or any(s.waits_for and s.waits_for.on != "you" for s in task.steps)
+    return not mode.read_only and not (mode.confirm_actions and later)
 
 
 # A step such as "Get your confirmation", when the model didn't say whose yes it is.

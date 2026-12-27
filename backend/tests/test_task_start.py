@@ -14,7 +14,7 @@ from nexusai.kernel.config import Config
 from nexusai.modules.agent import gateway, module, task_hold, task_runs, task_setup
 from nexusai.modules.agent.providers import TextChunk
 from task_worlds import RAVI, Posty, Run, db, idle, know, say_all, sent_to, set_up, task
-from test_agent_sessions import new_session
+from test_agent_sessions import approvals, new_session, start_turn
 from test_agent_work import app_config, client, connect, fake, wait  # noqa: F401 - fixtures
 from test_delete_chat import ask, do
 
@@ -182,6 +182,64 @@ def test_a_time_nobody_gave_or_a_careful_mode_still_waits_for_start(
 ) -> None:
     do(client, "permissions.save", mode=chosen)
     found = set_up(client, script, spend(start_at=later()), text)
+    assert not found["started"] and not wakeups(found["id"])
+
+
+def test_a_careful_mode_starts_what_only_looks_and_asks_before_each_change(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    """Research that asks the person one thing midway waited for Start (2026-12-27)."""
+    connect(client, fake)
+    know(client, fake, RAVI)
+    do(client, "permissions.save", mode="confirm")
+    told: list[str] = []
+
+    def play(run: Run) -> list[Any]:
+        if not run.called:
+            return [script.call("create_tasks", tasks=[{"title": "Tell the bank"}])]
+        if run.called == ["create_tasks"]:
+            told.append(run.answers[-1])
+            letter = {"to": ["ravi@example.com"], "subject": "Hi", "body": "Which one?"}
+            return [script.call("send_mail", **letter)]
+        if "update_plan" not in run.called:
+            return [script.call("update_plan", steps=[{"text": run.steps[0][0], "state": "done"}])]
+        return [TextChunk("Three found. Are they right?")]
+
+    script.plays["Best three"] = play
+    steps = [{"text": "Look them up"}, {"text": "Check the list", "waits_for": {"on": "you"}}, {"text": "Write it up"}]  # fmt: skip
+    session = new_session(client)
+    asks = [script.call("propose_task", title="Best three", done_when="A report", steps=steps)]
+    script.replies = [asks, [TextChunk("Started.")]]
+    start_turn(client, session, "find the best three and check them with me before the report")
+    # Nothing to press for the task, but its first change waits for a yes.
+    wait(lambda: approvals(client), "the change to be asked about")
+    [pending] = approvals(client)
+    found = next(t for t in ask(client, "tasks.list")["tasks"] if t["title"] == "Best three")
+    assert found["started"] and pending["tool"] == "create_tasks"
+    assert len(ask(client, "tasks.list")["tasks"]) == 1
+    do(client, "approvals.decide", id=pending["id"], choice="deny")
+    wait(lambda: task(client, found["id"])["stage"] == "waiting_you" and idle(), "it to ask")
+    assert "declined" in told[0]
+    assert len(ask(client, "tasks.list")["tasks"]) == 1
+    # A message is only kept ready.
+    assert task(client, found["id"])["ready"] == 1 and not fake.sent
+
+
+@pytest.mark.parametrize(
+    ("chosen", "given"),
+    [
+        ("confirm", {"people": [{"name": "Ravi"}], "steps": [{"text": "His number", "person": "Ravi"}]}),
+        ("confirm", {"steps": [{"text": "Read it", "waits_for": {"on": "mail", "sender": "Ravi"}}]}),
+        ("plan", {}),
+    ],
+)  # fmt: skip
+def test_what_goes_to_others_or_waits_for_something_still_needs_start_there(
+    client: TestClient, script: Posty, fake: FakeMail, chosen: str, given: dict[str, Any]
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI)
+    do(client, "permissions.save", mode=chosen)
+    found = set_up(client, script, spend(**given))
     assert not found["started"] and not wakeups(found["id"])
 
 
