@@ -55,6 +55,15 @@ def result(text: str, *, error: bool = False, status: int | None = None) -> None
     sys.exit(1 if error else 0)
 
 
+if mode.startswith("drops") and not (went := Path(os.environ["FAKE_CLAUDE_WENT"])).exists():
+    # The connection goes, once: before the answer, or in the middle of it.
+    went.touch()
+    if mode == "drops-midway":
+        delta = {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Hel"}}
+        emit({"type": "stream_event", "event": delta})
+    result("API Error: Connection error.", error=True)
+if mode == "refused":
+    result("API Error: 400", error=True, status=400)
 if mode == "signed-out":
     result("Failed to authenticate: OAuth session expired and could not be refreshed", error=True)
 if mode == "limit":

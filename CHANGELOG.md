@@ -17,6 +17,12 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - When you ask Posty for something and it gives part of it to another agent, that agent can also look in folders hidden from AI, as Posty can. The same goes for a task Posty does for you, until it's done. Mail sorting, routines and the night shift still leave them out.
 
 **Fixed**
+- Tell Posty something new in passing, such as "the call moved to Monday", and it's kept for the next chat, with Undo. Before, it was often lost when you asked for nothing. Something that won't matter another day isn't kept.
+- Posty tells a task, a routine, something for later and something for now apart by what you mean, in any language, and doesn't end its answer before it's set up. A routine it only talked about, or a "do this at 9" it only promised, is now set up as well.
+- When a task needs your OK, waits for something or writes to someone, Posty says so for each step instead of the app guessing from English words. Give a time in your own words, in any language, and the task starts by itself then.
+- Posty no longer asks which of two people you mean, or for an address, when it only waits for their mail.
+- What Posty looked up for you is kept when it's still true another day, in any language. Before, English word lists decided it.
+- When the connection to Gemini or Claude Code drops before an answer has begun, Posty tries again by itself, as it does with ChatGPT.
 - When the connection to the model drops before an answer has begun, Posty tries again by itself. If it still can't answer, the chat says so.
 - A longer job you give Posty is always set up as a task you can see. Sometimes it gave the job to itself instead, and no task showed.
 - When Posty waits for something, a mail, a message in a room or a file, it understands what it's waiting for instead of matching words. The mail can come from another address, in other words or another language. If the model can't be reached, what came is looked at later, so nothing is missed.

@@ -34,7 +34,7 @@ from fake_mail import PASSWORD, make_mail, start_fake_mail
 from nexusai.api.app import create_app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import load_config
-from nexusai.modules.agent import channel, gateway, task_hold
+from nexusai.modules.agent import channel, finish, gateway
 from nexusai.modules.agent import module as agent
 
 ASK = "Get the budget numbers from Ravi, Ana and Kim, chase whoever is quiet, and put them in one table with the total."
@@ -207,7 +207,7 @@ def told_apart(world: World) -> None:
     """Which messages are a task, asked the way the app asks. About 600 tokens each."""
     ctx = agent.current().ctx
     for text, wanted in MESSAGES:
-        found = task_hold._ask(ctx, "eval", 0, text, None)
+        found = finish._ask(ctx, "eval", 0, text, None).kind == "TASK"
         world.check(f"{'a task' if wanted else 'not a task'}: {text}", found is wanted)
 
 

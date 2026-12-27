@@ -5,7 +5,6 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from nexusai.kernel.config import Config
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_agent_work import Script, app_config, client, fake, script  # noqa: F401
 
@@ -20,43 +19,12 @@ def rows(client: TestClient) -> list[dict[str, Any]]:
     return list(client.post("/api/queries/memory.list", json={}).json()["rows"])
 
 
-def test_saying_noted_without_saving_goes_back_once_to_save(
-    client: TestClient, script: Script, config: Config
-) -> None:
-    script.replies = [
-        [TextChunk("Noted, I'll remember that.")],
-        [
-            ToolCall(
-                "r",
-                "write_memory",
-                {
-                    "text": "Rohit covers for them when they travel",
-                    "kind": "fact",
-                    "evidence": ["Rohit covers for me when I travel"],
-                },
-            )
-        ],
-        [TextChunk("Saved: Rohit covers for you when you travel.")],
-    ]
-    chat(client, "Rohit covers for me when I travel.")
-    assert len(script.requests) == 3
-    nudged = script.requests[1].messages[-1].text
-    assert "nothing was saved" in nudged
-    assert [r["text"] for r in rows(client)] == ["Rohit covers for them when they travel"]
-
-
 def test_a_reply_after_saving_is_left_alone(client: TestClient, script: Script) -> None:
     script.replies = [
         [ToolCall("r", "write_memory", {"text": "Vikram Desai is their manager", "kind": "fact"})],
         [TextChunk("Noted.")],
     ]
     chat(client, "Vikram is my manager.")
-    assert len(script.requests) == 2
-
-
-def test_it_only_goes_back_once(client: TestClient, script: Script) -> None:
-    script.replies = [[TextChunk("Noted.")], [TextChunk("Noted, I'll keep that in mind.")]]
-    chat(client, "I like short drafts.")
     assert len(script.requests) == 2
 
 

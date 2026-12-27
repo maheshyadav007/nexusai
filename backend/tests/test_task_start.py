@@ -1,7 +1,6 @@
 # ruff: noqa: F811
 """A task that starts at a time, by one wake-up, and waits for the person's yes. Scripted model."""
 
-from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,7 +10,7 @@ from fastapi.testclient import TestClient
 from fake_mail import FakeMail
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway, module, task_hold, task_runs, task_setup
+from nexusai.modules.agent import finish, gateway, module
 from nexusai.modules.agent.providers import TextChunk
 from task_worlds import RAVI, Posty, Run, db, idle, know, say_all, sent_to, set_up, task
 from test_agent_sessions import approvals, new_session, start_turn
@@ -33,7 +32,7 @@ def later(hours: int = 3) -> str:
 def spend(**given: Any) -> dict[str, Any]:
     return {
         "title": "December spend", "done_when": "They said the total is right",
-        "steps": [{"text": "Add up the receipts"}, {"text": "Confirm the total with you"}], **given,
+        "steps": [{"text": "Add up the receipts"}, {"text": "Confirm the total with you", "needs": "ok"}], **given,
     }  # fmt: skip
 
 
@@ -82,7 +81,7 @@ def test_the_time_they_gave_starts_it_and_it_ends_with_their_yes(
     script.plays["December spend"] = adds_up(script)
     at = later()
     session = new_session(client)
-    found = set_up(client, script, spend(start_at=at), f"at {at[-5:]} add up my december spend and confirm it with me", session)  # fmt: skip
+    found = set_up(client, script, spend(start_at=at, start_words=f"at {at[-5:]}"), f"at {at[-5:]} add up my december spend and confirm it with me", session)  # fmt: skip
     number = found["id"]
     # Nothing to press: it's set for that time, and Posty is told the time that's really set.
     assert found["started"] and found["start_at"] == at and found["stage"] == "planned"
@@ -130,7 +129,9 @@ def test_a_yes_with_steps_left_goes_on(client: TestClient, script: Posty) -> Non
 
 def test_moved_started_now_or_taken_over(client: TestClient, script: Posty) -> None:
     script.plays["December spend"] = adds_up(script)
-    number = set_up(client, script, spend(start_at=later()), "tonight, my december spend")["id"]
+    number = set_up(
+        client, script, spend(start_at=later(), start_words="Tonight"), "tonight, my december spend"
+    )["id"]
     moved = later(5)
     do(client, "tasks.plan", id=number, start_at=moved)
     wait(idle, "it to move")
@@ -154,7 +155,7 @@ def test_what_goes_to_others_waits_for_start_and_then_for_its_time(
     connect(client, fake)
     know(client, fake, RAVI)
     found = set_up(client, script, {
-        "title": "Ravi's number", "done_when": "It's here", "start_at": later(),
+        "title": "Ravi's number", "done_when": "It's here", "start_at": later(), "start_words": "tonight",
         "people": [{"name": "Ravi"}], "steps": [{"text": "Ravi's number", "person": "Ravi"}],
         "messages": [{"person": "Ravi", "text": "Your number please?"}],
     }, "tonight ask Ravi for the number")  # fmt: skip
@@ -181,8 +182,29 @@ def test_a_time_nobody_gave_or_a_careful_mode_still_waits_for_start(
     client: TestClient, script: Posty, chosen: str, text: str
 ) -> None:
     do(client, "permissions.save", mode=chosen)
-    found = set_up(client, script, spend(start_at=later()), text)
+    found = set_up(client, script, spend(start_at=later(), start_words="tonight"), text)
     assert not found["started"] and not wakeups(found["id"])
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("heute Abend meine Ausgaben zusammenzählen", "heute Abend"),
+        ("आज रात मेरा खर्च जोड़ो", "आज रात"),
+        ("sum up my spend after dinner, about 9ish", "after dinner"),
+    ],
+)
+def test_a_time_in_any_words_of_theirs_is_their_yes(
+    client: TestClient, script: Posty, text: str, words: str
+) -> None:
+    found = set_up(client, script, spend(start_at=later(), start_words=words), text)
+    assert found["started"] and len(wakeups(found["id"])) == 1
+
+
+def test_a_start_says_whose_words_it_is(client: TestClient, script: Posty) -> None:
+    call = script.call("propose_task", **spend(start_at=later()))
+    said = say_all(client, script, new_session(client), "my spend", [call], [TextChunk("Hm.")])
+    assert "copy the person's own words" in said and not ask(client, "tasks.list")["tasks"]
 
 
 def test_a_careful_mode_starts_what_only_looks_and_asks_before_each_change(
@@ -298,7 +320,7 @@ def test_one_that_started_itself_there_still_asks_after_a_restart_and_a_press_of
 
 def test_a_time_that_passed_is_refused(client: TestClient, script: Posty) -> None:
     session = new_session(client)
-    said = say_all(client, script, session, "at 9 do my spend", [script.call("propose_task", **spend(start_at="2020-01-01T09:00"))], [TextChunk("Hm.")])  # fmt: skip
+    said = say_all(client, script, session, "at 9 do my spend", [script.call("propose_task", **spend(start_at="2020-01-01T09:00", start_words="at 9"))], [TextChunk("Hm.")])  # fmt: skip
     assert "has already passed" in said and not ask(client, "tasks.list")["tasks"]
 
 
@@ -307,7 +329,9 @@ def test_a_start_missed_while_the_app_was_closed_happens_when_it_opens(
 ) -> None:
     script.plays["December spend"] = adds_up(script)
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
-        number = set_up(client, script, spend(start_at=later()), "tonight, my spend")["id"]
+        number = set_up(
+            client, script, spend(start_at=later(), start_words="Tonight"), "tonight, my spend"
+        )["id"]
         with db().transaction() as tx:
             tx.execute("UPDATE tasks SET start_at = '2020-01-01T09:00' WHERE id = ?", (number,))
             tx.execute(
@@ -323,10 +347,8 @@ def test_a_start_missed_while_the_app_was_closed_happens_when_it_opens(
 def test_posty_may_just_set_a_wake_up_for_something_short(
     client: TestClient, script: Posty, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(task_hold, "CHECKS", True)
-    short: Future[bool] = Future()
-    short.set_result(False)
-    monkeypatch.setattr(task_hold, "ask", lambda *_: short)
+    monkeypatch.setattr(finish, "CHECKS", True)
+    monkeypatch.setattr(finish, "ask", lambda *_: finish.known(finish.Wants("LATER")))
     session = new_session(client)
     say_all(client, script, session, "at 11 say hi", [script.call("wake_me", purpose="Say hi", when=later(), person_asked=True)], [TextChunk("At 11.")])  # fmt: skip
     assert [w["purpose"] for w in ask(client, "wakeups.list", session=session)["wakeups"]] == ["Say hi"]  # fmt: skip
@@ -337,83 +359,11 @@ def test_several_things_for_later_are_steps_and_not_one_wake_up(
     client: TestClient, script: Posty, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Four things for 11 PM became one wake-up with no steps: a time let it past (2026-12-26)."""
-    monkeypatch.setattr(task_hold, "CHECKS", True)
-    monkeypatch.setattr(task_hold, "ask", lambda *_: task_hold.always())
+    monkeypatch.setattr(finish, "CHECKS", True)
+    monkeypatch.setattr(finish, "ask", lambda *_: finish.known(finish.Wants("TASK")))
     session = new_session(client)
     at = later()
-    said = say_all(client, script, session, "at 11 a report on me, what the app is, AI trends and trivia", [script.call("wake_me", purpose="Report; app; trends; trivia", when=at, person_asked=True)], [script.call("propose_task", **spend(start_at=at))], [TextChunk("At 11.")])  # fmt: skip
+    said = say_all(client, script, session, "at 11 a report on me, what the app is, AI trends and trivia", [script.call("wake_me", purpose="Report; app; trends; trivia", when=at, person_asked=True)], [script.call("propose_task", **spend(start_at=at, start_words="at 11"))], [TextChunk("At 11.")])  # fmt: skip
     assert "a step for each thing they asked for" in said
     assert not [w for w in ask(client, "wakeups.list", session=session)["wakeups"] if w["task"] is None]  # fmt: skip
     assert len(ask(client, "tasks.list")["tasks"]) == 1
-
-
-@pytest.mark.parametrize(
-    ("text", "theirs"),
-    [
-        ("Confirm the total with you", True),
-        ("Get your approval", True),
-        ("Wait for the person's OK", True),
-        ("Ask you which one to book", True),
-        ("Wait for Dana's confirmation before creating any widget", True),
-        ("Confirm the list with Dana", True),
-        ("Wait for Ravi's confirmation", False),
-        ("Find your booking confirmation", False),
-        ("Check the server is ok", False),
-        ("Confirm the totals add up", False),
-    ],
-)
-def test_a_step_for_the_persons_yes_is_known_by_its_words(text: str, theirs: bool) -> None:
-    assert task_setup.is_their_yes(text, ["Dana Roy", "Dana"]) is theirs
-
-
-def test_one_that_stopped_at_their_yes_before_tasks_could_wait_for_it_asks_now(
-    app_config: Config, script: Posty
-) -> None:
-    """A real one from the day before this: its last step was only words, so it ran out of things to
-    do, said it had stopped, and the day called it done (2026-12-26)."""
-    titles = ("December spend", "Travel costs")
-    for title in titles:
-        script.plays[title] = adds_up(script)
-
-    def before(number: int, words: str) -> None:
-        with db().transaction() as tx:
-            tx.execute(
-                "UPDATE task_steps SET waits_for = NULL, waits_text = '', text = ?"
-                " WHERE task = ? AND state != 'done'",
-                (words, number),
-            )
-            tx.execute(
-                "UPDATE tasks SET needs = ?, result = 'Food 30, movies 12' WHERE id = ?",
-                (task_runs.STUCK, number),
-            )
-
-    def mark(client: TestClient, number: int) -> tuple[str, str | None]:
-        [found] = [m for m in ask(client, "routines.day")["marks"] if m["task"] == number]
-        return found["state"], found["task_state"]
-
-    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
-        numbers = []
-        for title in titles:
-            number = set_up(client, script, spend(title=title), f"my {title}", new_session(client))[
-                "id"
-            ]
-            wait(lambda n=number: task(client, n)["needs"] and idle(), "it to ask")  # type: ignore[misc]
-            numbers.append(number)
-        old, other = numbers
-        before(old, "Wait for the user's confirmation before creating any widget")
-        before(other, "File the receipts")
-    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
-        wait(lambda: task(client, old)["needs"] != task_runs.STUCK and idle(), "it to ask for a yes")  # fmt: skip
-        now = task(client, old)
-        assert now["needs"] == "Wait for the user's confirmation before creating any widget"
-        assert now["steps"][-1]["waits_for"]["on"] == "you" and now["stage"] == "waiting_you"
-        # What it had found is what they say yes to, and nothing ran again.
-        assert now["result"] == "Food 30, movies 12" and len(wakeups(old)) == 1
-        # One that stopped at a step of its own is as it was.
-        assert task(client, other)["needs"] == task_runs.STUCK
-        # A run that ended hasn't finished its task.
-        assert mark(client, old) == mark(client, other) == ("done", "waiting_you")
-        do(client, "tasks.step", task=old, id=now["steps"][-1]["id"], done=True)
-        wait(lambda: task(client, old)["status"] == "done", "it to finish")
-        assert task(client, old)["result"] == "Food 30, movies 12"
-        assert mark(client, old) == ("done", None)

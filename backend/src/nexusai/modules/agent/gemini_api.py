@@ -57,6 +57,7 @@ from nexusai.modules.agent.providers import (
     ToolCall,
     Usage,
 )
+from nexusai.modules.models.chatgpt import DROPPED
 
 log = structlog.get_logger()
 
@@ -562,6 +563,14 @@ class GeminiApiProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
+        try:
+            yield from self._stream(request)
+        except DROPPED as error:
+            raise ModelServerError("The connection to Gemini dropped. Try again.") from error
+        except httpx.HTTPError as error:
+            raise ModelUnavailable("Couldn't reach Gemini.") from error
+
+    def _stream(self, request: ModelRequest) -> Iterator[Chunk]:
         body = _body(
             request,
             setup(self.ctx).project,

@@ -1,7 +1,10 @@
+import json
+import sys
 import uuid
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -692,7 +695,14 @@ def test_only_chatgpts_own_failures_count_as_the_servers(status: int, again: boo
     assert isinstance(caught.value, chatgpt.ChatGptServerError) is again
 
 
-@pytest.mark.parametrize("server", ["chatgpt", "litellm"])
+SAYS_HI = {
+    "chatgpt": {"type": "response.output_text.delta", "delta": "Hi"},
+    "litellm": {"choices": [{"delta": {"content": "Hi"}}]},
+    "gemini": {"response": {"candidates": [{"content": {"parts": [{"text": "Hi"}]}}]}},
+}
+
+
+@pytest.mark.parametrize("server", list(SAYS_HI))
 @pytest.mark.parametrize(
     ("begun", "error", "again"),
     [
@@ -702,29 +712,30 @@ def test_only_chatgpts_own_failures_count_as_the_servers(status: int, again: boo
         (False, "ReadTimeout", False),
     ],
 )
-def test_a_dropped_call_is_the_servers_failure_until_the_reply_began(
+def test_a_dropped_call_is_made_again_until_the_reply_began(
     ctx: Context, monkeypatch: pytest.MonkeyPatch, server: str, begun: bool, error: str, again: bool
 ) -> None:
     """Dropped after a minute with nothing said, it wasn't tried again (6 Luna, 2026-12-27)."""
     import httpx
 
-    from nexusai.modules.agent import providers
+    from nexusai.modules.agent import gemini_api, providers
     from nexusai.modules.models import chatgpt
 
-    line = {
-        "chatgpt": 'data: {"type": "response.output_text.delta", "delta": "Hi"}',
-        "litellm": 'data: {"choices": [{"delta": {"content": "Hi"}}]}',
-    }[server]
+    line = f"data: {json.dumps(SAYS_HI[server])}\n\n".encode()
+    calls: list[int] = []
 
     class Drops(httpx.SyncByteStream):
         def __iter__(self) -> Iterator[bytes]:
-            if begun:
-                yield f"{line}\n\n".encode()
-            raise getattr(httpx, error)("gone")
+            if begun or len(calls) > 1:
+                yield line
+            if len(calls) == 1:
+                raise getattr(httpx, error)("gone")
 
-    http = httpx.Client(
-        transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=Drops()))
-    )
+    def answer(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(200, stream=Drops())
+
+    http = httpx.Client(transport=httpx.MockTransport(answer))
     provider: Any
     if server == "chatgpt":
         client = chatgpt.ChatGptClient(ctx.config.chatgpt)
@@ -733,12 +744,54 @@ def test_a_dropped_call_is_the_servers_failure_until_the_reply_began(
             providers.models, "chatgpt_events", lambda _, body: client.stream_events("t", body)
         )
         provider = providers.ChatGptProvider(ctx)
+    elif server == "gemini":
+        monkeypatch.setattr(gemini_api, "transport", httpx.MockTransport(answer))
+        monkeypatch.setattr(gemini_api, "setup", lambda _: gemini_api.Setup("p", "t", "T"))
+        monkeypatch.setattr(gemini_api, "_token", lambda *_, **__: "t")
+        provider = gemini_api.GeminiApiProvider(ctx)
     else:
         provider = providers.OpenAiCompatibleProvider("http://x", "", True, 5)
         provider.http = http
-    with pytest.raises(providers.ModelUnavailable) as caught:
-        list(provider.stream(ModelRequest("m", "Hi", [])))
-    assert isinstance(caught.value, ModelServerError) is again
+    check_drop(ctx, monkeypatch, provider, again, lambda: len(calls))
+
+
+def check_drop(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch, provider: Any, again: bool, calls: Any
+) -> None:
+    monkeypatch.setattr(gateway.time, "sleep", lambda _: None)
+    monkeypatch.setattr(gateway, "resolve_provider", lambda _: (provider, "m"))
+    said = gateway.stream_model(ctx, agent="a", session=None, layers=[], messages=[])
+    if again:
+        assert words(list(said)).startswith("H")
+    else:
+        with pytest.raises(ModelUnavailable):
+            list(said)
+    assert calls() == (2 if again else 1)
+
+
+@pytest.mark.parametrize(
+    ("mode", "again"), [("drops", True), ("drops-midway", False), ("refused", False)]
+)
+def test_claude_code_that_lost_its_connection_is_asked_again(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, again: bool
+) -> None:
+    from nexusai.modules.agent import claude_cli
+
+    fake = Path(__file__).with_name("fake_claude.py")
+    monkeypatch.setenv("NEXUSAI_CLAUDE_CLI", f"{sys.executable} {fake}")
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", mode)
+    monkeypatch.setenv("FAKE_CLAUDE_WENT", str(tmp_path / "went"))
+    provider = claude_cli.ClaudeCliProvider(ctx)
+    ran: list[int] = []
+
+    class Counted:
+        name, sees = "claude-cli", False
+
+        def stream(self, request: ModelRequest) -> Iterator[Any]:
+            ran.append(1)
+            yield from provider.stream(request)
+
+    check_drop(ctx, monkeypatch, Counted(), again, lambda: len(ran))
 
 
 def test_a_long_wait_goes_back_in_line_instead_of_holding_the_call(

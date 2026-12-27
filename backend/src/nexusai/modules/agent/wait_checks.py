@@ -3,7 +3,7 @@ task's step waits for. One way for all of them.
 
 What facts can settle, they settle at once: another room, another folder, the address that was
 given, a name that's surely someone else's. For the rest the wait is only a description, and words
-can't be matched: "pen test" is in "open tests" and not in "security assessment". So the model gets
+can't be matched: "art" is in "started" and not in "painting". So the model gets
 one short question about it. What has to be asked about is kept in `wait_checks` first, once for
 each thing that came, so a model that's away or a restart puts the question off and loses nothing."""
 

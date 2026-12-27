@@ -251,7 +251,7 @@ test("PC-42 A time you give starts the task by itself, as one line you can step 
   // An hour from now, so it can't come while the check looks.
   const at = new Date(Date.now() + 3_600_000);
   const local = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}T${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-  await ask(page, `In an hour add up what I spent in December and confirm it with me. use tool propose_task ${JSON.stringify({ title: SPEND, done_when: "You said the total is right", start_at: local, steps: [{ text: "Add up the receipts" }, { text: "Confirm the total with you" }] })}`);
+  await ask(page, `In an hour add up what I spent in December and confirm it with me. use tool propose_task ${JSON.stringify({ title: SPEND, done_when: "You said the total is right", start_at: local, start_words: "In an hour", steps: [{ text: "Add up the receipts" }, { text: "Confirm the total with you", needs: "ok" }] })}`);
   await finished(page);
   const started = line(page, SPEND);
   await expect(started).toHaveAttribute("data-state", "next");
@@ -345,7 +345,7 @@ test("PC-43 when a task asks before a change, Answer in the chat it came from op
   await setPreset(request, "confirm");
   const title = "Order the printer paper";
   await page.goto("/agent/sessions/new?view=full");
-  await ask(page, `We're out of paper. use tool propose_task ${JSON.stringify({ title, done_when: "You said the order is right", steps: [{ text: "Count what's left" }, { text: "Confirm the order with you" }] })}`);
+  await ask(page, `We're out of paper. use tool propose_task ${JSON.stringify({ title, done_when: "You said the order is right", steps: [{ text: "Count what's left" }, { text: "Confirm the order with you", needs: "ok" }] })}`);
   await finished(page);
   const start = card(page, title).getByRole("button", { name: /^Start/ });
   await expect(start.or(line(page, title)).first()).toBeVisible();
@@ -376,7 +376,7 @@ test("PC-45 a task that ends with nothing to read says so where it comes back", 
   const title = "Clear the desk";
   const local = new Date(Date.now() + 3 * 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   await page.goto("/agent?view=full");
-  await ask(page, `Later. use tool propose_task ${JSON.stringify({ title, done_when: "It's clear", start_at: local, steps: [{ text: "Clear it" }] })} then say Set for later.`);
+  await ask(page, `Later. use tool propose_task ${JSON.stringify({ title, done_when: "It's clear", start_at: local, start_words: "Later", steps: [{ text: "Clear it" }] })} then say Set for later.`);
   await finished(page);
   // The person did it themselves before it started.
   const task = await taskOf(request, title);
