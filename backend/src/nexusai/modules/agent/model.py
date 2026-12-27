@@ -102,7 +102,7 @@ class GatewayChatModel(BaseChatModel):
     model_override: str | None = None
     # The agent file's effort (Anthropic's field), for a model that takes one.
     effort: str | None = None
-    # The one tool this call has to use.
+    # The one tool this call has to use, or ANY_TOOL of those it's given.
     must: str | None = None
 
     @property

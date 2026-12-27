@@ -22,6 +22,15 @@ TASK = {
 }  # fmt: skip
 
 
+def said(verdict: str) -> str:
+    """The three lines for a kind and whether something was told. Anything else goes as it is."""
+    kind, _, news = verdict.partition(" ")
+    if kind not in finish.KINDS or news not in ("NEWS", "NONE"):
+        return verdict
+    asks = "NONE" if kind == "CHAT" else "what they want done"
+    return f"ASKS: {asks}\nKIND: {kind}\nTELLS: {'Something else is so now.' if news == 'NEWS' else 'NONE'}"
+
+
 class Forgets(Posty):
     """Says what the check asks for, and never sets a task up unless it has no other tool."""
 
@@ -35,12 +44,13 @@ class Forgets(Posty):
         self.gives: dict[str, dict[str, Any]] = {}
 
     def stream(self, request: ModelRequest) -> Any:
-        if "Reply with two words" in request.instructions:
+        if "Reply with three lines" in request.instructions:
             self.checked.append(request.messages[-1].text)
-            yield TextChunk(self.verdict)
-        elif len(request.tools) == 1:
+            yield TextChunk(said(self.verdict))
+        elif 1 <= len(request.tools) <= 2:
             self.forced.append(request)
-            name = request.tools[0].name
+            names = [tool.name for tool in request.tools]
+            name = next((name for name in names if name in self.gives), names[0])
             yield self.call(name, **self.gives.get(name, TASK))
         elif self.replies:
             yield from self.replies.pop(0)
@@ -89,7 +99,7 @@ def test_a_yes_is_read_with_what_posty_offered(client: TestClient, script: Forge
 
 
 @pytest.mark.parametrize(
-    "verdict", ["NOW NONE", "MINE NONE", "CHAT", "", "It could be a TASK", "NOW, none."]
+    "verdict", ["NOW NONE", "MINE NONE", "TASK", "", "It could be a TASK", "KIND: work"]
 )
 def test_anything_else_is_only_answered(client: TestClient, script: Forgets, verdict: str) -> None:
     script.verdict = verdict
@@ -238,6 +248,39 @@ def test_a_routine_isnt_set_up_as_a_task_or_done_once(
     say(client, new_session(client), "हर सुबह देर से चलने वाली ट्रेनें बताओ")
     assert not tasks(client)
     assert len(db().fetch_all("SELECT 1 FROM team_tasks")) == 1
+
+
+def test_a_repeating_reminder_read_as_a_routine_is_still_a_reminder(
+    client: TestClient, script: Forgets
+) -> None:
+    script.verdict = "ROUTINE NONE"
+    pill = {"title": "Tomar la pastilla", "when": "2031-01-05T21:00", "repeat": "daily"}
+    script.gives = {"create_reminders": {"reminders": [pill]}}
+    say(client, new_session(client), "recuérdame cada noche tomar la pastilla")
+    assert [request.must for request in script.forced] == ["required"]
+    assert not db().fetch_all("SELECT 1 FROM team_tasks") and not tasks(client)
+    assert len(db().fetch_all("SELECT 1 FROM reminders")) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "kind", "news"),
+    [
+        ("ASKS: ask Olga who can\nKIND: TASK\nTELLS: NONE", "TASK", False),
+        ("**ASKS:** call me\n**KIND:** LATER.\n**TELLS:** Olga leads the lab.", "LATER", True),
+        # What's asked for, said again, is no news.
+        ("ASKS: ask Olga for the seats\nKIND: TASK\nTELLS: Ask Olga for the seats.", "TASK", False),
+        # Only told, so nothing is set up whatever it's called.
+        ("ASKS: NONE\nKIND: ROUTINE\nTELLS: They want amounts in euros.", "CHAT", True),
+        ("ASKS: NONE\nKIND: CHAT\nTELLS: none.", "CHAT", False),
+        # Not sure what they ask, but sure of the kind.
+        ("KIND: TASK", "TASK", False),
+        ("TASK NEWS", "NOW", False),
+    ],
+)  # fmt: skip
+def test_what_they_ask_and_what_they_told_are_read_apart(
+    answer: str, kind: str, news: bool
+) -> None:
+    assert finish.read(answer) == finish.Wants(kind, news)
 
 
 def test_one_short_thing_for_later_is_a_wake_up(client: TestClient, script: Forgets) -> None:

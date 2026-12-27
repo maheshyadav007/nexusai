@@ -753,6 +753,23 @@ def test_what_the_work_does_not_hold_or_tells_them_to_do_is_dropped(
     assert rows() == []
 
 
+@pytest.mark.parametrize(
+    ("text", "right"),
+    [
+        # A capital that only starts a sentence isn't a name.
+        ("Mirela Dobre looks after the printers. Her extension is 4417.", True),
+        ("Mirela Dobre looks after the printers. Son poste est le 4417.", True),
+        # A name, a number and what follows a short form still have to be in the source.
+        ("The printers are with Mirela Dobre. Her manager is Karl.", False),
+        ("Mirela Dobre looks after the printers. 4418 is her extension.", False),
+        ("Mirela Dobre looks after the printers with Dr. Weber.", False),
+    ],
+)
+def test_only_names_and_numbers_that_were_there_are_kept(text: str, right: bool) -> None:
+    source = "Mirela Dobre in Facilities looks after the badge printers, extension 4417."
+    assert night_shift.held(text, source) is right
+
+
 def test_a_wrong_finding_is_corrected_but_never_the_persons_note(
     client: TestClient, script: Reader
 ) -> None:

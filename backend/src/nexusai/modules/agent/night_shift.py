@@ -302,10 +302,25 @@ def outright(text: str, quote: str, words: str) -> bool:
 
 
 def _first(text: str, said_words: Collection[str]) -> set[str]:
-    """The note's first word is written with a capital whatever it is, so it's a name only when
+    """A sentence's first word is written with a capital whatever it is, so it's a name only when
     no form of it was said."""
-    first = tokens(text)[:1]
-    return set(first) if first and backed(first[0], said_words) else set()
+    return {word for word in _starts(text) if backed(word, said_words)}
+
+
+# A full stop that ends no sentence, so what follows is still read as a name.
+SHORT = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Prof|St|Hr|Fr|Sr|Sra|Mme|No|Nr|ext)\.$", re.I)
+
+
+def _starts(text: str) -> set[str]:
+    """The first word of each sentence. A number is never only a start. The first sentence's word
+    was let through, but "Her" at the start of the second was taken for a name nobody had said, and
+    a right note was thrown away (2026-12-27)."""
+    found, before = set[str](), ""
+    for part in re.split(r"(?<=[.!?])\s+|\n", text):
+        if not SHORT.search(before) and (words := tokens(part)) and not re.search(r"\d", words[0]):
+            found.add(words[0])
+        before = part.rstrip()
+    return found
 
 
 # Collect
@@ -637,7 +652,7 @@ def held(text: str, source: str) -> bool:
     """Whether every link, name and number in the text is in what it came from."""
     links = [link.strip(".,;:()[]<>\"'") for link in LINK.findall(text)]
     names = {w for name in NAMES.findall(LINK.sub(" ", text)) for w in tokens(name)}
-    there = {*tokens(source), *CONNECTING, *tokens(text)[:1]}
+    there = {*tokens(source), *CONNECTING, *_starts(text)}
     return all(link in source for link in links) and names <= there
 
 

@@ -2,12 +2,14 @@
 told, or a routine's result. Said in the prompt alone it rests on the model remembering, and a small
 one answered in words, set nothing up and saved nothing (GPT-6 Luna, 2026-12-26 and 27).
 
-What the person wants is one tiny question to the same model beside the reply: which kind of work it
-is, and whether they told something new. Code sees to the rest. The model is told as soon as it's
+What the person wants is one tiny question to the same model beside the reply: what they ask for,
+which kind of work that is, and what they told besides. Asked only whether there was news, it called
+the details of a request news (2026-12-27), so the two are written apart. Code sees to the rest. The model is told as soon as it's
 known, doesn't do the work piece by piece instead, and is sent back when it ends without it. "Do it
 for me" on a to-do needs no question."""
 
 import json
+import re
 import threading
 import uuid
 from collections import OrderedDict
@@ -21,12 +23,13 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ModelRequest, ModelResponse, hook_config
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
+from nexusai.kernel import textmatch
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import gateway
 from nexusai.modules.agent.context import FINISH, _starts_run, _text, _tool_name
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.prompts_builder import packaged
-from nexusai.modules.agent.providers import Message
+from nexusai.modules.agent.providers import ANY_TOOL, Message
 
 log = structlog.get_logger()
 AGENT = "request-check"
@@ -37,6 +40,7 @@ REMIND = "create_reminders"
 REMEMBER = "write_memory"
 REPORT = "report_run_result"
 KINDS = frozenset({"TASK", "ROUTINE", "LATER", "NOW", "MINE", "CHAT"})
+LINE = re.compile(r"^\W*(ASKS|KIND|TELLS)\W*:\s*(.*)$", re.M)
 # How long the end of a reply waits for the answer. It's asked for when the reply starts.
 SECONDS = 10.0
 READ_CHARS = 1500
@@ -98,10 +102,23 @@ def _ask(ctx: Context, session: str, turn: int, text: str, model: str | None) ->
         model_override=model,
         effort="low",
     )
-    words = [word.strip("*.:,\"'`") for word in result.text.split()]
-    # Anything else it writes is no answer, and the reply stands as it is.
-    kind = words[0] if words and words[0] in KINDS else "NOW"
-    return Wants(kind, len(words) > 1 and words[1] == "NEWS")
+    return read(result.text)
+
+
+def read(answer: str) -> Wants:
+    """The three lines it writes. Anything else is no answer, and the reply stands as it is."""
+    lines = {name: said.strip(" *\"'`") for name, said in LINE.findall(answer)}
+    asks, tells = (
+        "" if lines.get(name, "").strip(".").upper() == "NONE" else lines.get(name, "")
+        for name in ("ASKS", "TELLS")
+    )
+    kind = lines.get("KIND", "").strip(".,:")
+    if kind not in KINDS or ("ASKS" in lines and not asks and tells):
+        # They only told something, so there's nothing to set up.
+        kind = "NOW" if kind not in KINDS else "CHAT"
+    # What they ask for, said again, is nothing new.
+    again = textmatch.same(asks, tells) or textmatch.words(tells) <= textmatch.words(asks)
+    return Wants(kind, bool(tells) and not again)
 
 
 def ask(ctx: Context, session: str, turn: int, text: str, model: str | None) -> Future[Wants]:
@@ -144,6 +161,8 @@ class Owed:
     wanted: Callable[[float], bool]
     # Other tools that settle it as well.
     or_by: frozenset[str] = frozenset()
+    # What it may use in its place when it's sent back.
+    or_with: str = ""
     # Said once it's known, before the run ends without it.
     early: str = ""
     # What a model does piece by piece in its place, each held back once with what it's told.
@@ -170,7 +189,8 @@ TASK_INSTEAD = (
 )
 ROUTINE_INSTEAD = (
     "Not done: they want this again and again, so it's a routine. Give it to @routines with"
-    " team_assign, in the person's words, with when it runs or what starts it."
+    " team_assign, in the person's words, with when it runs or what starts it. If it only reminds"
+    " them of something they do themselves, call create_reminders."
 )
 LATER_INSTEAD = (
     "Not done: they want this later, not now. Call wake_me with the time, or with what it waits"
@@ -213,10 +233,14 @@ def _kinds(wants: Callable[[float], Wants]) -> list[Owed]:
             GIVE,
             "They want this again and again, so it's a routine, and nothing is set up yet. Call"
             " team_assign now, to @routines, with their words as the objective: what to do, and when"
-            f" it runs or what starts it. {NO_WORDS}",
+            " it runs or what starts it. If it only reminds them of something they do themselves,"
+            f" call create_reminders instead. {NO_WORDS}",
             is_kind("ROUTINE"),
             or_by=frozenset({SET_UP, LATER, REMIND}),
-            early="They want this again and again, so it's a routine: give it to @routines with"
+            # Read as a routine, a reminder that repeats still ends up as a reminder.
+            or_with=REMIND,
+            early="They want this again and again. If it only reminds them of something they do"
+            " themselves, call create_reminders. Else it's a routine: give it to @routines with"
             " team_assign, once, in their words.",
             instead=dict.fromkeys(
                 ("send_mail", "messages_reply", LATER, "create_tasks", SET_UP, GIVE),
@@ -350,10 +374,13 @@ class Finish(AgentMiddleware):
     def wrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
     ) -> ModelResponse:
-        """Sent back for it, the model has that one tool and has to use it."""
+        """Sent back for it, the model has only what settles it and has to use it."""
         one = self._sent_for(request.messages)
-        only = [tool for tool in request.tools if one and _tool_name(tool) == one.tool]
-        return handler(request.override(tools=only, tool_choice=one.tool) if one and only else request)  # fmt: skip
+        only = [t for t in request.tools if one and _tool_name(t) in {one.tool, one.or_with}]
+        if not only:
+            return handler(request)
+        must = _tool_name(only[0]) if len(only) == 1 else ANY_TOOL
+        return handler(request.override(tools=only, tool_choice=must))
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call, messages = request.tool_call, request.state["messages"]

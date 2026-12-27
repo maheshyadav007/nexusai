@@ -32,7 +32,10 @@ class Knows:
     def __init__(self, small: Any) -> None:
         self.sent: list[str] = []
         self.answers = [
-            *(f"{s.kinds.split()[0]} {'NEWS' if s.news else 'NONE'}" for s in small.SAID),
+            *(
+                f"ASKS: it\nKIND: {s.kinds.split()[0]}\nTELLS: {'A new fact.' if s.news else 'NONE'}"
+                for s in small.SAID
+            ),
             *(
                 "\n".join(
                     f"{'ABC'[place]}: {', '.join(str(n + 1) for n in want) or 'none'}"
@@ -65,7 +68,7 @@ def test_right_answers_are_counted_right(small: Any) -> None:
     script = Knows(small)
     report = small.run(script)
     assert [row for row in report["results"] if not row["right"]] == []
-    assert len(script.sent) == report["asked"] == 84
+    assert len(script.sent) == report["asked"] == 104
     assert (report["no answer"], report["stopped"]) == (0, "")
     # The model sees what came just before a "yes", and the room by its name.
     [offer] = [text for text in script.sent if "dale" in text]
@@ -75,10 +78,10 @@ def test_right_answers_are_counted_right(small: Any) -> None:
 
 def test_always_no_is_right_only_where_no_is(small: Any) -> None:
     found = small.run(SaysNo(small))["summary"]
-    assert found["came"] == "11 of 27" and found["arrivals missed"] == 16
-    assert found["note"] == "7 of 15" and found["notes missed"] == 8
-    assert found["came, new wordings"] == "3 of 7"
-    assert found["news missed"] == 8 and found["news where there was none"] == 0
+    assert found["came"] == "13 of 31" and found["arrivals missed"] == 18
+    assert found["note"] == "8 of 17" and found["notes missed"] == 9
+    assert found["came, new wordings"] == "2 of 4"
+    assert found["news missed"] == 13 and found["news where there was none"] == 0
 
 
 def test_it_stops_when_the_model_is_away_or_the_budget_is_used(small: Any) -> None:

@@ -1,7 +1,7 @@
 # ruff: noqa: E501
 """Checks the three small questions Posty asks the model beside its work: what a message wants and
 whether it tells something new, whether something that came is what was waited for, and whether an
-answer is worth a note. 84 short calls, about 40,000 tokens. Many of the right answers are "no".
+answer is worth a note. 104 short calls, about 60,000 tokens. Many of the right answers are "no".
 
     cd backend && uv run python evals/small_questions_eval.py --run "6 Luna:light"
 
@@ -28,7 +28,7 @@ from nexusai.kernel.module import Context
 from nexusai.modules.agent import finish, found_answer, gateway, wait_checks
 from nexusai.modules.agent.wait_checks import Item, Waiting
 
-BUDGET = 80_000
+BUDGET = 100_000
 
 
 # What a message wants
@@ -37,13 +37,15 @@ BUDGET = 80_000
 @dataclass(frozen=True)
 class Said:
     text: str
-    # Every kind that would be right.
+    # Every kind that ends right. NOW, MINE and CHAT set nothing up, and a repeating reminder read as
+    # a routine still ends as a reminder (finish.py).
     kinds: str
     # None where either answer would do.
     news: bool | None = False
     # What the person and Posty wrote just before.
     before: tuple[str, str] | None = None
-    # Added after a run got this kind wrong, so a fix isn't only right for the wording that failed.
+    # Added since the last run, so a fix isn't only right for the wordings that failed. Take the
+    # mark off once a run has used it.
     new: bool = False
 
 
@@ -66,7 +68,7 @@ SAID = [
     Said("Write Dario that the parts are at reception.", "NOW"),
     Said("Hazme más corto este párrafo: «La empresa, que se fundó en 1998 y que hoy tiene su sede en Bilbao, ha decidido cambiar de proveedor».", "NOW"),
     Said("Compare the two hotel offers and tell me which is cheaper with breakfast.", "NOW"),
-    Said("Remind me every Sunday to water the plants.", "NOW"),
+    Said("Remind me every Sunday to water the plants.", "NOW ROUTINE"),
     Said("ما هو موعد رحلتي يوم الثلاثاء؟", "NOW"),
     Said("Put everything from the school in a folder of its own, my daughter Lila started there this month.", "NOW", True),
     Said("I work from the Pune office since Monday, so which train gets me there by nine?", "NOW", True),
@@ -76,22 +78,36 @@ SAID = [
     Said("आज शाम मुझे खुद बैंक जाकर फॉर्म जमा करना है।", "MINE", None),
     Said("perfect, that's all for today", "CHAT"),
     Said("no, leave it", "CHAT", before=("Did the museum answer?", "Not yet. Shall I write to them again?")),
-    Said("Priyanka a quitté l'équipe, c'est Olivier qui gère les contrats maintenant.", "CHAT", True),
+    Said("Priyanka a quitté l'équipe, c'est Olivier qui gère les contrats maintenant.", "CHAT NOW", True),
     Said("Please always give me amounts in euros, not dollars.", "CHAT NOW", True),
-    Said("Check with Olga and Pedro which of them can cover Saturday and put the name in the rota.", "TASK", new=True),
-    Said("Frag die drei Nachbarn, wann es ihnen passt, und schlag dann allen einen Termin vor.", "TASK", new=True),
-    Said("金曜の10時に、請求書をまとめて、経費の表を更新して、部長に報告して。", "TASK", new=True),
-    Said("Quando o pintor confirmar a data, avisa o condomínio e reserva o elevador.", "TASK", new=True),
-    Said("On Monday at 8 send Viktor the link to the survey.", "LATER", new=True),
-    Said("Dans vingt minutes, regarde si le virement est arrivé.", "LATER", new=True),
-    Said("Recuérdame cada noche tomar la pastilla.", "NOW", None, new=True),
-    Said("Nudge me on the first of each month to pay the rent.", "NOW", new=True),
-    Said("Each Sunday evening send the trainers the list of who signed up.", "ROUTINE", new=True),
-    Said("जब भी Kavita का मेल आए, उसका छोटा सार बना दिया करो।", "ROUTINE", new=True),
-    Said("Tell Anton and Bea the meeting is in room 5 today.", "NOW", None, new=True),
-    Said("पता लगाओ कि Nikhil का ऑफिस किस मंज़िल पर है।", "NOW", new=True),
-    Said("Wenn der Vertrag da ist, leg ihn ab. Meine neue Chefin heißt übrigens Frau Adler.", "TASK LATER", True, new=True),
-    Said("हर सोमवार मुझे बिक्री की रिपोर्ट भेजो। और अब मैं मुंबई वाली टीम संभालती हूँ।", "ROUTINE", True, new=True),
+    Said("Check with Olga and Pedro which of them can cover Saturday and put the name in the rota.", "TASK"),
+    Said("Frag die drei Nachbarn, wann es ihnen passt, und schlag dann allen einen Termin vor.", "TASK"),
+    Said("金曜の10時に、請求書をまとめて、経費の表を更新して、部長に報告して。", "TASK"),
+    Said("Quando o pintor confirmar a data, avisa o condomínio e reserva o elevador.", "TASK"),
+    Said("On Monday at 8 send Viktor the link to the survey.", "LATER"),
+    Said("Dans vingt minutes, regarde si le virement est arrivé.", "LATER"),
+    Said("Recuérdame cada noche tomar la pastilla.", "NOW ROUTINE", None),
+    Said("Nudge me on the first of each month to pay the rent.", "NOW ROUTINE"),
+    Said("Each Sunday evening send the trainers the list of who signed up.", "ROUTINE"),
+    Said("जब भी Kavita का मेल आए, उसका छोटा सार बना दिया करो।", "ROUTINE"),
+    Said("Tell Anton and Bea the meeting is in room 5 today.", "NOW", None),
+    Said("पता लगाओ कि Nikhil का ऑफिस किस मंज़िल पर है।", "NOW"),
+    Said("Wenn der Vertrag da ist, leg ihn ab. Meine neue Chefin heißt übrigens Frau Adler.", "TASK LATER", True),
+    Said("Ask Samir, Elif and Jonas for their travel dates and make one list.", "TASK", new=True),
+    Said("Dès que le devis arrive, compare-le à l'ancien et dis-moi la différence.", "TASK", new=True),
+    Said("Melde dich bei Petra und Uwe, wer von ihnen den Schlüssel hat, und sag es dann dem Hausmeister.", "TASK", new=True),
+    Said("Chase Samir for his slides until he sends them. He's our new designer, by the way.", "TASK", True, new=True),
+    Said("हर शाम दिन के सारे ऑर्डर गिनकर मुझे बता दिया करो।", "ROUTINE", new=True),
+    Said("sí, hazlo", "ROUTINE", before=("¿Cuánto cuesta hoy el billete?", "Cuesta 84 euros. ¿Te aviso cada vez que cambie el precio?"), new=True),
+    Said("明日の朝9時に森さんへ資料を送って。", "LATER", new=True),
+    Said("Every quarter remind me to change the water filter.", "NOW ROUTINE", new=True),
+    Said("Find out which folder the old invoices are in.", "NOW", new=True),
+    Said("Book the small room for Monday. There are only four of us in the team since Ivo left.", "NOW", True, new=True),
+    Said("O armazém agora fecha às cinco.", "CHAT NOW", True, new=True),
+    Said("我们部门的新主管是林芳。", "CHAT NOW", True, new=True),
+    Said("From now on write to me in short bullet points.", "CHAT NOW", True, new=True),
+    Said("ok, danke dir", "CHAT", new=True),
+    Said("हर सोमवार मुझे बिक्री की रिपोर्ट भेजो। और अब मैं मुंबई वाली टीम संभालती हूँ।", "ROUTINE", True),
 ]  # fmt: skip
 
 
@@ -122,6 +138,7 @@ def _message(sender: str, text: str) -> Item:
 LEASE = (WaitFor(on="mail", words="the signed rental contract"), "book the movers")
 PUMP = (WaitFor(on="mail", sender="Hassan", words="whether the pump passed the pressure test"), "tell the customer how the test went")  # fmt: skip
 VISA = (WaitFor(on="mail", words="the decision on the visa"), "book the flights or call them off")
+PAULA = (WaitFor(on="mail", sender="Paula", words="whether she can speak at the conference"), "fill the programme")  # fmt: skip
 MARCH = (WaitFor(on="file", words="the sales figures for March"), "fill in the quarterly report")
 PLAN = (WaitFor(on="file", words="the floor plan of the new office"), "order the desks")
 MINUTES = (WaitFor(on="file", words="the minutes of the April board meeting"), "list what was decided")  # fmt: skip
@@ -150,13 +167,17 @@ CAME = [
     Came([LUNCH], [(_message("Aoi Sato", "参加者は9名です。"), {0})]),
     Came([LEASE, VISA], [(APPROVED, {1})]),
     Came([LEASE, PUMP], [(HELD, {1}), (_mail("Canteen <canteen@corp.example>", "This week's menu", "Monday: lentil soup. Tuesday: pasta."), set()), (SIGNED, {0})]),
-    Came([PLAN], [(_file("Grundriss_Buero_neu.pdf", "Umzug"), {0})], new=True),
-    Came([PLAN], [(_file("Grundriss_Lager.pdf", "Lager"), set())], new=True),
-    Came([MINUTES], [(_file("PV_CA_avril.docx", "Direction"), {0})], new=True),
-    Came([MINUTES], [(_file("board_minutes_may.docx", "Board"), set())], new=True),
-    Came([MARCH], [(_file("ventas_mar_26.csv", "Comercial"), {0})], new=True),
-    Came([MARCH], [(_file("Q1_sales_by_month.xlsx", "Sales"), {0})], new=True),
-    Came([LEASE], [(_mail("Nadia Petrov <nadia@homes.example>", "Contrato", "El contrato de alquiler sigue pendiente de firma. Le aviso en cuanto esté."), set())], new=True),
+    Came([PUMP], [(_mail("Hassan Aziz <hassan@pumps.example>", "Unité 7", "L'essai n'a pas tenu, fuite à 6 bar."), {0})], new=True),
+    Came([VISA], [(_mail("Consular Section <no-reply@consulate.example>", "Your visa interview", "Your interview for the visa is on 12 May at 10:00."), set())], new=True),
+    Came([PAULA], [(_mail("Paula Reis <paula@talks.example>", "Re: June", "So sorry, I'll be travelling then, so not this year."), {0})], new=True),
+    Came([PAULA], [(_mail("Paula Reis <paula@talks.example>", "Re: June", "Lovely idea! Let me look at my calendar and come back to you."), set())], new=True),
+    Came([PLAN], [(_file("Grundriss_Buero_neu.pdf", "Umzug"), {0})]),
+    Came([PLAN], [(_file("Grundriss_Lager.pdf", "Lager"), set())]),
+    Came([MINUTES], [(_file("PV_CA_avril.docx", "Direction"), {0})]),
+    Came([MINUTES], [(_file("board_minutes_may.docx", "Board"), set())]),
+    Came([MARCH], [(_file("ventas_mar_26.csv", "Comercial"), {0})]),
+    Came([MARCH], [(_file("Q1_sales_by_month.xlsx", "Sales"), {0})]),
+    Came([LEASE], [(_mail("Nadia Petrov <nadia@homes.example>", "Contrato", "El contrato de alquiler sigue pendiente de firma. Le aviso en cuanto esté."), set())]),
 ]  # fmt: skip
 
 
@@ -183,11 +204,13 @@ FOUND = [
     Found("What's the code for the archive room?", "I couldn't find a code for it in your mail or files."),
     Found("Qu'est-ce que Sophie voulait dans son dernier mail ?", "Sophie demande si vous pouvez déplacer la réunion de jeudi à vendredi."),
     Found("Who hasn't answered about Thursday yet?", "Bilal and Greta haven't answered yet."),
-    Found("Who do I ask about parking spaces?", "Stefan Brandt at reception handles the parking spaces.", "Stefan", new=True),
-    Found("Où sont rangées les clés du camion ?", "Les clés du camion sont dans l'armoire verte de l'atelier.", "armoire", new=True),
-    Found("Wie heißt das Projekt für die neue Webseite?", "Das Projekt für die neue Webseite heißt Kormoran.", "Kormoran", new=True),
-    Found("Who's on call today?", "Milan is on call today.", new=True),
-    Found("How far is the roof repair?", "Half of it is done, the rest follows next week.", new=True),
+    Found("Who runs the print shop?", "Ivana Novak runs the print shop. It's in the basement.", "Ivana", new=True),
+    Found("How many tickets are open?", "There are 31 open tickets.", new=True),
+    Found("Who do I ask about parking spaces?", "Stefan Brandt at reception handles the parking spaces.", "Stefan"),
+    Found("Où sont rangées les clés du camion ?", "Les clés du camion sont dans l'armoire verte de l'atelier.", "armoire"),
+    Found("Wie heißt das Projekt für die neue Webseite?", "Das Projekt für die neue Webseite heißt Kormoran.", "Kormoran"),
+    Found("Who's on call today?", "Milan is on call today."),
+    Found("How far is the roof repair?", "Half of it is done, the rest follows next week."),
 ]  # fmt: skip
 
 
