@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 ACCOUNT = "acct-test"
 # Words of the app's own small questions, and what is answered to each.
 CHECKS = {
-    "Reply with two words": "NOW NONE",
+    "Reply with three lines": "ASKS: it\nKIND: NOW\nTELLS: NONE",
     "Reply with the note or NONE": "NONE",
     "which of the waits it could be": "\n".join(f"{one}: 1, 2, 3, 4" for one in "ABCDEFGHIJ"),
 }
