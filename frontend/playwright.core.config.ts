@@ -1,5 +1,3 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import "./e2e/core/suite";
@@ -12,7 +10,8 @@ import { MATRIX } from "./e2e/ports";
 //   npx playwright test -c playwright.core.config.ts
 //   node scripts/core-report.mjs   → output/core-report/index.html
 //   CORE_REUSE=1 E2E_HOME=… npx playwright test -c playwright.core.config.ts -g ML-4   (servers already up)
-const home = (process.env.E2E_HOME ??= mkdtempSync(join(tmpdir(), "nexusai-core-")));
+// playwright.config.ts made it, and removes it at the end.
+const home = process.env.E2E_HOME!;
 
 export default defineConfig({
   ...base,
