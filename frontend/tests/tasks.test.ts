@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Task, TaskMessage, WorkStep } from "@/ui/client/contracts.generated";
-import { currentStep, goalWords, isSetUp, messagesOf, names, nextIs, owing, quietOnes } from "@/ui/client/tasks";
+import { currentStep, goalWords, isSetUp, messagesOf, names, nextIs, owing, quietOnes, yesStep } from "@/ui/client/tasks";
 
 const people = [{ id: 1, name: "Ravi" }, { id: 2, name: "Ana" }, { id: 3, name: "Kim" }];
 const step = (id: number, more: Partial<WorkStep> = {}): WorkStep => ({ id, text: `Step ${id}`, state: "pending", ...more });
@@ -24,6 +24,12 @@ describe("a task with steps", () => {
     expect(currentStep(task({ steps: [step(1, { state: "done" }), step(2), step(3, { state: "in_progress" })] }))?.id).toBe(3);
     expect(currentStep(task({ started: null }))).toBeUndefined();
     expect(currentStep(task({ done_by: "me" }))).toBeUndefined();
+  });
+
+  it("takes a yes for a step only when that step is what it asks for, not a tool or a question", () => {
+    const steps = [step(1, { state: "done" }), step(2, { waits_for: { on: "you" } })];
+    expect(yesStep(task({ steps, needs: "Step 2" }))?.id).toBe(2);
+    expect(yesStep(task({ steps, needs: "It has a question for you." }))).toBeUndefined();
   });
 
   it("shows every message that waits, also one whose step is gone or done", () => {

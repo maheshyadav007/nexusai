@@ -185,3 +185,18 @@ def test_what_other_agents_already_did_isnt_set_up_as_a_task_too(
     say(client, new_session(client), "ask the mail agent which mails have a deadline")
     assert db().fetch_all("SELECT 1 FROM team_tasks")
     assert not tasks(client) and not script.forced
+
+
+def test_work_given_to_itself_is_set_up_as_a_task(
+    client: TestClient, script: Forgets, fake: FakeMail
+) -> None:
+    """Posty gave the job to itself, and the person never saw a task (GPT-6 Luna, 2026-12-27)."""
+    connect(client, fake)
+    know(client, fake, RAVI)
+    given = script.call(
+        "team_assign", to="@posty", objective="Get Ravi's number", expected_output="It",
+        done_criteria="It's here", long_running=True,
+    )  # fmt: skip
+    script.replies = [[given]]
+    say(client, new_session(client), "get the number from ravi")
+    assert len(tasks(client)) == 1 and not db().fetch_all("SELECT 1 FROM team_tasks")

@@ -760,7 +760,7 @@ def _from_mail(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]:
                 mail.append((task.id, person, None, "mail", str(message), thread))
                 continue
         for step, wait in _waiting_steps(task, "mail"):
-            if waits.mail_waited_for(db, wait, event.type, event.payload, me):
+            if waits.mail_may_be_it(db, wait, event.type, event.payload, me):
                 mail.append((task.id, None, step.id, "mail", str(message), thread))
                 break
     return mail

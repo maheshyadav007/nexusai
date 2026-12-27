@@ -692,6 +692,55 @@ def test_only_chatgpts_own_failures_count_as_the_servers(status: int, again: boo
     assert isinstance(caught.value, chatgpt.ChatGptServerError) is again
 
 
+@pytest.mark.parametrize("server", ["chatgpt", "litellm"])
+@pytest.mark.parametrize(
+    ("begun", "error", "again"),
+    [
+        (False, "RemoteProtocolError", True),
+        (True, "RemoteProtocolError", False),
+        (False, "ConnectError", False),
+        (False, "ReadTimeout", False),
+    ],
+)
+def test_a_dropped_call_is_the_servers_failure_until_the_reply_began(
+    ctx: Context, monkeypatch: pytest.MonkeyPatch, server: str, begun: bool, error: str, again: bool
+) -> None:
+    """Dropped after a minute with nothing said, it wasn't tried again (6 Luna, 2026-12-27)."""
+    import httpx
+
+    from nexusai.modules.agent import providers
+    from nexusai.modules.models import chatgpt
+
+    line = {
+        "chatgpt": 'data: {"type": "response.output_text.delta", "delta": "Hi"}',
+        "litellm": 'data: {"choices": [{"delta": {"content": "Hi"}}]}',
+    }[server]
+
+    class Drops(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            if begun:
+                yield f"{line}\n\n".encode()
+            raise getattr(httpx, error)("gone")
+
+    http = httpx.Client(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, stream=Drops()))
+    )
+    provider: Any
+    if server == "chatgpt":
+        client = chatgpt.ChatGptClient(ctx.config.chatgpt)
+        client.http = http
+        monkeypatch.setattr(
+            providers.models, "chatgpt_events", lambda _, body: client.stream_events("t", body)
+        )
+        provider = providers.ChatGptProvider(ctx)
+    else:
+        provider = providers.OpenAiCompatibleProvider("http://x", "", True, 5)
+        provider.http = http
+    with pytest.raises(providers.ModelUnavailable) as caught:
+        list(provider.stream(ModelRequest("m", "Hi", [])))
+    assert isinstance(caught.value, ModelServerError) is again
+
+
 def test_a_long_wait_goes_back_in_line_instead_of_holding_the_call(
     ctx: Context, monkeypatch: pytest.MonkeyPatch
 ) -> None:
