@@ -107,6 +107,10 @@ class ModelNotConfigured(Exception):
     pass
 
 
+# Set as the tool to use when any of those given will do.
+ANY_TOOL = "required"
+
+
 @dataclass(frozen=True)
 class ToolSpec:
     name: str
@@ -276,7 +280,9 @@ class ChatGptProvider:
                 for t in request.tools
             ]
         if request.must:
-            body["tool_choice"] = {"type": "function", "name": request.must}
+            body["tool_choice"] = (
+                ANY_TOOL if request.must == ANY_TOOL else {"type": "function", "name": request.must}
+            )
 
         started = False
         try:
@@ -308,7 +314,7 @@ class ChatGptProvider:
             if FLAGGED.search(str(error)):
                 raise ModelFlagged(str(error)) from error
             if request.must and not started:
-                # A model that can't be told which tool to use is only given that one.
+                # A model that can't be told which tool to use is only given what fits.
                 yield from self.stream(replace(request, must=None))
                 return
             raise ModelUnavailable(str(error)) from error
