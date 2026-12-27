@@ -5,6 +5,7 @@ and back (HAND_IT_OVER_PLAN, part B). Scripted model and fake servers only."""
 import threading
 import time
 from datetime import UTC, datetime
+from email import message_from_bytes
 from typing import Any
 
 import pytest
@@ -28,6 +29,7 @@ from task_worlds import (
     db,
     idle,
     know,
+    message_id,
     say_all,
     send_ready,
     sent_to,
@@ -1083,3 +1085,112 @@ def test_every_task_from_before_reads_the_same_after_the_update(
         # And one of them can be handed over from here.
         plain = next(t for t in found if t["title"] == "Plain")
         do(client, "tasks.hand", code=409, id=plain["id"], to="posty")
+
+
+REFUND = "Refund from Ravi"
+REFUND_STEPS = ["Ask Ravi for the refund status", "Chase Ravi for an escalation", "Check the refund came"]  # fmt: skip
+
+
+@pytest.fixture
+def refund(client: TestClient, script: Posty, fake: FakeMail) -> dict[str, Any]:
+    """Ravi is asked, answers, and is asked for the next thing before the first step is ticked."""
+    connect(client, fake)
+    know(client, fake, RAVI)
+    mode(client, "auto")
+
+    def chase(run: Run) -> list[Any]:
+        plan = [
+            {"text": text, "state": state}
+            for text, state in zip(REFUND_STEPS, ("done", "in_progress", "pending"), strict=True)
+        ]
+        if "REPLY" in run.asked:
+            turn: list[Any] = [
+                script.call("send_mail", to=["ravi@example.com"], subject="Escalation details", body="Who can I escalate to?"),
+                script.call("update_plan", steps=plan),
+            ]  # fmt: skip
+        else:
+            turn = [script.call("send_mail", to=["ravi@example.com"], subject="Refund status", body="Where is it?")]  # fmt: skip
+        return [turn[len(run.called)]] if len(run.called) < len(turn) else [TextChunk("Waiting.")]
+
+    script.plays[REFUND] = chase
+    steps = [
+        {"text": REFUND_STEPS[0], "person": "Ravi"},
+        {"text": REFUND_STEPS[1], "person": "Ravi"},
+        {"text": REFUND_STEPS[2]},
+    ]
+    found = set_up(
+        client, script,
+        {"title": REFUND, "done_when": "The refund came", "people": [{"name": "Ravi"}], "steps": steps},
+    )  # fmt: skip
+    start(client, found["id"])
+    wait(lambda: len(fake.sent) == 1 and idle(), "the first mail")
+    return task(client, found["id"])
+
+
+def test_a_reply_ticks_its_step_and_the_next_question_goes_in_the_same_conversation(
+    client: TestClient, script: Posty, fake: FakeMail, refund: dict[str, Any]
+) -> None:
+    number = refund["id"]
+    first = message_id(fake, "ravi@example.com")
+    answer(fake, RAVI, "REPLY it takes 45 days", subject="Re: Refund status", in_reply_to=first)
+    wait(lambda: len(fake.sent) == 2 and idle(), "the second mail")
+
+    # A reply in the same conversation, though Posty gave no conversation and a new subject.
+    sent = message_from_bytes(fake.sent[1]["raw"])
+    assert sent["In-Reply-To"] and first in f"{sent['References']} {sent['In-Reply-To']}"
+    assert sent["Subject"] == "Re: Refund status"
+
+    # What Ravi gave is done, and the new question waits in the next step.
+    now = task(client, number)
+    assert [s["state"] for s in now["steps"]] == ["done", "in_progress", "pending"]
+    assert [m["step"] for m in now["messages"]] == [s["id"] for s in now["steps"][:2]]
+    assert now["waiting"] == 1 and now["stage"] == "waiting_others"
+
+    # Its chat says what set each run off.
+    said = [
+        row["text"]
+        for row in db().fetch_all(
+            "SELECT text FROM agent_turns WHERE session = ? ORDER BY id", (now["chat"],)
+        )
+    ]
+    assert said == ["Start on the task", "Ravi Kumar replied"]
+
+
+def test_opening_a_matter_again_brings_back_the_task_that_closed_it(
+    client: TestClient, script: Posty, fake: FakeMail, refund: dict[str, Any]
+) -> None:
+    number, parent = refund["id"], refund["set_up_in"]
+    with db().transaction() as tx:
+        matter = tx.execute(
+            "INSERT INTO matters (account, title, created, updated) SELECT account, 'Refund', '2026', '2026'"
+            " FROM threads LIMIT 1"
+        ).lastrowid
+        tx.execute("UPDATE tasks SET matter = ? WHERE id = ?", (matter, number))
+
+    def lines() -> list[str]:
+        return [line["kind"] for line in ask(client, "session.lines", id=parent)["lines"]]
+
+    do(client, "tasks.save", id=number, title=REFUND, notes="", status="done", proposed=False)
+    wait(idle, "it to close")
+    assert task(client, number)["status"] == "done" and lines() == ["started", "finished"]
+
+    do(client, "matters.reopen", id=matter)
+    wait(idle, "it to open again")
+    assert task(client, number)["status"] != "done" and lines() == ["started"]
+    # The mail it sent belongs with it, not in a matter of its own.
+    from nexusai.modules.agent import matters
+    from nexusai.modules.agent import module as agent
+
+    [found] = wait(
+        lambda: db().fetch_all(
+            "SELECT x.thread_id FROM task_messages m JOIN messages x ON x.message_id = m.sent_ref WHERE m.task = ?",
+            (number,),
+        ),
+        "the sent copy",
+    )
+    thread = found["thread_id"]
+    wait(idle, "the sent copy to be looked at")
+    with db().transaction() as tx:
+        tx.execute("UPDATE threads SET status = 'waiting_on_others' WHERE id = ?", (thread,))
+
+    assert matters.link(agent.current().ctx, thread) == matter

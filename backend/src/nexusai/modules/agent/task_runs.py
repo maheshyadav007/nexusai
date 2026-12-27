@@ -785,6 +785,19 @@ def _from_rooms(ctx: Context, tasks: list[Task], event: AppEvent) -> list[Found]
     return found
 
 
+def trigger(db: Database, task: int) -> str:
+    """Why this run starts, in words for its chat, when someone's answer is what started it."""
+    names = [
+        row["name"]
+        for row in db.fetch_all(
+            "SELECT p.name FROM task_answers a JOIN task_people p ON p.id = a.person"
+            " WHERE a.task = ? AND a.seen IS NULL GROUP BY p.id ORDER BY MIN(a.id)",
+            (task,),
+        )
+    ]
+    return f"{' and '.join(names)} replied" if names else ""
+
+
 def arrivals(ctx: Context, task: int) -> tuple[str, list[int], list[int]]:
     """What came and nobody has read, as data for the run; the answers and mail threads in it."""
     db = ctx.bus.db
@@ -924,11 +937,22 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
     refused: list[str] = []
     taken: set[int] = set()
     unneeded: list[int] = []
-    for position, item in enumerate(steps):
-        text = " ".join(str(item["text"]).split())
+    texts = [" ".join(str(item["text"]).split()) for item in steps]
+    matched: list[WorkStep | None] = []
+    for position, text in enumerate(texts):
         step = _match(task, position, text, len(steps), taken)
+        matched.append(step)
         if step is not None:
             taken.add(step.id)
+    # Whose next question still has an open step of its own to wait in.
+    held = {
+        step.person: step.id
+        for step, item in reversed(list(zip(matched, steps, strict=True)))
+        if step is not None and step.person is not None and item["state"] != "done"
+    }
+    moved: list[tuple[int, int]] = []
+    for text, step, item in zip(texts, matched, steps, strict=True):
+        if step is not None:
             other = _someone_else(task, step, text)
             if other is not None and step.state != "done":
                 return (
@@ -965,6 +989,14 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
             elif waiting:
                 refused.append(f'"{step.text}" isn\'t done: its message still waits for Send')
                 state = "in_progress"
+            elif (
+                person is not None
+                and not person.answered
+                and person.id in held
+                and _answered_step(ctx.bus.db, task, step)
+            ):
+                # They gave this, and were then asked for the next thing, which waits in its own step.
+                moved.append((step.id, held[person.id]))
             elif person is not None and not person.answered:
                 refused.append(f"\"{step.text}\" isn't done: {person.name} hasn't answered")
                 state = "in_progress"
@@ -977,6 +1009,8 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
                 "source": str(item.get("source") or "").strip("[] "),
             }
         )
+    for old, new in moved:
+        outgoing.move_later(_actor(ctx), task.id, old, new)
     if unneeded:
         outgoing.not_needed(_actor(ctx), task.id, unneeded)
     work.save_steps(_actor(ctx), task.id, values)
@@ -989,6 +1023,17 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
         said += "\n" + "\n".join(f"- {s.text}: {s.result or 'done'}" for s in after.steps) + "\n"
         said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the whole answer as summary, any table first. That is all the person reads, so write it in markdown, a short heading and a list for each part, with links. That finishes the task.'
     return said
+
+
+def _answered_step(db: Database, task: Task, step: WorkStep) -> bool:
+    """Whether they answered after they were written to for this step, whatever went out since."""
+    return bool(
+        db.fetch_all(
+            "SELECT 1 FROM task_answers WHERE task = ?1 AND person = ?2 AND at >="
+            " (SELECT MIN(sent) FROM task_messages WHERE task = ?1 AND step = ?3)",
+            (task.id, step.person, step.id),
+        )
+    )
 
 
 def _came_for(ctx: Context, task: Task, step: WorkStep, source: str) -> bool:

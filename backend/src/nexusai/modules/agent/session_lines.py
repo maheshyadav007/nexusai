@@ -214,6 +214,20 @@ END;
 """,
 )
 
+# Closed by mistake and opened again, a task isn't finished, so its chat doesn't say so. One that
+# came back with a report did finish once, and keeps its line.
+REOPENED_MIGRATION = Migration(
+    "agent_session_lines_004",
+    """
+DELETE FROM session_lines WHERE work = 'task' AND kind = 'finished' AND COALESCE(text, '') = ''
+  AND ref IN (SELECT id FROM tasks WHERE status != 'done');
+CREATE TRIGGER session_line_task_reopened AFTER UPDATE OF status ON tasks
+WHEN OLD.status = 'done' AND NEW.status != 'done' BEGIN
+  DELETE FROM session_lines WHERE work = 'task' AND ref = NEW.id AND kind = 'finished' AND COALESCE(text, '') = '';
+END;
+""",
+)
+
 
 def taken_up(ctx: Context, chat: str, task: int) -> None:
     """A task that's going on, asked about in another chat: it shows there from now on, once."""

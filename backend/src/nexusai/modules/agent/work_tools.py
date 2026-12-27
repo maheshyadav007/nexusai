@@ -1601,6 +1601,11 @@ def specs(
             thread_id=thread_id,
             source="agent",
         )
+        if prepared.keeps(ctx, session):
+            draft = prepared.in_conversation(ctx, session, draft)
+        else:
+            draft = mail.as_reply(ctx, draft)
+        subject, thread_id = draft.subject, draft.thread_id
 
         def work() -> str:
             # Sent in Posty's own words, so it isn't the person changing its draft.
@@ -1693,6 +1698,7 @@ def specs(
                 thread_id=thread_id,
                 source="agent",
             )
+            draft = mail.as_reply(ctx, draft)
             drafts.remember(ctx, thread_id, body, draft_id)
             mail.save_draft(draft, ctx)
             return "Saved as a draft. Nothing was sent."

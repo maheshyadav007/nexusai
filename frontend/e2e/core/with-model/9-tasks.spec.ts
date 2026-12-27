@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ask, CONTROL, finished, openCoreHome, people, post, setPreset, settle, shot, signIn } from "../mailbox";
+import { ask, CONTROL, finished, judged, openCoreHome, people, post, setPreset, settle, shot, signIn } from "../mailbox";
 import { findIn } from "../../find";
 
 // Sections 9 and 10 of docs/CORE_FEATURES.md: tasks Posty does, on the fake model and the made-up
@@ -426,4 +426,58 @@ test("PC-44 A wake-up on its own is enough for something short, and waits under 
   await expect(inWork(page, "Say hi to me")).toHaveCount(0);
   await list.getByRole("button", { name: /^Up next/ }).click();
   await expect(inWork(page, "Say hi to me")).toHaveCount(1);
+});
+
+test("PC-46 A task's own chat says what set Posty going, and its steps count the same everywhere", async ({ page, request }) => {
+  const title = "Refund for the cancelled trip";
+  await setPreset(request, "confirm");
+  const steps = [{ text: "Ask for the refund status", person: priya.name }, { text: "Ask who to escalate to", person: priya.name }, { text: "Check the refund came" }];
+  await ask(page, `Follow up the refund with ${priya.name} (${priya.address}). use tool propose_task ${JSON.stringify({ title, done_when: "The refund came", people: [{ name: priya.name }], steps, messages: [{ person: priya.name, subject: title, text: "Hi Priya, where is the refund?" }] })}`);
+  await card(page, title).getByRole("button", { name: "Start and send 1" }).click();
+  await line(page, title).getByRole("button").first().click();
+  await expect(page.getByTestId("session-count")).toHaveText("0/3");
+  const plan = { steps: [{ text: steps[0]!.text, state: "done", note: "45 to 60 working days" }, { text: steps[1]!.text, state: "in_progress" }, { text: steps[2]!.text, state: "pending" }] };
+  await post(request, CONTROL, { subject: `Re: ${title}`, sender: `${priya.name} <${priya.address}>`, body: `It takes 45 to 60 working days. use tool update_plan ${JSON.stringify(plan)}` });
+  // What came is a line of its own, with its time, above what Posty did about it.
+  await expect(page.getByTestId("wakeup-marker").filter({ hasText: "Priya Nair replied" })).toContainText(/\d+:\d\d/, { timeout: 30_000 });
+  await finished(page);
+  await openSteps(page, "1/3");
+  await expect(page.getByTestId("task-step").first()).toHaveAttribute("data-state", "done");
+  await expect(page.getByTestId("task-step").nth(1)).toHaveAttribute("data-state", "current");
+  await shot(page, "PC-46-steps");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await settle(page);
+  await expect(page.getByTestId("wakeup-marker").filter({ hasText: "Priya Nair replied" })).toHaveCount(1);
+  await both(page, "PC-46");
+});
+
+test("NY-30 On its matter, a task opens from its words, and is marked done from its circle or menu, with Undo", async ({ page, request }) => {
+  const subject = "Trip refund papers";
+  const title = "Chase the trip refund";
+  await setPreset(request, "confirm");
+  await judged(request, { subject }, { status: "waiting_on_you", importance: "high" });
+  const matter = async () => ((await post(request, "/api/queries/matters.brief")).needs_you as { id: number; title: string }[]).find((one) => one.title.includes(subject))?.id;
+  await expect.poll(matter, { timeout: 20_000 }).toBeTruthy();
+  const id = (await matter())!;
+  await ask(page, `Chase it with ${priya.name} (${priya.address}). use tool propose_task ${JSON.stringify({ title, done_when: "The refund came", matter: id, people: [{ name: priya.name }], steps: [{ text: "Ask for the refund", person: priya.name }], messages: [{ person: priya.name, subject: title, text: "Hi Priya, where is it?" }] })}`);
+  await card(page, title).getByRole("button", { name: "Start and send 1" }).click();
+  await expect(line(page, title)).toBeVisible();
+  await page.goto(`/matters?matter=${id}`);
+  const task = page.getByRole("region", { name: "Suggested" }).getByRole("link", { name: title });
+  await expect(task).toBeVisible();
+  // Posty is doing it, so there is no circle to press by mistake.
+  await expect(page.getByRole("main").getByRole("checkbox", { name: new RegExp(title) })).toHaveCount(0);
+  await shot(page, "NY-30");
+  await task.click();
+  await expect(page.getByRole("dialog")).toContainText("Ask for the refund");
+  expect((await taskOf(request, title)).status).not.toBe("done");
+  await page.goto(`/matters?matter=${id}`);
+  await task.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Done", exact: true }).click();
+  await expect.poll(async () => (await taskOf(request, title)).status).toBe("done");
+  // When more is open in the matter, it asks about that first. Left open, Undo is still there.
+  await page.addLocatorHandler(page.getByRole("dialog"), () => page.keyboard.press("Escape"));
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect.poll(async () => (await taskOf(request, title)).status).not.toBe("done");
 });

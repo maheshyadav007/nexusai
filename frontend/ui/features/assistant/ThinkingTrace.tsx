@@ -101,6 +101,10 @@ const TOOL_SHOWN: Readonly<Record<string, { label: StringKey; icon: IconName; ch
 /** A value or a count, so a long list in a tool's input stays one short chip. */
 const chipText = (value: unknown) => (Array.isArray(value) ? tn("tool.items", value.length) : String(value));
 
+/** How far a task is after Posty wrote its plan, as it was saved: "1 of 3 steps done". What Posty
+ *  asked for can differ, when a step still waits for someone. */
+export const planSaved = (output: unknown) => (typeof output === "string" ? /saved: (\d+ of \d+ steps done)/i.exec(output)?.[1] : undefined);
+
 const asText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value, null, 2));
 
 /** How a tool call reads in the trace. */
@@ -138,7 +142,7 @@ function useElapsed(running: boolean) {
 
 function ToolRow({ part }: { part: ToolPart }) {
   const [open, setOpen] = useState(false);
-  const { label, icon, chip } = toolStep(toolName(part), part.input, part.title);
+  const { label, icon, chip } = toolStep(toolName(part), part.input, part.title ?? (toolName(part) === "update_plan" ? planSaved(part.output) : undefined));
   const failed = part.state === "output-error";
   const denied = part.state === "output-denied";
   return (

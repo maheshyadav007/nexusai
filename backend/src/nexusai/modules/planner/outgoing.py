@@ -143,6 +143,17 @@ def not_needed(ctx: Context, task: int, messages: list[int]) -> None:
         _changed(ctx, work, task)
 
 
+def move_later(ctx: Context, task: int, step: int, to: int) -> None:
+    """What a step's person was asked after they answered it belongs to the step that waits for it."""
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE task_messages SET step = ?3 WHERE task = ?1 AND step = ?2 AND sent > (SELECT MAX(a.at)"
+            " FROM task_answers a JOIN task_steps s ON s.person = a.person WHERE a.task = ?1 AND s.id = ?2)",
+            (task, step, to),
+        )
+        _changed(ctx, work, task)
+
+
 @work_module.query("tasks.prepared")
 def list_prepared(query: ListPrepared, ctx: Context) -> PreparedMessages:
     """Those of a task that hasn't begun go out as it begins, so they aren't listed alone."""

@@ -169,6 +169,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-27 | An opened task with steps says when it's done, who and what it needs, and its steps with how many are done. The messages Posty wrote stand under their step and can be changed, dropped or sent; one Send sends them all; what comes next is beside it; once it's done, what came of it is first | ☑️ |
 | NY-28 | An answer by mail finds its task and step by itself, the app closed or open, also when several people are asked at once | ☑️ |
 | NY-29 | Any task can change hands midway: Do it for me gives it to Posty, I'll do it takes it back, and no step, answer or message is lost. The row says "3 ready" or "Waiting for 2" only while Posty does it, and Undo brings a removed task back whole | ☑️ |
+| NY-30 | On its matter's page, a click on a task's words opens it. One Posty is doing has no circle to press by mistake; right-click has Done, with Undo. Opening a matter again also opens the task that closed it | ☑️ |
 
 ## 10. Posty (chat)
 
@@ -218,6 +219,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-43 | A step that needs your OK waits for you: under the task's title, where you asked and in its own session, is what Posty found, with Confirm and Change. Posty can't tick it. Confirm finishes the task; the question stays where it was, and what came of it stands after it. When it stops to ask before a change instead, Answer opens what it asks | ☑️ |
 | PC-44 | Something short for later is only a wake-up, with no task, and waits under Up next | ☑️ |
 | PC-45 | Whatever comes back from a session, a message, a question, a result or a stop, stands where it came, under the session's title with the curve turned round. Several together are one curve, each a press away. A question with choices is answered right there, and work that ends with nothing to read says so. A question answered late or in another chat, work you stop, writing in the chat meanwhile and opening the app again lose nothing and show nothing twice | ☑️ |
+| PC-46 | A task's own chat says what set Posty going, such as "Priya Nair replied" with the time, like a wake-up. The steps count the same in the title and in Posty's plan: what someone answered is done, and the next one is marked while it waits | ☑️ |
 
 ## 11. Posty on mail
 

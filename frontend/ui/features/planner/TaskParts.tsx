@@ -205,9 +205,9 @@ function StepRow({ task, step, current, live, bare, sendable, onAdd }: { task: T
     { id: "remove", label: t("todo.menu.remove"), danger: true, divider: true, onSelect: () => change.mutate({ task: task.id, id: step.id, remove: true }, failed) },
   ] : [];
   const field = editing ? <StepField key={editing} label={t(editing === "text" ? "task.step.edit" : "task.step.result")} value={step[editing] ?? ""} {...(editing === "result" ? { most: 2000 } : {})} onSave={save} onCancel={() => setEditing(null)} /> : null;
-  // Turning while Posty is at it, half full while it waits for the person's yes; otherwise it can be ticked.
+  // Turning while Posty is at it, half full while it waits for the person's yes, a dot while it waits for someone else; otherwise it can be ticked.
   const mark = current && (task.stage === "working" || task.needs) ? <StateMark state={task.needs ? "asks" : "working"} />
-    : <StepMark label={t("todo.check", { title: step.text })} state={done ? "done" : "open"} {...(live ? { onChange: (on: boolean) => change.mutate({ task: task.id, id: step.id, done: on }, failed) } : {})} />;
+    : <StepMark label={t("todo.check", { title: step.text })} state={done ? "done" : current && task.started ? "current" : "open"} {...(live ? { onChange: (on: boolean) => change.mutate({ task: task.id, id: step.id, done: on }, failed) } : {})} />;
   return (
     <Step card={!live && !bare} mark={mark} state={done ? "done" : current ? "current" : "open"} items={items} text={editing === "text" ? field : step.text} result={editing === "result" ? field : step.result} time={done && step.at ? <time dateTime={step.at}>{at(step.at)}</time> : null}>
       {messages.length ? <ul className="flex flex-col gap-2 pl-6">{messages.map((message, index) => <StepMessage key={message.id} message={message} first={index === 0} alone={sendable < 2} />)}</ul> : null}
