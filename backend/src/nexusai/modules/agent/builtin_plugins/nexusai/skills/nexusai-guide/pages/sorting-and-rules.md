@@ -19,7 +19,8 @@ Right after sorting, setup asks for the names that should still reach the person
 ## Rules
 
 - A rule files matching mail with no model involved: a sender, words in the subject or body; then a folder, mark read, skip the AI, or notify.
-- The person's rules run before any agent sees the mail. Order: rules that keep mail from the AI, then other rules, then the {{agent.mail.name}}.
+- The person's rules run before any agent sees the mail. Order: rules that keep mail from the AI, then other rules, then the {{agent.mail.name}}. Among those, default folders come first, then subject rules, then sender rules; of two of one kind, the person's newest choice wins.
+- Hide from AI and Let the AI read (right-click on mail) replace the sender's older rules, and Undo brings them back. The message says how many conversations moved, and what couldn't move and why: another rule keeps it in its folder, the person filed it by hand, or rules are off.
 - Built-in header rules sort machine mail (no-reply, mailing lists) and the kinds Promotions, Updates, Forums and Social. Mail from the person's own company is never Promotions.
 - Agents use `list_rules`, `save_rule` (makes or replaces one) and `remove_rules`. A folder's own rule is set with `update_mail_folders`. Settings › Mail › Rules shows them all.
 - "Sort existing mail" in the New folder dialog (a folder filed by {{agent.session.name}}) has the AI look through older mail for what belongs there; it uses the person's plan. For a folder that already exists: Edit folder… › More settings › File older mail here, which first says how many conversations and about how many tokens.

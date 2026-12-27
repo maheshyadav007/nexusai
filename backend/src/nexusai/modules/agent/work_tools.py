@@ -1553,8 +1553,10 @@ def specs(
         )
 
         def work() -> str:
-            mail.upsert_rule(ctx, rule)
-            return f"Saved the rule {name}."
+            moved = mail.upsert_rule(ctx, rule)
+            if not category:
+                return f"Saved the rule {name}."
+            return f"Saved the rule {name}. {moved} conversations already here moved to {category}."
 
         detail = " and ".join(f"{c.field} has “{c.value}”" for c in conditions)
         return guard(tool_call_id, "save_rule", "data", f"Save rule: {name}", detail, work)

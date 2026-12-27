@@ -3,6 +3,7 @@
 import json
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -263,8 +264,8 @@ class Engine:
             return None
         # What keeps mail from the AI is checked before what lets it read, each in its own
         # order: most mail is tools' mail, so that's sorted first, and mail no rule claims
-        # reaches the AI.
-        ordered = sorted(self.rules, key=lambda rule: not rule.actions.skip_agent)
+        # reaches the AI. Mail the person let in is asked with the first.
+        ordered = sorted(self.rules, key=lambda rule: not (rule.actions.skip_agent or rule.lets_in))
         return evaluate(parsed, ordered, self.own_domain, self.folder_modes)
 
     def decide(self, emails: Sequence[ParsedMessage]) -> list[Decision]:
@@ -396,16 +397,43 @@ def kind_of(rule: MailRule) -> int:
     return min(kinds, default=OTHER_KIND)
 
 
+def chosen_now(rule: MailRule) -> MailRule:
+    """The rule as the person's newest choice."""
+    return rule.model_copy(update={"chosen": time.time()})
+
+
+def same_choice(one: MailRule, other: MailRule) -> bool:
+    return one.model_copy(update={"chosen": other.chosen}) == other
+
+
+def without_senders(rule: MailRule, senders: set[str]) -> MailRule | None:
+    """The rule for everyone else it names, or None when it was only about these senders."""
+    left = []
+    for condition in rule.conditions:
+        if condition.field in {"sender", "sender_exact"}:
+            named = texts(condition)
+            others = [value for value in named if value.lower() not in senders]
+            if named and not others:
+                if rule.match == "all":
+                    return None
+                continue
+            if len(others) < len(named):
+                condition = condition.model_copy(update={"value": others[0], "values": others[1:]})
+        left.append(condition)
+    return rule.model_copy(update={"conditions": left}) if left else None
+
+
 def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -> list[MailRule]:
     """Default folders' rules (`starters`, like [PLM]) win over everything; then subject rules
-    before sender rules before the rest; ties follow sidebar position, then the order written."""
+    before sender rules before the rest; ties go to the person's newest choice, then follow
+    sidebar position, then the order written."""
     settings = {row["name"]: row for row in folders}
     starters = {name.casefold() for name in starters}
     indexed = []
     for index, rule in enumerate(rules):
         category = rule.actions.category
         folder = settings.get(category)
-        if folder is not None and folder["mode"] == "smart":
+        if folder is not None and folder["mode"] == "smart" and not rule.chosen:
             continue
         # A folder the AI skips as a whole, like Automated, keeps all it's given. Elsewhere each
         # sender's own rule says whether the AI reads it, as the person chose when sorting.
@@ -421,9 +449,10 @@ def for_folders(rules: list[MailRule], folders: list[Any], starters: set[str]) -
             (
                 (category or "").casefold() not in starters,
                 kind_of(rule),
+                -rule.chosen,
                 (folder["position"] or 1_000_000) if folder else index,
                 index,
                 rule,
             )
         )
-    return [item[4] for item in sorted(indexed, key=lambda item: item[:4])]
+    return [item[5] for item in sorted(indexed, key=lambda item: item[:5])]

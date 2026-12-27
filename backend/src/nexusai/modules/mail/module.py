@@ -3,12 +3,13 @@ import json
 import re
 import sqlite3
 import threading
+from collections import Counter
 from datetime import UTC, datetime
 from email import policy as email_policy
 from email.parser import BytesParser
 from email.utils import getaddresses, parseaddr
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import structlog
 
@@ -129,6 +130,7 @@ from nexusai.contracts.mail import (
     SortCategory,
     SplitFolders,
     StartPstUpload,
+    StayedPut,
     StopHistory,
     SubjectTags,
     SuggestRecipients,
@@ -159,7 +161,12 @@ from nexusai.modules.mail import (
 )
 from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail.imap import DELETING_ROLES, Folder, distinct_total, test_imap
-from nexusai.modules.mail.parse import SUBJECT_PREFIX, normalize_subject, parse_message
+from nexusai.modules.mail.parse import (
+    SUBJECT_PREFIX,
+    ParsedMessage,
+    normalize_subject,
+    parse_message,
+)
 from nexusai.modules.mail.pop3 import test_pop3
 from nexusai.modules.mail.rules import own_domain_of
 from nexusai.modules.mail.sync import MailSync
@@ -975,6 +982,23 @@ def hide_from_ai(command: HideFromAi, ctx: Context) -> HiddenFromAi:
     return hiding.hide(ctx, command)
 
 
+# How the rules Hide from AI and Let the AI read make are named.
+CHOICES = ("Hidden: ", "Let in: ")
+
+
+def _left_of(old: MailRule, choice: MailRule) -> MailRule | None:
+    """What an older rule still does beside this choice. A newer choice for the same mail takes
+    the place of the older one, and one for all of a sender's mail takes the place of any rule
+    that sender had, as on the Sort page."""
+    if old.name.startswith(CHOICES) and old.conditions == choice.conditions:
+        return None
+    if any(c.field != "sender_exact" for c in choice.conditions):
+        return old
+    return rules.without_senders(
+        old, {v.lower() for c in choice.conditions for v in rules.texts(c)}
+    )
+
+
 @mail_module.command("mail.hide.rule")
 def hide_by_rule(command: HideByRule, ctx: Context) -> HiddenFromAi:
     """Mail like this conversation's, by its ticked tags (all of them) and senders (any of them),
@@ -1015,6 +1039,7 @@ def hide_by_rule(command: HideByRule, ctx: Context) -> HiddenFromAi:
         name=name,
         conditions=conditions,
         actions=RuleActions(category=folder, skip_agent=not command.reads),
+        lets_in=command.reads,
     )
     state: dict[str, Any] = {"scope": "rule", "rule": name, "sender": "", "folder": folder or ""}
     state["made"] = made
@@ -1022,42 +1047,67 @@ def hide_by_rule(command: HideByRule, ctx: Context) -> HiddenFromAi:
     hiding.remember(
         ctx, state, sorted({*thread_ids, command.thread}) if command.move_existing else []
     )
-    # The person's newer choice for the same mail takes the place of the older one.
-    same = [
-        r
-        for r in rules.load_rules(ctx.config.home)
-        if r.name.startswith(("Hidden: ", "Let in: ")) and r.conditions == rule.conditions
-    ]
-    state["replaced"] = [r.model_dump(mode="json") for r in same]
-    gone = {r.name for r in same}
-    rules.change_rules(
-        ctx.config.home,
-        lambda now: [*(r for r in now if r.name not in gone), _with_folder(ctx, rule)],
-    )
+    rule = rules.chosen_now(_with_folder(ctx, rule))
+
+    def changed(now: list[MailRule]) -> list[MailRule]:
+        after = [(number, old, _left_of(old, rule)) for number, old in enumerate(now)]
+        replaced = [(number, old) for number, old, left in after if left != old]
+        state["places"] = [number for number, _ in replaced]
+        state["replaced"] = [old.model_dump(mode="json") for _, old in replaced]
+        return [*(left for _, _, left in after if left is not None), rule]
+
+    rules.change_rules(ctx.config.home, changed)
     moved = 0
+    stayed: Stayed = Counter()
     if command.move_existing:
         moved = (
-            _file_existing(ctx, folder, conditions)
+            _file_existing(ctx, folder, conditions, stayed)
             if folder
-            else _let_in_existing(ctx, name, conditions)
+            else _let_in_existing(ctx, name, conditions, stayed)
         )
     undo = hiding.save_undo(ctx, state)
     with ctx.bus.unit_of_work() as work:
         work.emit("rules.changed", {"count": 1}, source="mail", trace_id=ctx.trace_id)
-    return HiddenFromAi(undo=undo, folder=folder or "", emails=moved)
+    return HiddenFromAi(
+        undo=undo,
+        folder=folder or "",
+        emails=moved,
+        stayed=[
+            StayedPut(conversations=count, folder=where, why=why)
+            for (where, why), count in stayed.most_common()
+        ],
+    )
 
 
-def _let_in_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> int:
+def _kept_names(ctx: Context) -> set[str]:
+    rows = ctx.bus.db.fetch_all(f"SELECT name FROM {store.KEPT_FOLDERS}")  # noqa: S608
+    return {row["name"] for row in rows}
+
+
+def _let_in_existing(
+    ctx: Context, name: str, conditions: list[RuleCondition], stayed: Stayed
+) -> int:
     """Mail already here that a rule with no folder now catches leaves Kept private for Read by
     Posty, unless the person filed it there themselves."""
     engine = rule_engine(ctx, _own_domain(ctx))
     moved: set[int] = set()
+    kept = _kept_names(ctx)
     with ctx.bus.db.transaction() as tx:
         for row in _latest_matching(ctx, conditions):
             raw = store.raw_of(ctx.bus.db, row["id"])
-            match = engine.match(parse_message(raw)) if raw is not None else None
-            if match is None or match.name != name:
+            if raw is None:
                 continue
+            parsed = parse_message(raw)
+            match = engine.match(parsed)
+            here = tx.execute(
+                "SELECT category,category_source FROM threads WHERE id=?", (row["thread_id"],)
+            ).fetchone()
+            if match is None or match.name != name:
+                if here["category"] in kept and _covers(conditions, parsed):
+                    stayed[here["category"], "rule" if engine.on else "off"] += 1
+                continue
+            if here["category"] in kept and here["category_source"] == "user":
+                stayed[here["category"], "person"] += 1
             tx.execute(
                 "UPDATE messages SET rule=?,why=? WHERE id=?", (match.name, match.why, row["id"])
             )
@@ -1303,17 +1353,19 @@ def set_category(command: SetThreadCategory, ctx: Context) -> MailDone:
 # Rules
 
 
-def upsert_rule(ctx: Context, rule: MailRule) -> None:
+def upsert_rule(ctx: Context, rule: MailRule) -> int:
+    """Saves one rule as the newest choice, and says how many conversations here it moved."""
     before = rules.load_rules(ctx.config.home)
-    rule = _with_folder(ctx, rule)
+    rule = rules.chosen_now(_with_folder(ctx, rule))
 
     def changed(existing: list[MailRule]) -> list[MailRule]:
         return [*(item for item in existing if item.name != rule.name), rule]
 
     rules.change_rules(ctx.config.home, changed)
-    _file_changed_rules(ctx, before, [rule])
+    moved = _file_changed_rules(ctx, before, [rule])
     with ctx.bus.unit_of_work() as work:
         work.emit("rules.changed", {"count": 1}, source="mail", trace_id=ctx.trace_id)
+    return moved
 
 
 def _with_folder(ctx: Context, rule: MailRule) -> MailRule:
@@ -1350,13 +1402,14 @@ def _real_folder(ctx: Context, name: str, *, reads: bool) -> str:
     return clean
 
 
-def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRule]) -> None:
+def _file_changed_rules(ctx: Context, before: list[MailRule], saved: list[MailRule]) -> int:
     """Mail already here moves for a filing rule that's new or changed, as Move existing mail
     does in the folder dialog: saving a rule and seeing nothing move looked broken."""
     old = {rule.name: rule for rule in before}
     moved = sum(_file_by_rule(ctx, rule) for rule in saved if old.get(rule.name) != rule)
     if moved:
         _categories_changed(ctx)
+    return moved
 
 
 def _file_by_rule(ctx: Context, rule: MailRule) -> int:
@@ -1387,7 +1440,17 @@ def get_rules(query: GetRules, ctx: Context) -> RuleSet:
 @mail_module.command("rules.save")
 def save_rules(command: RuleSet, ctx: Context) -> RuleSet:
     before = rules.load_rules(ctx.config.home)
-    command = command.model_copy(update={"rules": [_with_folder(ctx, r) for r in command.rules]})
+    old = {rule.name: rule for rule in before}
+
+    def dated(rule: MailRule) -> MailRule:
+        # Only a new or changed rule is a newer choice; the rest were sent back as they were.
+        was = old.get(rule.name)
+        same = was is not None and rules.same_choice(rule, was)
+        return was if was is not None and same else rules.chosen_now(rule)
+
+    command = command.model_copy(
+        update={"rules": [dated(_with_folder(ctx, r)) for r in command.rules]}
+    )
     rules.save_rules(ctx.config.home, command)
     _file_changed_rules(ctx, before, command.rules)
     with ctx.bus.unit_of_work() as work:
@@ -1642,7 +1705,8 @@ def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
     # Saving files only what the rules as saved would give this one, the same engine as new mail:
     # a rule keeping mail from the AI is asked first, so a Read folder can't take that mail (bug
     # 2026-12-10: the dialog said 3 would move, and none did).
-    own = CATEGORY_RULE_PREFIX + folder
+    # Hide from AI and Let the AI read also take the place of the sender's older rules.
+    own = rule.name if rule.name.startswith(CHOICES) else CATEGORY_RULE_PREFIX + folder
     engine = rule_engine(ctx, _own_domain(ctx), trying=rule.model_copy(update={"name": own}))
     # With any, each condition alone can match, so SQL can only narrow by one when there is one.
     rows = _latest_matching(ctx, conditions if rule.match == "all" else [])
@@ -1657,7 +1721,9 @@ def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
             won = engine.match(parsed)
             # Saving moves it whichever of the folder's rules wins, so the same test here.
             won_folder = (won.actions.category or "") if won is not None else ""
-            if folder and won_folder.casefold() == folder.casefold():
+            if (folder and won_folder.casefold() == folder.casefold()) or (
+                not folder and won is not None and won.name == own
+            ):
                 taken.add(row["thread_id"])
     if not caught:
         return [], set()
@@ -1670,11 +1736,14 @@ def _caught(ctx: Context, rule: MailRule) -> tuple[list[sqlite3.Row], set[int]]:
         " ORDER BY t.named IS NULL, t.last_date DESC",
         tuple(caught),
     )
+    kept = _kept_names(ctx)
     moving = {
         row["id"]
         for row in threads
         if row["id"] in taken
         and (row["category"] or "").casefold() != folder.casefold()
+        # Let in with no folder: only what's kept private moves.
+        and (folder or row["category"] in kept)
         and row["category_source"] != "user"
     }
     return threads, moving
@@ -1777,14 +1846,16 @@ def _apply_category_rule(
             and not (rule.name.startswith(rule_name + ": ") and not conditions)
         ]
         if conditions:
-            kept.append(
-                MailRule(
-                    name=rule_name,
-                    conditions=conditions,
-                    exceptions=[e for e in exceptions or [] if rules.filled(e)],
-                    actions=RuleActions(category=name, skip_agent=not reads),
-                )
+            rule = MailRule(
+                name=rule_name,
+                conditions=conditions,
+                exceptions=[e for e in exceptions or [] if rules.filled(e)],
+                actions=RuleActions(category=name, skip_agent=not reads),
             )
+            was = next((r for r in existing if r.name == rule_name), None)
+            # Renaming the folder or its Priority setting isn't a newer choice of its mail.
+            same = was is not None and rules.same_choice(rule, was)
+            kept.append(was if was is not None and same else rules.chosen_now(rule))
         return kept
 
     rules.change_rules(ctx.config.home, changed)
@@ -1793,9 +1864,23 @@ def _apply_category_rule(
     return _file_existing(ctx, name, conditions)
 
 
-def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> int:
+# Conversations a choice covers that didn't move, by the folder they're in and why.
+Stayed = Counter[tuple[str | None, Literal["rule", "person", "off"]]]
+
+
+def _covers(conditions: list[RuleCondition], parsed: ParsedMessage) -> bool:
+    """Whether the email itself fits: the search in the database only narrows."""
+    return rules.rule_matches(
+        MailRule(name="covers", conditions=conditions, actions=RuleActions()), parsed
+    )
+
+
+def _file_existing(
+    ctx: Context, name: str, conditions: list[RuleCondition], stayed: Stayed | None = None
+) -> int:
     """Mail already here that these conditions catch goes to the folder, when the rules as saved
-    now put it there: an earlier rule that wins keeps it. A conversation the person filed stays."""
+    now put it there: an earlier rule that wins keeps it. A conversation the person filed stays.
+    What stayed elsewhere is counted in `stayed`."""
     engine = rule_engine(ctx, _own_domain(ctx))
     changed_threads: set[int] = set()
     rows = _latest_matching(ctx, conditions)
@@ -1805,8 +1890,15 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
             raw = store.raw_of(ctx.bus.db, row["id"])
             if raw is None:
                 continue
-            match = engine.match(parse_message(raw))
+            parsed = parse_message(raw)
+            match = engine.match(parsed)
+            was = tx.execute("SELECT category FROM threads WHERE id=?", (row["thread_id"],))
+            place = was.fetchone()["category"]
+            # Already in the folder, it's refiled by the rule but doesn't count as moved.
+            here = (place or "").casefold() == name.casefold()
             if not match or match.actions.category != name:
+                if stayed is not None and not here and _covers(conditions, parsed):
+                    stayed[place, "rule" if engine.on else "off"] += 1
                 continue
             tx.execute(
                 "UPDATE messages SET rule=?,why=? WHERE id=?", (match.name, match.why, row["id"])
@@ -1814,9 +1906,6 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
             tx.execute(
                 "UPDATE threads SET latest_rule=? WHERE id=?", (match.name, row["thread_id"])
             )
-            was = tx.execute("SELECT category FROM threads WHERE id=?", (row["thread_id"],))
-            # Already in the folder, it's refiled by the rule but doesn't count as moved.
-            here = (was.fetchone()["category"] or "").casefold() == name.casefold()
             filed = tx.execute(
                 "UPDATE threads SET category=?,category_source='rule',why=? WHERE id=?"
                 " AND COALESCE(category_source,'')!='user'",
@@ -1824,6 +1913,8 @@ def _file_existing(ctx: Context, name: str, conditions: list[RuleCondition]) -> 
             ).rowcount
             if filed and not here:
                 changed_threads.add(row["thread_id"])
+            elif not filed and not here and stayed is not None:
+                stayed[place, "person"] += 1
     return len(changed_threads)
 
 
@@ -2039,7 +2130,10 @@ def rule_engine(
         ]
         starters = {item["name"] for item in ctx.config.mail.starter_categories}
         others = [rule for rule in ordered if rule.name != trying.name]
-        ordered = rules.for_folders([*others, trying], folders_, starters)
+        if trying.name.startswith(CHOICES):
+            left = (_left_of(rule, trying) for rule in others)
+            others = [rule for rule in left if rule is not None]
+        ordered = rules.for_folders([*others, rules.chosen_now(trying)], folders_, starters)
     return rules.Engine(
         ordered,
         own_domain,
@@ -2321,6 +2415,7 @@ def ordered_rules(ctx: Context) -> list[MailRule]:
                 MailRule(
                     name=rule_name,
                     enabled=canonical.enabled if canonical else True,
+                    chosen=canonical.chosen if canonical else 0,
                     conditions=conditions,
                     actions=canonical.actions.model_copy(
                         update={

@@ -355,9 +355,13 @@ export type Folder6 = string | null;
 export type NewFolder = string | null;
 export type InPriority = boolean;
 export type MoveExisting = boolean;
+export type Conversations1 = number;
+export type Folder7 = string | null;
+export type Why3 = "rule" | "person" | "off";
 export type Undo3 = number;
-export type Folder7 = string;
+export type Folder8 = string;
 export type Emails = number;
+export type Stayed = StayedPut[];
 export type Undo4 = number;
 export type Sender1 = string;
 export type Field =
@@ -830,6 +834,8 @@ export type Exceptions =
       RuleCondition,
       RuleCondition
     ];
+export type Chosen = number;
+export type LetsIn = boolean;
 export type Mode = "exact" | "smart";
 export type Description = string;
 export type Name9 = string;
@@ -839,7 +845,7 @@ export type Proposed = boolean;
 export type PrioritySuggested = boolean;
 export type PriorityWhy = string | null;
 export type NeededYou = number;
-export type Why3 = string | null;
+export type Why4 = string | null;
 export type Sender2 = string | null;
 export type Subject2 = string | null;
 export type Count2 = number;
@@ -997,7 +1003,7 @@ export type Conditions2 =
       RuleCondition,
       RuleCondition
     ];
-export type Conversations1 = number;
+export type Conversations2 = number;
 export type Name11 = string;
 export type Sender4 = string;
 export type Emails1 = number;
@@ -1548,7 +1554,7 @@ export type NotYou = string[];
  */
 export type Names3 = string[];
 export type Sender6 = string;
-export type Folder8 = string | null;
+export type Folder9 = string | null;
 export type Quote = string;
 export type Word = string;
 export type Total4 = number;
@@ -1556,7 +1562,7 @@ export type Examples = MeExample[];
 export type Thread3 = number;
 export type Subject5 = string;
 export type Sender7 = string;
-export type Folder9 = string | null;
+export type Folder10 = string | null;
 export type Quote1 = string;
 export type Date1 = string;
 export type Items = NamedYou[];
@@ -1565,7 +1571,7 @@ export type Subject6 = string;
 export type Sender8 = string;
 export type Date2 = string;
 export type Named1 = string | null;
-export type Conversations2 = number;
+export type Conversations3 = number;
 export type Named2 = number;
 export type ToMove = number;
 export type Examples1 = RuleExample[];
@@ -1622,7 +1628,7 @@ export type DateFrom = string | null;
 export type DateTo = string | null;
 export type Category5 = string | null;
 export type HasAttachment = boolean | null;
-export type Folder10 =
+export type Folder11 =
   | ("inbox" | "sent" | "drafts" | "trash" | "archive" | "other" | "junk")
   | ("priority" | "important" | "starred" | "all" | "reads" | "kept")
   | null;
@@ -1632,7 +1638,7 @@ export type Tags2 = string[] | null;
 export type Unread2 = boolean | null;
 export type Starred = boolean | null;
 export type Limit1 = number;
-export type Folder11 =
+export type Folder12 =
   | ("inbox" | "sent" | "drafts" | "trash" | "archive" | "other" | "junk")
   | ("priority" | "important" | "starred" | "all" | "reads" | "kept")
   | null;
@@ -1727,7 +1733,7 @@ export type Merges = FolderMergeSuggestion[];
 export type Suggestions = LearningFolderSuggestion[];
 export type Name23 = string;
 export type Confirm = boolean;
-export type Conversations3 = number;
+export type Conversations4 = number;
 export type EstimatedTokens = number;
 export type Queued = number;
 export type Again = boolean;
@@ -1753,7 +1759,7 @@ export type Kept1 = string;
 export type Own = boolean;
 export type Examples3 = string[];
 export type Emails3 = SortEmail[];
-export type Folder12 = string;
+export type Folder13 = string;
 export type Kinds = SortKind[];
 export type Odd = number;
 export type OddExamples = string[];
@@ -1772,9 +1778,9 @@ export type Sender13 = string;
 export type Side1 = "reads" | "ignores";
 export type Own1 = boolean;
 export type Name24 = string;
-export type Folder13 = string | null;
+export type Folder14 = string | null;
 export type Sender14 = string;
-export type Folder14 = string;
+export type Folder15 = string;
 export type Said = string;
 /**
  * @maxItems 20000
@@ -1786,7 +1792,7 @@ export type Sender15 = string | null;
 export type DateFrom1 = string | null;
 export type DateTo1 = string | null;
 export type Source4 = ("upload" | "email" | "home") | null;
-export type Folder15 = string | null;
+export type Folder16 = string | null;
 export type Tag3 = string | null;
 export type Query1 = string;
 export type Filed1 = boolean | null;
@@ -1799,7 +1805,7 @@ export type ContentType1 = string;
 export type Size5 = number;
 export type Date3 = string;
 export type Source5 = "upload" | "email" | "home";
-export type Folder16 = string | null;
+export type Folder17 = string | null;
 export type Tags4 = string[];
 export type ThreadId4 = number | null;
 export type Risky = boolean;
@@ -1855,7 +1861,7 @@ export type Query3 = string;
 export type Lines = PageBox[];
 export type Marks1 = PageBox[];
 export type Key7 = string;
-export type Folder17 = string | null;
+export type Folder18 = string | null;
 /**
  * @maxItems 32
  */
@@ -1877,7 +1883,7 @@ export type Status5 = string | null;
 export type UnreadOnly = boolean;
 export type FlaggedOnly = boolean;
 export type Query4 = string | null;
-export type Folder18 = string | null;
+export type Folder19 = string | null;
 export type Id19 = string;
 export type Title = string;
 export type Source6 = "threads" | "documents" | "tasks" | "reminders";
@@ -2813,7 +2819,7 @@ export type MentionsMe = boolean;
 export type Urgent1 = boolean;
 export type Room1 = number | null;
 export type AnswerTo = number | null;
-export type Folder19 = string;
+export type Folder20 = string;
 export type Id62 = number;
 export type Session11 = string;
 export type Title16 = string;
@@ -2925,7 +2931,7 @@ export type Kind17 = "skill" | "server" | "agent" | "command" | "hook" | "other"
 export type Name39 = string;
 export type Description5 = string;
 export type Used = boolean;
-export type Why4 = string;
+export type Why5 = string;
 export type Id76 = string;
 export type Name40 = string;
 export type Handle = string;
@@ -3047,7 +3053,7 @@ export type Importance4 = string;
 export type Status19 = string;
 export type Category8 = string | null;
 export type LastDate1 = string;
-export type Why5 = string | null;
+export type Why6 = string | null;
 export type QuietDays = number;
 export type NextAction = string | null;
 export type FollowUpOn = string | null;
@@ -3207,7 +3213,7 @@ export type New = BriefLine[];
 export type Open = BriefLine[];
 export type Title25 = string;
 export type When6 = string | null;
-export type Why6 = string;
+export type Why7 = string;
 export type Brief = string;
 export type NeedsYou = TodayThread[];
 export type FollowUps = TodayThread[];
@@ -3443,7 +3449,7 @@ export type Kind26 =
   | "accepted"
   | "declined";
 export type Text31 = string;
-export type Why7 = string;
+export type Why8 = string;
 export type Who2 = string;
 export type Excerpt1 = string;
 export type Matter3 = number;
@@ -3470,11 +3476,11 @@ export type Status26 = string;
 export type Emails7 = number;
 export type LastDate3 = string;
 export type How2 = string;
-export type Why8 = string;
+export type Why9 = string;
 export type Matter4 = number;
 export type Title31 = string;
 export type State17 = "waiting_on_you" | "waiting_on_others" | "fyi" | "done";
-export type Why9 = string;
+export type Why10 = string;
 export type Ref4 = string;
 export type Title32 = string;
 export type Events2 = MatterChange[];
@@ -3494,7 +3500,7 @@ export type Title33 = string;
 export type When9 = string | null;
 export type Suggested3 = boolean;
 export type Proposed2 = boolean;
-export type Why10 = string;
+export type Why11 = string;
 export type Ref6 = string;
 export type Matter5 = number | null;
 export type Title34 = string;
@@ -3515,7 +3521,7 @@ export type Id114 = number;
 export type Into2 = number;
 export type Matter6 = number;
 export type Ref7 = string;
-export type Why11 = string;
+export type Why12 = string;
 export type Start2 = string | null;
 export type Days = number;
 export type IncludeDone = boolean;
@@ -4496,7 +4502,7 @@ export type Id150 = string | null;
 export type Id151 = string;
 export type Mirror1 = string | null;
 export type Id152 = string;
-export type Folder20 = string;
+export type Folder21 = string;
 export type Kind37 = "mail" | "document";
 export type Ref9 = string;
 export type Score1 = number;
@@ -5266,7 +5272,7 @@ export type Proxy = string | null;
 export type EventCount = number;
 export type FailedEvents = number;
 export type Report = string;
-export type Folder21 = string;
+export type Folder22 = string;
 export type Part3 = string;
 export type MemoryBytes1 = number;
 export type Parts2 = ResourcePart[];
@@ -5345,6 +5351,7 @@ export interface Contracts {
   HideChoice?: HideChoice;
   HideFromAiPreview?: HideFromAiPreview;
   HideByRule?: HideByRule;
+  StayedPut?: StayedPut;
   HiddenFromAi?: HiddenFromAi;
   UndoHide?: UndoHide;
   ThreadInInbox?: ThreadInInbox;
@@ -6593,13 +6600,26 @@ export interface HideByRule {
   move_existing?: MoveExisting;
 }
 /**
+ * Mail a choice covers that didn't move: how many conversations, where they are, and why.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "StayedPut".
+ */
+export interface StayedPut {
+  conversations: Conversations1;
+  folder?: Folder7;
+  why: Why3;
+  [k: string]: unknown;
+}
+/**
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "HiddenFromAi".
  */
 export interface HiddenFromAi {
   undo: Undo3;
-  folder: Folder7;
+  folder: Folder8;
   emails: Emails;
+  stayed?: Stayed;
   [k: string]: unknown;
 }
 /**
@@ -6651,6 +6671,8 @@ export interface MailRule {
   conditions: Conditions;
   exceptions?: Exceptions;
   actions: RuleActions;
+  chosen?: Chosen;
+  lets_in?: LetsIn;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -6666,7 +6688,7 @@ export interface MailCategory {
   priority_suggested?: PrioritySuggested;
   priority_why?: PriorityWhy;
   needed_you?: NeededYou;
-  why?: Why3;
+  why?: Why4;
   sender?: Sender2;
   subject?: Subject2;
   count?: Count2;
@@ -6727,7 +6749,7 @@ export interface PreviewCategoryRule {
  * via the `definition` "CategoryRulePreview".
  */
 export interface CategoryRulePreview {
-  conversations: Conversations1;
+  conversations: Conversations2;
   [k: string]: unknown;
 }
 /**
@@ -6895,7 +6917,7 @@ export interface PreviewMe {
  */
 export interface MeExample {
   sender: Sender6;
-  folder: Folder8;
+  folder: Folder9;
   quote: Quote;
   word: Word;
   [k: string]: unknown;
@@ -6921,7 +6943,7 @@ export interface NamedYou {
   thread: Thread3;
   subject: Subject5;
   sender: Sender7;
-  folder: Folder9;
+  folder: Folder10;
   quote: Quote1;
   date: Date1;
   [k: string]: unknown;
@@ -6965,7 +6987,7 @@ export interface RuleExample {
  * via the `definition` "RulePreview".
  */
 export interface RulePreview {
-  conversations: Conversations2;
+  conversations: Conversations3;
   named: Named2;
   to_move?: ToMove;
   examples: Examples1;
@@ -7122,7 +7144,7 @@ export interface SearchMail {
   date_to?: DateTo;
   category?: Category5;
   has_attachment?: HasAttachment;
-  folder?: Folder10;
+  folder?: Folder11;
   location?: Location2;
   recipient?: string | null;
   subject?: Subject8;
@@ -7138,7 +7160,7 @@ export interface SearchMail {
  * via the `definition` "GetSubjectTags".
  */
 export interface GetSubjectTags {
-  folder?: Folder11;
+  folder?: Folder12;
   location?: Location3;
   category?: Category6;
 }
@@ -7481,7 +7503,7 @@ export interface SortCategory {
  * via the `definition` "CategorySortEstimate".
  */
 export interface CategorySortEstimate {
-  conversations: Conversations3;
+  conversations: Conversations4;
   estimated_tokens: EstimatedTokens;
   queued?: Queued;
   [k: string]: unknown;
@@ -7553,7 +7575,7 @@ export interface SortSender {
   own: Own;
   examples: Examples3;
   emails: Emails3;
-  folder?: Folder12;
+  folder?: Folder13;
   kinds?: Kinds;
   odd?: Odd;
   odd_examples?: OddExamples;
@@ -7589,7 +7611,7 @@ export interface SortSenderChoice {
   side: Side1;
   own?: Own1;
   name?: Name24;
-  folder?: Folder13;
+  folder?: Folder14;
 }
 /**
  * Always put mail from this sender in this folder: what's here now and what's to come.
@@ -7599,7 +7621,7 @@ export interface SortSenderChoice {
  */
 export interface FileSender {
   sender: Sender14;
-  folder: Folder14;
+  folder: Folder15;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -7634,7 +7656,7 @@ export interface ListDocuments {
   date_from?: DateFrom1;
   date_to?: DateTo1;
   source?: Source4;
-  folder?: Folder15;
+  folder?: Folder16;
   tag?: Tag3;
   query?: Query1;
   filed?: Filed1;
@@ -7653,7 +7675,7 @@ export interface DocumentRow {
   size: Size5;
   date: Date3;
   source: Source5;
-  folder: Folder16;
+  folder: Folder17;
   tags: Tags4;
   thread_id?: ThreadId4;
   risky?: Risky;
@@ -7816,7 +7838,7 @@ export interface PageText {
  */
 export interface UpdateDocument {
   key: Key7;
-  folder?: Folder17;
+  folder?: Folder18;
   tags?: Tags6;
 }
 /**
@@ -7879,7 +7901,7 @@ export interface PanelFilters {
   unread_only?: UnreadOnly;
   flagged_only?: FlaggedOnly;
   query?: Query4;
-  folder?: Folder18;
+  folder?: Folder19;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -9383,7 +9405,7 @@ export interface WaitFor {
   urgent?: Urgent1;
   room?: Room1;
   answer_to?: AnswerTo;
-  folder?: Folder19;
+  folder?: Folder20;
 }
 /**
  * A routine that runs once, in the chat it was set in: at a time, or when a mail or a room
@@ -9745,7 +9767,7 @@ export interface PluginPart {
   name: Name39;
   description?: Description5;
   used: Used;
-  why?: Why4;
+  why?: Why5;
   [k: string]: unknown;
 }
 /**
@@ -10106,7 +10128,7 @@ export interface TodayThread {
   status: Status19;
   category: Category8;
   last_date: LastDate1;
-  why: Why5;
+  why: Why6;
   quiet_days?: QuietDays;
   next_action?: NextAction;
   follow_up_on?: FollowUpOn;
@@ -10532,7 +10554,7 @@ export interface BriefSections {
 export interface DoneItem {
   title: Title25;
   when?: When6;
-  why?: Why6;
+  why?: Why7;
   [k: string]: unknown;
 }
 /**
@@ -11150,7 +11172,7 @@ export interface MatterChange {
   time: Time24;
   kind: Kind26;
   text: Text31;
-  why?: Why7;
+  why?: Why8;
   source?: SourceRef | null;
   who?: Who2;
   excerpt?: Excerpt1;
@@ -11221,7 +11243,7 @@ export interface MatterThread {
   emails: Emails7;
   last_date: LastDate3;
   how: How2;
-  why: Why8;
+  why: Why9;
   [k: string]: unknown;
 }
 /**
@@ -11234,7 +11256,7 @@ export interface MatterLinkRow {
   matter: Matter4;
   title: Title31;
   state: State17;
-  why: Why9;
+  why: Why10;
   [k: string]: unknown;
 }
 /**
@@ -11292,7 +11314,7 @@ export interface MatterItem {
   when?: When9;
   suggested?: Suggested3;
   proposed?: Proposed2;
-  why?: Why10;
+  why?: Why11;
   [k: string]: unknown;
 }
 /**
@@ -11343,7 +11365,7 @@ export interface MergeMatters {
 export interface AttachToMatter {
   matter: Matter6;
   ref: Ref7;
-  why?: Why11;
+  why?: Why12;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -12263,7 +12285,7 @@ export interface SaveSemanticSettings {
  */
 export interface ImportModel {
   id: Id152;
-  folder: Folder20;
+  folder: Folder21;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -14031,7 +14053,7 @@ export interface ExportData {}
  * via the `definition` "ExportStarted".
  */
 export interface ExportStarted {
-  folder: Folder21;
+  folder: Folder22;
   [k: string]: unknown;
 }
 /**

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, findRow, openCoreHome, settle, shot } from "./mailbox";
+import { answers, findRow, openCoreHome, post, settle, shot } from "./mailbox";
 
 // Section 11 of docs/CORE_FEATURES.md: Posty on mail.
 
@@ -45,7 +45,26 @@ test("PM-9 Hide from AI and Let the AI read: Mail › Folder › Name, one size,
   await dialog.getByRole("button", { name: "Hide", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText(/is hidden from AI/).first()).toBeVisible();
+  await expect(page.getByText(/^\d+ moved$/).first()).toBeVisible();
   // Undo puts the sender's mail back where it was.
   await page.getByRole("button", { name: "Undo" }).last().click();
   await expect(await findRow(page, `${answers.filler.subjectPrefix} 7`)).toBeVisible();
+});
+
+test("PM-9 mail another rule keeps says it can't move, and what keeps it", async ({ page, request }) => {
+  const { rules } = await post(request, "/api/queries/rules.get");
+  const kept = { name: "Kept by subject", conditions: [{ field: "subject", value: answers.filler.subjectPrefix }], actions: { category: "Shopping", skip_agent: true } };
+  await post(request, "/api/commands/rules.save", { rules: [...rules, kept] });
+  await page.goto("/mail/all");
+  await settle(page);
+  await (await findRow(page, `${answers.filler.subjectPrefix} 7`)).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Let the AI read" }).click();
+  const dialog = page.getByTestId("hide-from-ai");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Let in", exact: true }).click();
+  await expect(page.getByText(/^Can't move /).first()).toBeVisible();
+  await expect(page.getByText(/in Shopping: a rule keeps (it|them) there/).first()).toBeVisible();
+  await shot(page, "PM-9-cant-move");
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await post(request, "/api/commands/rules.save", { rules });
 });
