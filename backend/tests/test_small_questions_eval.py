@@ -6,7 +6,9 @@ from typing import Any
 
 import pytest
 
+from fake_chatgpt import CHECKS
 from nexusai.modules.agent import found_answer, gateway, wait_checks
+from nexusai.modules.agent.prompts_builder import packaged
 from nexusai.modules.agent.providers import ModelUnavailable, TextChunk
 from test_team_eval import load
 
@@ -88,3 +90,9 @@ def test_it_stops_when_the_model_is_away_or_the_budget_is_used(small: Any) -> No
     away = small.run(Away(small))
     assert away["no answer"] == 3 and "three calls" in away["stopped"]
     assert "budget" in small.run(Knows(small), budget=0)["stopped"]
+
+
+def test_the_browser_checks_fake_knows_every_question(small: Any) -> None:
+    """It answers by words of the prompts, so a prompt that changes takes its answer along."""
+    prompts = [packaged(f"{name}.md") for name in ("what-they-want", "worth-a-note", "is-it-here")]
+    assert all(any(words in prompt for words in CHECKS) for prompt in prompts)
