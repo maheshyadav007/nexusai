@@ -3,22 +3,6 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { Pressable } from "./Pressable";
 
-/** A titled group of rows. Every page's lists use it, so a list reads the same everywhere: a small
- * heading with its count, then rows on the page with a hairline between them. */
-export function ListGroup({ title, detail, tone = "default", label, children }: { title: string; detail?: string | undefined; tone?: "default" | "waiting" | "danger"; label?: string; children: ReactNode }) {
-  const color = tone === "waiting" ? "text-agent-waiting" : tone === "danger" ? "text-status-danger" : "text-ink-primary";
-  return (
-    <section aria-label={label ?? title} className="flex flex-col gap-1">
-      <h2 className={`mx-3 flex items-baseline gap-2 text-sm font-medium ${color}`}>
-        {title}
-        {detail ? <span className="font-normal text-ink-muted">{detail}</span> : null}
-      </h2>
-      {/* No panel: rows on the page, a hairline between them (2026-12 look). */}
-      <ul className="flex flex-col">{children}</ul>
-    </section>
-  );
-}
-
 const LEAD = {
   // A dot, a tick box or a small tile.
   icon: "w-6",

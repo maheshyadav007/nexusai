@@ -5,6 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-27
 
 **Changed**
+- Tasks has an Overdue group above Today, so Today holds only what's due today. Your day on Today says Overdue for the same ones.
+- Sessions and the chat list fold like Tasks and Routines: Today, Yesterday and Earlier, each folded or open as you left it, with the rest behind "more".
+- In mail lists, the day sits in the middle of a thin line.
 - Work reads the same everywhere now. When Posty or any agent starts a session for something, the chat shows a small curve with its title, and dots while it works. When something comes back, a message, a question or the result, you see that title again with the curve turned round and the words under it. Everything stays where it happened, also after you close and open the app.
 - Several that finish together are one line, such as "3 sessions". Press it to open any of them.
 - Inside a session, the title at the top says how many steps are done. Press it to see them all, with what came of each.

@@ -62,6 +62,14 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   await page.goto("/agent/sessions");
   await settle(page);
   await expect(page.getByRole("region", { name: "Pinned" }).getByTestId("session-row")).toContainText(["Weekly status report"]);
+  // Its groups fold as on Tasks, and stay as left.
+  const pinned = page.getByRole("region", { name: "Pinned" });
+  await pinned.getByRole("button", { name: /^Pinned/ }).click();
+  await expect(pinned.getByTestId("session-row")).toHaveCount(0);
+  await page.reload();
+  await settle(page);
+  await expect(pinned.getByRole("button", { name: /^Pinned/ })).toHaveAttribute("aria-expanded", "false");
+  await pinned.getByRole("button", { name: /^Pinned/ }).click();
   await row(page, "Weekly status report").click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Unpin", "Rename", "Delete"]);
   await page.keyboard.press("Escape");

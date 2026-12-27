@@ -36,14 +36,15 @@ export function useRemembered(id: string, initial: boolean): [boolean, (value: b
 /** A titled group on a page. The title stays on the page's left edge and what's under it starts a
  *  step in, so the two read apart (2026-12-25). With `fold` its name folds it away, remembered by
  *  that id; folded, it says how many there are. `heading` wraps the title, such as in a right-click
- *  menu; `mark` is shown beside a folded one, for news inside it. `counted`
- *  keeps the number while it's open too. */
-export function Section({ title, count, end, heading, fold, folded = false, mark, indent = true, counted = false, children }: { title: string; count?: number | undefined; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; fold?: string; folded?: boolean; mark?: ReactNode; indent?: boolean; counted?: boolean; children: ReactNode }) {
+ *  menu; `mark` is shown beside a folded one, for news inside it. `compact` is the same for a list in a popover: smaller, and a
+ *  group rather than a landmark, since the page beneath may have sections with the same names. */
+export function Section({ title, count, end, heading, fold, folded = false, mark, compact = false, children }: { title: string; count?: number | undefined; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; fold?: string; folded?: boolean; mark?: ReactNode; compact?: boolean; children: ReactNode }) {
   const [open, setOpen] = useRemembered(fold ?? "", !folded);
   const shown = !fold || open;
-  const number = count === undefined || (fold && open && !counted) ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>;
+  const number = count === undefined || (fold && open) ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>;
+  const Heading = compact ? "h3" : "h2";
   const name = (
-    <h2 className="font-serif text-xl text-ink-primary">
+    <Heading className={`font-serif text-ink-primary ${compact ? "text-lg" : "text-xl"}`}>
       {fold ? (
         <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group/fold relative flex h-control items-center gap-2 rounded-sm">
           {/* In the margin before the name, so every arrow on a page is in one place, whatever the
@@ -54,15 +55,24 @@ export function Section({ title, count, end, heading, fold, folded = false, mark
           {open ? null : mark}
         </Pressable>
       ) : <span className="flex items-baseline gap-2">{title}{number}</span>}
-    </h2>
+    </Heading>
   );
+  if (compact) {
+    return (
+      <div role="group" aria-label={title} className="flex flex-col">
+        {/* The arrow stands in this margin, and the rows' icons under the name. */}
+        <div className="flex min-h-control items-center pl-5 pr-3">{name}</div>
+        {shown ? <div className="ml-2">{children}</div> : null}
+      </div>
+    );
+  }
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <div className="flex min-h-control items-center justify-between gap-3 px-3">
         {heading ? heading(name) : name}
         {end}
       </div>
-      {shown ? <div className={indent ? "ml-5" : ""}>{children}</div> : null}
+      {shown ? <div className="ml-5">{children}</div> : null}
     </section>
   );
 }

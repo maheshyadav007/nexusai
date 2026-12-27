@@ -8,6 +8,7 @@ import { isManagedSession, useSession, useSessions, useUnreadAnswers } from "@/u
 import { useAgentCards } from "@/ui/client/work";
 import { groupSessions } from "@/ui/features/sessions/sessionGroups";
 import { Icon } from "@/ui/icons";
+import { Folded, Section } from "@/ui/primitives/Section";
 import { StateMark } from "@/ui/primitives/StateMark";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -20,8 +21,6 @@ import { useAssistant } from "./AssistantProvider";
 import { NEW_FULL_CHAT, useNewChat, fullChatPath } from "./newChat";
 import { useChatMenu } from "./useChatMenu";
 
-// The recent ones show; the rest are one search away, or on the Sessions page.
-const RECENT_SHOWN = 10;
 const SESSIONS_PAGE = "/agent/sessions";
 
 type RowMenu = (row: SessionRow) => MenuItem[];
@@ -78,14 +77,13 @@ function NewRow({ row, preview, current, menu, onPick }: { row: SessionRow; prev
   );
 }
 
-function Group({ title, rows, current, menu, onPick }: { title: string; rows: readonly SessionRow[]; current: string | null; menu: RowMenu; onPick: (id: string) => void }) {
+/** The same folding groups as on the Sessions page, smaller. A search shows every match. */
+function Group({ id, title, rows, current, menu, onPick, searching }: { id: string; title: string; rows: readonly SessionRow[]; current: string | null; menu: RowMenu; onPick: (id: string) => void; searching: boolean }) {
   if (!rows.length) return null;
   return (
-    // A group, not a landmark: the Sessions page beneath has sections with these same names.
-    <div role="group" aria-label={title} className="flex flex-col">
-      <h3 className="px-3 pb-1 pt-3 text-sm font-medium text-ink-muted">{title}</h3>
-      <ul className="flex flex-col">{rows.map((row) => <Row key={row.id} row={row} current={row.id === current} menu={menu} onPick={onPick} />)}</ul>
-    </div>
+    <Section compact title={title} count={rows.length} {...(searching ? {} : { fold: `chats.${id}` })}>
+      <Folded rows={rows} {...(searching ? { first: rows.length } : {})}>{(row) => <Row key={row.id} row={row} current={row.id === current} menu={menu} onPick={onPick} />}</Folded>
+    </Section>
   );
 }
 
@@ -114,10 +112,8 @@ export function ConversationSwitcher({ full = false, session }: { full?: boolean
   // New answers come first, so they're left out of the groups below.
   const fresh = unread.flatMap((item) => own.filter((row) => row.id === item.session).map((row) => ({ row, preview: item.preview })));
   const groups = groupSessions(own.filter((row) => !fresh.some((item) => item.row.id === row.id)));
-  const recent = [...groups.today, ...groups.earlier];
-  const shown = search ? recent : recent.slice(0, RECENT_SHOWN);
-  const today = shown.filter((row) => groups.today.includes(row));
-  const earlier = shown.filter((row) => groups.earlier.includes(row));
+  const searching = Boolean(search);
+  const days = [["waiting", "sessions.waitingOnYou"], ["pinned", "switcher.pinned"], ["today", "switcher.today"], ["yesterday", "switcher.yesterday"], ["earlier", "switcher.earlier"]] as const;
   const pick = (id: string) => {
     if (full) router.push(fullChatPath(id));
     else assistant.openSession(id);
@@ -143,15 +139,11 @@ export function ConversationSwitcher({ full = false, session }: { full?: boolean
           </label>
           <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
             {fresh.length ? (
-              <div role="group" aria-label={t("switcher.newAnswers", { count: fresh.length })} className="flex flex-col">
-                <h3 className="px-3 pb-1 pt-3 text-sm font-medium text-ink-muted">{t("switcher.newAnswers", { count: fresh.length })}</h3>
+              <Section compact title={t("switcher.newAnswers", { count: fresh.length })}>
                 <ul className="flex flex-col">{fresh.map((item) => <NewRow key={item.row.id} row={item.row} preview={item.preview} current={item.row.id === viewing} menu={menu} onPick={pick} />)}</ul>
-              </div>
+              </Section>
             ) : null}
-            <Group title={t("sessions.waitingOnYou")} rows={groups.waiting} current={viewing} menu={menu} onPick={pick} />
-            <Group title={t("switcher.pinned")} rows={groups.pinned} current={viewing} menu={menu} onPick={pick} />
-            <Group title={t("switcher.today")} rows={today} current={viewing} menu={menu} onPick={pick} />
-            <Group title={t("switcher.earlier")} rows={earlier} current={viewing} menu={menu} onPick={pick} />
+            {days.map(([id, title]) => <Group key={id} id={id} title={t(title)} rows={groups[id]} current={viewing} menu={menu} onPick={pick} searching={searching} />)}
             {!own.length && sessions.isSuccess ? <p className="px-3 py-3 text-md text-ink-muted">{t("switcher.none")}</p> : null}
             <Pressable data-testid="all-sessions" onClick={() => { router.push(SESSIONS_PAGE); setOpen(false); }} className="focus-ring mt-1 flex w-full items-center justify-center gap-1 rounded-md px-3 py-2 text-sm text-ink-muted transition-colors duration-fast hover:bg-hover hover:text-ink-primary">
               {t("switcher.allSessions")}<Icon name="chevronRight" className="h-3 w-3" />

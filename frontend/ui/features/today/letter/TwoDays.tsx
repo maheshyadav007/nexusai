@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import type { DayMark } from "@/ui/client/contracts.generated";
 import { useRunTime } from "@/ui/client/format";
-import { dayOf, isLate, type Todo } from "@/ui/client/todos";
+import { dayOf, isLate, isOverdue, type Todo } from "@/ui/client/todos";
 import type { DayItem, DayView } from "@/ui/features/agent/routines/dayView";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import type { TodoActions } from "@/ui/features/planner/useTodoActions";
@@ -85,7 +85,7 @@ export function TwoDays({ agent, now, due, finished, next, todos, onOpenTodo, vi
   const today = now.slice(0, 10);
   const circle = (todo: Todo) => <RoundCheck label={t("today.needs.tick", { title: todo.title })} checked={Boolean(todo.completed)} onChange={(on) => todos.done(todo, on)} />;
   const mine: Row[] = [
-    ...due.map((todo): Row => { const late = isLate(todo, now); return { key: todo.key, tick: circle(todo), late, at: late ? t("today.needs.late") : todo.time ? time(`${todo.day}T${todo.time}`) : "", name: todo.title, tone: todo === next ? "next" : "ahead", items: todos.items(todo), onOpen: () => onOpenTodo(todo) }; }),
+    ...due.map((todo): Row => { const late = isLate(todo, now); return { key: todo.key, tick: circle(todo), late, at: isOverdue(todo, today) ? t("todo.section.overdue") : todo.time ? time(`${todo.day}T${todo.time}`) : "", name: todo.title, tone: todo === next ? "next" : "ahead", items: todos.items(todo), onOpen: () => onOpenTodo(todo) }; }),
     ...finished.filter((todo) => dayOf(todo.completed as string) === today).reverse().map((todo): Row => ({ key: todo.key, tick: circle(todo), at: time(todo.completed as string), name: todo.title, tone: "past", items: todos.items(todo), onOpen: () => onOpenTodo(todo) })),
   ];
   // A run that ended hasn't finished its task, so a task says where it is.

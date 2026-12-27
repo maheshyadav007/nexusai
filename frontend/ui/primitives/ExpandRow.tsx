@@ -13,7 +13,7 @@ import { readSpace, Reveal, Turn, useFeel } from "./Motion";
 export function ExpandRow({ label, testid, leading, title, meta, aside, children, defaultOpen = false, variant = "card" }: { label: string; testid?: string; leading?: ReactNode; title: ReactNode; meta?: ReactNode; aside?: ReactNode; children: ReactNode; defaultOpen?: boolean; variant?: "card" | "plain" | "list" }) {
   const [open, setOpen] = useState(defaultOpen);
   const feel = useFeel();
-  // "list" is a row on a ListGroup panel: no rule lines, the same look as ListRow.
+  // "list" is a row in a list: no rule lines, the same look as ListRow.
   const list = variant === "list";
   const radius = variant === "plain" ? 0 : readSpace(list ? light.radius.md : open ? light.radius.md : light.radius.lg);
   const frame = variant === "plain" ? "border-b border-line-subtle" : list ? (open ? "bg-surface-sunken/40" : "") : `border bg-surface-raised ${open ? "border-line-strong" : "border-line-subtle"}`;
