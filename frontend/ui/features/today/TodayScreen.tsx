@@ -26,7 +26,7 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Textarea } from "@/ui/primitives/Input";
 import { Presence, Reveal, Rise } from "@/ui/primitives/Motion";
 import { WaxSeal } from "@/ui/primitives/WaxSeal";
-import { Page, PageHeader } from "@/ui/primitives/Page";
+import { PageBody } from "@/ui/primitives/Page";
 import { Panel } from "@/ui/primitives/Panel";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -511,12 +511,12 @@ export function TodayScreen() {
     </div>
   );
   return (
-    <Page label={t("nav.today")}>
-      <PageHeader title={t("nav.today")} />
-      <div className="mx-auto flex w-full max-w-reading flex-col gap-7">
+    // No header row here: the greeting is the page's name, and the left bar says Today (2026-12-28).
+    <section data-page aria-label={t("nav.today")} className="page-frame">
+      <PageBody><div className="px-5 pb-7 pt-6"><div className="mx-auto flex w-full max-w-page flex-col gap-7">
         {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
-          <h2 className="font-serif text-display text-ink-primary">{greeting}</h2>
+          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
           {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
           {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>
@@ -532,7 +532,7 @@ export function TodayScreen() {
         ) : letter}
         {dialogs}
         {todoDialog}
-      </div>
-    </Page>
+      </div></div></PageBody>
+    </section>
   );
 }

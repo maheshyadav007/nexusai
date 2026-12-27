@@ -131,6 +131,14 @@ test("NY-21 your day sits beside Posty's: five lines each, one more opens both, 
   const [left, right] = [await mine.boundingBox(), await posty.boundingBox()];
   expect(left!.y).toBe(right!.y);
   expect(left!.x + left!.width).toBeLessThanOrEqual(right!.x);
+  // Both read the same way: the name first, the time at the end.
+  for (const [column, name] of [[mine, "Call number 48"], [posty, "Check number 48"]] as const) await expect(column.locator("[data-tone=next]")).toHaveText(new RegExp(`^${name}\\s*11:48`));
+  // A thin line between them, as far from the one as from the other, on a page that uses the window's width.
+  const line = (await page.getByTestId("day-divider").boundingBox())!;
+  expect(line.width).toBe(1);
+  expect(line.x - left!.x - left!.width).toBeGreaterThanOrEqual(24);
+  expect(Math.abs((line.x - left!.x - left!.width) - (right!.x - line.x - 1))).toBeLessThan(1);
+  expect(right!.x + right!.width - left!.x).toBeGreaterThanOrEqual(900);
   await mine.getByRole("button", { name: /more$/ }).click();
   await expect(posty.getByText("Check number 54")).toBeVisible();
   await expect(mine.getByRole("listitem").last()).toHaveAttribute("data-tone", "past");

@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-28
+
+**Changed**
+- Today starts with its greeting: the row that only said "Today" is gone. The page uses the window's width, also between the sidebar and the chat. A thin line stands between Your day and Posty's day, and both read the same way: the name first, the time at the end.
+
 ## 2026-12-27
 
 **Changed**
