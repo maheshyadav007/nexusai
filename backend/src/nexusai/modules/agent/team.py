@@ -90,6 +90,10 @@ INSERT OR IGNORE INTO team_task_sessions (task, session)
 ALTER TABLE team_tasks ADD COLUMN held_since TEXT;
 """,
 )
+# What a piece of work is called wherever the person sees it; the objective is for whoever does it.
+TITLE_MIGRATION = Migration(
+    "agent_team_004", "ALTER TABLE team_tasks ADD COLUMN title TEXT NOT NULL DEFAULT '';"
+)
 PERSON = cards.PERSON
 # Notes the harness itself adds to a task (budget news), never shown as the person's words.
 HARNESS = "harness"
@@ -140,6 +144,7 @@ def _iso(value: datetime) -> str:
 def _task(row: Any) -> TeamTask:
     return TeamTask(
         id=row["id"],
+        title=title_of(row),
         objective=row["objective"],
         expected_output=row["expected_output"],
         done_criteria=row["done_criteria"],
@@ -373,6 +378,7 @@ def _assign(
     tool_call: str,
     long_running: bool = False,
     daily_budget_tokens: int | None = None,
+    title: str = "",
 ) -> str:
     db = ctx.bus.db
     me = cards.card(db, sender)
@@ -406,6 +412,7 @@ def _assign(
             tool_call=tool_call,
             long_running=long_running,
             daily_budget_tokens=daily_budget_tokens,
+            title=title,
         )
     if not target.enabled:
         return f"Not done: {target.at} is switched off. Do it yourself or tell the person."
@@ -491,6 +498,7 @@ def _assign(
         subagent=False,
         long_running=long_running,
         daily_budget_tokens=daily_budget_tokens,
+        title=title,
     )
     return (
         f"Task {task} given to {target.name} ({target.at}). They start on their own. You'll get a "
@@ -501,8 +509,12 @@ def _assign(
 TITLE_MOST = 80
 
 
+def title_of(row: Any) -> str:
+    return row["title"] or short_title(row["objective"])
+
+
 def short_title(objective: str) -> str:
-    """A subagent's chat title: the objective's first line, cut at a word."""
+    """For work given without a title: the objective's first line, cut at a word."""
     line = objective.strip().splitlines()[0] if objective.strip() else "Subagent"
     if len(line) <= TITLE_MOST:
         return line
@@ -587,6 +599,7 @@ def _insert(
     subagent: bool,
     long_running: bool,
     daily_budget_tokens: int | None,
+    title: str,
 ) -> int:
     db = ctx.bus.db
     now = _now()
@@ -604,8 +617,8 @@ def _insert(
             "INSERT INTO team_tasks (objective, expected_output, done_criteria, refs, assigner,"
             " assigner_session, assigner_turn, owner, parent, chain, state, untrusted, due,"
             " budget_tokens, wake, tool_call, created, updated, subagent, long_running,"
-            " daily_budget_tokens)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " daily_budget_tokens, title)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 objective.strip(),
                 expected_output.strip(),
@@ -627,6 +640,7 @@ def _insert(
                 int(subagent),
                 int(long_running),
                 daily_budget_tokens if daily_budget_tokens and daily_budget_tokens > 0 else None,
+                short_title(title) if title.strip() else "",
             ),
         )
         task = int(cursor.lastrowid or 0)
@@ -649,6 +663,7 @@ def _assign_self(
     tool_call: str,
     long_running: bool,
     daily_budget_tokens: int | None,
+    title: str,
 ) -> str:
     """Work an agent gives itself: a subagent, a new instance of it in a child session with its own
     context, whose report comes back to the giver (Claude Code's subagents). A long task given to
@@ -711,6 +726,7 @@ def _assign_self(
         subagent=not long_running,
         long_running=long_running,
         daily_budget_tokens=daily_budget_tokens,
+        title=title,
     )
     if long_running:
         return (
@@ -725,13 +741,21 @@ def _assign_self(
 
 
 def _message(
-    tx: Any, task: int | None, kind: str, sender: str, recipient: str | None, text: str, flag: bool
+    tx: Any,
+    task: int | None,
+    kind: str,
+    sender: str,
+    recipient: str | None,
+    text: str,
+    flag: bool,
+    run: int | None = None,
 ) -> None:
+    """`run` is the turn it was said in, so the giver's chat shows it (session_lines.py)."""
     tx.execute(
         "INSERT INTO agent_channel (sender, recipient, topic, text, time, untrusted, kind, task,"
-        " sender_agent, recipient_agent, state)"
-        " VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'note')",
-        (sender, text, _iso(_now()), int(flag), kind, task, sender, recipient),
+        " sender_agent, recipient_agent, state, run)"
+        " VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, 'note', ?)",
+        (sender, text, _iso(_now()), int(flag), kind, task, sender, recipient, run),
     )
 
 
@@ -1312,6 +1336,8 @@ def take_back(tx: Any, turn: int) -> None:
         return
     whose = {TASK_ORIGIN: OWNER, "task-report": ASSIGNER}.get(run["origin"])
     if whose is not None:
+        # Its giver hasn't heard after all.
+        tx.execute("UPDATE session_lines SET turn = NULL, place = 'end' WHERE turn = ?", (turn,))
         tx.execute(
             "UPDATE team_tasks SET wake = COALESCE(wake, ?), updated = ? WHERE id = ?"
             " AND state NOT IN ('verified','rejected','canceled')",
@@ -1382,7 +1408,7 @@ def _message_on(ctx: Context, *, session: str, sender: str, task: int, kind: str
     else:
         return "kind must be ask, answer or note."
     with ctx.bus.unit_of_work() as work:
-        _message(work.tx, task, kind, sender, recipient, text, is_untrusted)
+        _message(work.tx, task, kind, sender, recipient, text, is_untrusted, _open_run(db, session))
         work.tx.execute(
             "UPDATE team_tasks SET state = ?, wake = COALESCE(?, wake), untrusted = MAX(untrusted, ?),"
             " updated = ? WHERE id = ?",
@@ -1455,9 +1481,17 @@ def wait_for(
                         "UPDATE agent_sessions SET untrusted = 1 WHERE id = ?",
                         (row["assigner_session"],),
                     )
+                if taken:
+                    work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
             if taken:
                 return report_text(db, get(db, task) or row)
             return None
+        if row["state"] == "canceled":
+            why = f" {row['verdict']}" if row["verdict"] else ""
+            return (
+                f"Task {task} was stopped before it finished, so nothing comes back from it.{why}"
+                " Don't give it again unless you're asked to."
+            )
         stopped.wait(poll)
     latest = get(db, task)
     owner = cards.name(db, latest["owner"]) if latest is not None else "The agent"
@@ -1570,7 +1604,7 @@ def _close(
                 "or rejected. Wait for the report."
             )
         if action == "reject" and not _rejected_before(db, task):
-            return _send_back(ctx, row, sender, outcome)
+            return _send_back(ctx, row, sender, outcome, _open_run(db, session))
         state = "verified" if action == "verify" else "rejected"
         with ctx.bus.unit_of_work() as work:
             work.tx.execute(
@@ -1593,7 +1627,7 @@ def _rejected_before(db: Database, task: int) -> bool:
     )
 
 
-def _send_back(ctx: Context, row: Any, sender: str, why: str) -> str:
+def _send_back(ctx: Context, row: Any, sender: str, why: str, run: int | None) -> str:
     """The first reject sends the work back with the reason, as a giver rejecting expects a redo.
     A second reject closes the task."""
     why = why.strip()
@@ -1607,7 +1641,7 @@ def _send_back(ctx: Context, row: Any, sender: str, why: str) -> str:
             " updated = ? WHERE id = ?",
             (OWNER, due, _iso(_now()), task),
         )
-        _message(work.tx, task, "reject", sender, row["owner"], why[:2000], False)
+        _message(work.tx, task, "reject", sender, row["owner"], why[:2000], False, run)
         work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
     return (
         f"Sent back to {cards.name(ctx.bus.db, row['owner'])} to redo, with your reason. Wait for "
@@ -1940,7 +1974,36 @@ def report_text(db: Database, row: Any) -> str:
             _thread(db, row["id"]),
         ]
     ).strip()
-    return head + "\n" + (untrusted(body) if row["untrusted"] else body)
+    beside = _given_together(db, row)
+    return head + beside + "\n" + (untrusted(body) if row["untrusted"] else body)
+
+
+def _given_together(db: Database, row: Any) -> str:
+    """The other work given in the same answer and where each piece is, so an answer about several
+    can say which is which."""
+    rows = db.fetch_all(
+        "SELECT title, objective, owner_session, state FROM team_tasks WHERE assigner_session = ?"
+        " AND assigner_turn = ? AND owner_session IS NOT NULL AND state != 'canceled' ORDER BY id",
+        (row["assigner_session"], row["assigner_turn"]),
+    )
+    if len(rows) < 2:
+        return ""
+    groups: dict[str, list[str]] = {}
+    for one in rows:
+        where = (
+            "Done"
+            if one["state"] in {"reported", "verified"}
+            else "Couldn't finish"
+            if one["state"] in {"blocked", "failed", "rejected"}
+            else "Still working"
+        )
+        title = re.sub(r"[\[\]\s]+", " ", title_of(one)).strip()
+        groups.setdefault(where, []).append(f"[{title}](/agent/sessions/{one['owner_session']})")
+    listed = "\n".join(f"{where}: {', '.join(links)}" for where, links in groups.items())
+    return (
+        "\nGiven together, when you tell the person about more than one, link each as here, under"
+        f" these words:\n{listed}"
+    )
 
 
 # Tools that talk or take notes. Calling them isn't doing the task.
@@ -2044,12 +2107,16 @@ def roster(ctx: Context, running: Any) -> str:
     return "\n".join(lines) or f"No agents. ({cards.default(db).name} is alone.)"
 
 
-def inbox(db: Database, agent: str) -> str:
+def inbox(db: Database, agent: str, session: str | None = None) -> str:
+    """What's open for this agent. In a chat, what that chat gave or does, and the rest apart: taken
+    for this chat's own, it left work out that another chat had asked for (2026-12-27)."""
     rows = db.fetch_all(
         "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state NOT IN ('verified','rejected','failed','canceled')"
         " ORDER BY id",
         (agent, agent),
     )
+    elsewhere = [r for r in rows if not _in(session, r)]
+    rows = [r for r in rows if _in(session, r)]
     mine = [r for r in rows if r["owner"] == agent]
     given = [r for r in rows if r["assigner"] == agent]
     lines = []
@@ -2070,16 +2137,29 @@ def inbox(db: Database, agent: str) -> str:
             f"- {r['id']} {cards.name(db, r['owner'])} ({r['state']}): {r['objective']}"
             for r in waiting
         ]
+    if elsewhere:
+        lines.append("Other chats' work. It's handled there, and its results don't come here:")
+        lines += [
+            f"- {r['id']} {cards.name(db, r['owner'])} ({r['state']}): {title_of(r)}"
+            for r in elsewhere
+        ]
     return "\n".join(lines) or "Nothing open: no tasks for you, from you, or waiting on you."
 
 
-def live_block(db: Database, agent: str) -> str:
+def _in(session: str | None, row: Any) -> bool:
+    """Whether a chat gave this work or does it. Work that names no chat is everyone's."""
+    chats = {row["assigner_session"], row["owner_session"]} - {None}
+    return session is None or not chats or session in chats
+
+
+def live_block(db: Database, agent: str, session: str | None = None) -> str:
     """The changing part of the team block, sent last so it doesn't break the prompt cache."""
     rows = db.fetch_all(
         "SELECT * FROM team_tasks WHERE (owner = ? OR assigner = ?) AND state IN ('queued','working',"
         "'input_required','blocked','reported','paused','waiting_budget','waiting_event')"
-        " ORDER BY id LIMIT 10",
-        (agent, agent),
+        " AND (? IS NULL OR COALESCE(assigner_session, owner_session) IS NULL"
+        " OR ? IN (assigner_session, owner_session)) ORDER BY id LIMIT 10",
+        (agent, agent, session, session),
     )
     if not rows:
         return ""
@@ -2091,12 +2171,13 @@ def live_block(db: Database, agent: str) -> str:
             " WHERE t.assigner = ? AND t.owner != t.assigner AND c.sender_agent = ?"
             " AND c.kind IN ('note','answer') AND t.state IN ('queued','working','input_required',"
             "'blocked','reported','paused','waiting_budget','waiting_event')"
+            " AND (? IS NULL OR t.assigner_session IS NULL OR t.assigner_session = ?)"
             " ORDER BY c.id DESC LIMIT 5",
-            (agent, PERSON),
+            (agent, PERSON, session, session),
         )[::-1]
     )
     said = f"\nThe person wrote to them directly:\n{told}" if told else ""
-    return "Open tasks:\n" + inbox(db, agent) + said
+    return "Open tasks:\n" + inbox(db, agent, session) + said
 
 
 def listing(ctx: Context, running: Any) -> list[AgentCard]:

@@ -342,7 +342,9 @@ test("a schedule is created and runs on demand", async ({ page }) => {
   // A switch shows where the pointer or the keyboard is.
   const checks = page.getByTestId("time-check");
   await checks.hover();
+  const saved = page.waitForResponse((r) => r.url().includes("/api/commands/") && r.ok());
   await page.getByRole("switch", { name: "Reminders and deadlines" }).click();
+  await saved;
   await page.reload();
   await checks.hover();
   await expect(page.getByRole("switch", { name: "Reminders and deadlines" })).not.toBeChecked();

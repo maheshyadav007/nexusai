@@ -299,6 +299,22 @@ class SessionView(BaseModel):
     task: int | None = None
 
 
+class ListFilesMade(BaseModel):
+    pass
+
+
+class FileMade(BaseModel):
+    session: str
+    name: str
+    path: str
+
+
+class FilesMade(BaseModel):
+    """Files sessions made, each hanging under the work it came from."""
+
+    files: list[FileMade]
+
+
 class ApprovalPreview(BaseModel):
     """What's being approved, briefly, with all of it a click away."""
 
@@ -614,6 +630,41 @@ class SourceRef(BaseModel):
     matter: int | None = None
     # The text's #cite-1-2 is the second of these.
     places: list[SourcePlace] = Field(default_factory=list)
+
+
+class SessionLine(BaseModel):
+    """One line in a chat about a session its agent started: that it started, or what came back."""
+
+    id: int
+    kind: Literal["started", "told", "said", "asked", "finished", "failed", "stopped"]
+    # Posty's own task, or work given to an agent, and its number.
+    work: Literal["task", "agent"]
+    ref: int
+    agent: str | None = None
+    # None once its chat was deleted.
+    session: str | None = None
+    title: str
+    text: str = ""
+    time: str
+    # The turn of this chat it belongs to, none while the chat's agent hasn't heard yet; and the
+    # tool call it follows, or "start" or "end".
+    turn: int | None = None
+    place: str = "end"
+    answered: bool = False
+    # Where given work is now, and whether its chat waits for the person.
+    state: str | None = None
+    waiting: bool = False
+    # Why nothing runs until the model is back.
+    held: str | None = None
+    # A question with choices: its message to the person (channel.list), and what was answered.
+    question: int | None = None
+    answer: str | None = None
+    # What its text cites, by number.
+    sources: list[SourceRef] = Field(default_factory=list)
+
+
+class SessionLines(BaseModel):
+    lines: list[SessionLine]
 
 
 class ChannelQuestion(BaseModel):
@@ -2020,6 +2071,8 @@ class SetMascot(BaseModel):
 
 class TeamTask(BaseModel):
     id: int
+    # What it's called on screen; the objective is what its agent was told.
+    title: str
     objective: str
     expected_output: str
     done_criteria: str

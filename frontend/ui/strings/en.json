@@ -1244,6 +1244,8 @@
   "agentsChart.routines.other": "{count} routines",
   "agentsChart.tab.agents": "Team",
   "work.tab": "Work",
+  "work.sessions": "{count} sessions",
+  "work.steps": "Steps of {title}",
   "work.needsAnswer": "Needs your answer",
   "work.back": "Back to {place}",
   "work.done": "{done} of {total} done",

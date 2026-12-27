@@ -303,6 +303,9 @@ export const useThreadRuns = (thread: number, enabled: boolean) => useQuery({ qu
 export const useTriageEstimate = () => useReady(["triage-estimate"], () => query("triage.estimate", {}));
 export const useTriageExisting = () => useCommand(["triage-estimate", "jobs"], (confirm: boolean) => command("triage.existing", { confirm }));
 
+/** What a chat shows of the sessions its agent started, and what came back from them. */
+export const useSessionLines = (id: string) => useReady(["session-lines", id], () => query("session.lines", { id }));
+export const useFilesMade = () => useReady(["session-files"], () => query("sessions.files", {}));
 export const useSessionContext = (id: string) => useReady(["session-context", id], () => query("session.context", { id }));
 export const useSetContext = () => useCommand(["session-context"], (input: { id: string; context: string[] }) => command("session.setContext", input as SetSessionContext));
 

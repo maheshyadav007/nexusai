@@ -41,10 +41,14 @@ export const isFinished = (part: ToolPart) => part.state === "output-available" 
 export type Block = { kind: "text"; text: string; key: string } | { kind: "trace"; steps: (ToolPart | { type: "reasoning"; text: string })[]; key: string } | { kind: "card"; part: ToolPart; key: string };
 
 /** Puts the parts in reading order: work folded into traces, with cards and words between them. */
+const REFUSED = /^Not done:/;
+
 export function toBlocks(message: UIMessage, pending: ReadonlySet<string>): Block[] {
   const blocks: Block[] = [];
   message.parts.forEach((raw, index) => {
     const part = raw as unknown as { type: string; text?: string };
+    // Refused, then asked again the right way: only the last try has a card.
+    if (REFUSED.test(String((raw as { output?: unknown }).output)) && CARD_TOOLS.has(toolName(raw as unknown as ToolPart)) && message.parts.some((later, at) => at > index && later.type === part.type)) return;
     if (part.type === "text" && part.text) {
       blocks.push({ kind: "text", text: part.text, key: `text-${index}` });
       return;

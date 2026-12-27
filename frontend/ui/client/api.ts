@@ -18,6 +18,7 @@ import type { ExportedPlugin, InstallResult, InstallSomething, ListPlugins, Plug
 import type { GetGuide, GetPluginFiles, Guide, PluginFile, PluginFiles, ReadPluginFile, SetPluginEnabled, SetSkillEnabled } from "./contracts.generated";
 import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, SignOutCli, SaveDefaultModel, SendCliCode, SetAgentModel, StartCliSignIn } from "./contracts.generated";
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
+import type { FilesMade, ListFilesMade, SessionLines } from "./contracts.generated";
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
 import type { GetMessageSummary, GetMessenger, MessengerPage, RetrySend, SetMessenger, MessageSummary, FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
@@ -688,6 +689,8 @@ interface Queries {
   "triage.runs": [GetThreadRuns, ThreadRuns];
   "triage.estimate": [ListJobs, TriageEstimate];
   "session.context": [SessionAction, SessionContext];
+  "session.lines": [SessionAction, SessionLines];
+  "sessions.files": [ListFilesMade, FilesMade];
   "usage.get": [GetUsage, UsageView];
   "quietHours.get": [GetQuietHours, QuietHours];
   "sendChecks.get": [GetSendChecks, SendCheckSettings];

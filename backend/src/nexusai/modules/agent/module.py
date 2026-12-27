@@ -59,6 +59,7 @@ from nexusai.contracts.agent import (
     EditQueued,
     ExportedPlugin,
     FeedbackList,
+    FilesMade,
     FindChatThings,
     GenerationState,
     GetAgentKnowledge,
@@ -114,6 +115,7 @@ from nexusai.contracts.agent import (
     ListChatEntries,
     ListChecks,
     ListFeedback,
+    ListFilesMade,
     ListJobs,
     ListMailSuggestions,
     ListMatters,
@@ -214,6 +216,7 @@ from nexusai.contracts.agent import (
     SeeAlerts,
     SessionAction,
     SessionContext,
+    SessionLines,
     SessionList,
     SessionQueue,
     SessionRow,
@@ -318,6 +321,7 @@ from nexusai.modules.agent import (
     routines,
     runtime,
     scheduler,
+    session_lines,
     signals,
     skills,
     suggestions,
@@ -338,6 +342,7 @@ from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
 from nexusai.modules.planner import outgoing
+from nexusai.modules.planner import work as planner_work
 from nexusai.modules.semantic import module as semantic
 
 STARTER_PROMPTS = ("importance", "categories")
@@ -521,6 +526,10 @@ agent_module = Module(
             "agent_sessions_pinned_001",
             "ALTER TABLE agent_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;",
         ),
+        team.TITLE_MIGRATION,
+        session_lines.MIGRATION,
+        session_lines.QUESTIONS_MIGRATION,
+        session_lines.ASKING_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1324,6 +1333,21 @@ def _previews(db: Database, sessions: list[str]) -> dict[str, str]:
 @agent_module.query("session.get")
 def get_session(query: SessionAction, ctx: Context) -> SessionView:
     return current().view(query.id)
+
+
+def model_waits() -> str | None:
+    """Why what's queued waits for the model: signed out, over a limit, or away."""
+    return _triggers.waiting_for_model if _triggers else None
+
+
+@agent_module.query("session.lines")
+def get_session_lines(query: SessionAction, ctx: Context) -> SessionLines:
+    return session_lines.lines(ctx, query.id)
+
+
+@agent_module.query("sessions.files")
+def files_made(query: ListFilesMade, ctx: Context) -> FilesMade:
+    return session_lines.files(ctx)
 
 
 @agent_module.command("session.stop")
@@ -2684,7 +2708,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
     db = ctx.bus.db
     jobs: list[Job] = []
     # Without a model nothing moves, and the row says so rather than "running".
-    stalled = bool(_triggers and _triggers.waiting_for_model)
+    stalled = bool(model_waits())
     reading, read_total = mail_agent.learning_progress(ctx)
     if mail_agent.learning_state(ctx) == "reading" and read_total:
         jobs.append(
@@ -2830,7 +2854,7 @@ def _jobs(ctx: Context, syncing: MailStatus) -> list[Job]:
             Job(
                 id=f"task-{row['id']}",
                 kind="task",
-                title=row["objective"][:120],
+                title=team.title_of(row),
                 status=row["state"],
                 progress=done if steps else None,
                 total=steps or None,
@@ -3283,6 +3307,16 @@ def act_agent_queue(command: QueueAction, ctx: Context) -> AgentDone:
     if _triggers:
         _triggers.wake.set()
     return AgentDone()
+
+
+@agent_module.on("session.queueChanged", "agent.task_message_taken_back")
+def task_message_taken_back(event: AppEvent, ctx: Context) -> None:
+    """A task that stayed open for a message of theirs is done once they take it back."""
+    if (
+        _runtime is not None
+        and planner_work.of_chat(ctx.bus.db, event.payload["session"]) is not None
+    ):
+        task_runs.sync(ctx, _runtime)
 
 
 @agent_module.on("tasks.changed", "agent.observe_task_outcomes")

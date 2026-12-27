@@ -476,9 +476,9 @@ def restore_task(command: TaskAction, ctx: Context) -> PlannerDone:
 
 
 def note(ctx: Context, task: int, **values: Any) -> None:
-    """Its chat, what came of it, why it needs the person, the next reminder time, or that its
+    """Its chat and the one it was asked for in, what came of it, why it needs the person, the next reminder time, or that its
     start has come."""
-    assert values.keys() <= {"chat", "result", "needs", "nudge_at", "start_at"}  # noqa: S101
+    assert values.keys() <= {"chat", "set_up_in", "result", "needs", "nudge_at", "start_at"}  # noqa: S101
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             f"UPDATE tasks SET {', '.join(f'{name} = ?' for name in values)} WHERE id = ?",  # noqa: S608

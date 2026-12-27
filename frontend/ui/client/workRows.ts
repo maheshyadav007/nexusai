@@ -57,7 +57,7 @@ export function workRows({ given, sessions, tasks, wakeups, routines }: { given:
     // A team's parts are inside the chat of the one leading them, so only whole pieces are listed.
     ...given.filter((task) => !task.parent || !known.has(task.parent)).map((task): WorkRow => {
       const team = given.filter((one) => one.parent === task.id).reverse();
-      return { kind: "team", key: `team-${task.id}`, time: task.updated, state: workState(task, waiting(task.owner_session) || team.some((one) => waiting(one.owner_session))), title: task.objective, session: task.owner_session ?? null, task, team };
+      return { kind: "team", key: `team-${task.id}`, time: task.updated, state: workState(task, waiting(task.owner_session) || team.some((one) => waiting(one.owner_session))), title: task.title, session: task.owner_session ?? null, task, team };
     }),
     ...own.map((task): WorkRow => ({ kind: "task", key: `task-${task.id}`, time: task.completed ?? task.updated ?? task.created, state: taskState(task), title: task.title, session: (task.started ? task.chat : null) ?? task.set_up_in ?? null, task })),
     ...sessions.filter((row) => !taken.has(row.id) && (row.status === "waiting" || (isManagedSession(row) && !(row.parent_session && shown.has(row.parent_session))))).map((row): WorkRow => ({ kind: "chat", key: row.id, time: row.updated, state: chatState(row), title: row.title, session: row.id, agent: row.agent })),

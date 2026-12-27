@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
 from nexusai.kernel.config import Config
+from nexusai.modules.agent import signals
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from nexusai.modules.documents import module as documents
 from nexusai.modules.mail import extract
@@ -488,6 +489,22 @@ def test_mail_search_tool_uses_meaning_too(
     with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": "Go"}) as reply:
         list(reply.iter_lines())
     assert "Finance review" in script.requests[-1].messages[-1].text
+
+
+def test_an_agent_that_may_not_read_what_it_found_says_so(
+    client: TestClient, script: Script, fake: FakeMail, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Mail agent reported there was no mail with attachments. There was, in a folder hidden
+    from the AI (2026-12-27)."""
+    connect(client, fake)
+    fake.state.deliver(make_mail(subject="Finance review", body="cut the spending"))
+    triaged(client, "Finance review")
+    monkeypatch.setattr(signals, "hidden_threads", lambda _ctx, threads: set(threads))
+    use = ToolCall("t1", "search_mail", {"query": "spending"})
+    assert "Finance review" in use_tool(client, script, use)
+    monkeypatch.setattr(signals, "asked_by_person", lambda *_: False)
+    told = use_tool(client, script, use)
+    assert "Finance review" not in told and "folders hidden from the AI" in told
 
 
 # Documents and search
