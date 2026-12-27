@@ -24,7 +24,6 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Pressable, RowButton } from "@/ui/primitives/Pressable";
 import { Tabs } from "@/ui/primitives/Tabs";
 import { IconButton } from "@/ui/primitives/IconButton";
-import { Menu } from "@/ui/primitives/Menu";
 import { Page } from "@/ui/primitives/Page";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { WaitingOnYou } from "@/ui/features/today/TodayScreen";
@@ -335,10 +334,10 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
       {/* Its own scroll: reading a long matter never moves the list beside it. */}
       <div data-testid="matter-body" className="category-scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5">
       <div className="flex max-w-reading flex-col gap-5">
-      <ContextMenu items={actions}>
+      <ContextMenu items={[...actions, { id: "together", label: tn("matters.together.fold", detail.threads.length), divider: true, onSelect: () => setTogether(true) }]}>
       {/* The title, then one line about it (2026-12-14): who it waits on, who's in it, since when,
-          how much; the rest of what can be done to it under ⋯. */}
-      <header data-testid="matter-header" className="flex flex-col gap-2">
+          how much; what can be done to it is on right-click. */}
+      <header data-testid="matter-header" tabIndex={0} className="focus-ring -mx-3 -my-2 flex flex-col gap-2 rounded-lg px-3 py-2 transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover">
         <h2 className="line-clamp-2 font-serif text-title text-ink-primary">{matter.title}</h2>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
           <StateText state={matter.state} />
@@ -346,7 +345,6 @@ function Detail({ detail, position, onNext }: { detail: MatterDetail; position: 
           <span aria-hidden>·</span>
           <span className="tabular-nums">{countsOf(matter)}</span>
           {matter.started ? <><span aria-hidden>·</span><span className="tabular-nums">{t("matters.started", { when: short(matter.started) })}</span></> : null}
-          <Menu label={t("matters.more")} trigger={<IconButton icon="more" size="inline" label={t("matters.more")} />} items={[...actions, { id: "together", label: tn("matters.together.fold", detail.threads.length), divider: true, onSelect: () => setTogether(true) }]} />
         </div>
       </header>
       </ContextMenu>

@@ -6,6 +6,7 @@ export interface SessionGroups {
   agents: SessionRow[];
   pinned: SessionRow[];
   today: SessionRow[];
+  yesterday: SessionRow[];
   earlier: SessionRow[];
   /** Subagents' chats and long tasks' own chats, by the chat that gave them the work. They're
    *  shown under it, not as chats of their own (SUBAGENTS_RESEARCH_MESSAGES_PLAN A6). */
@@ -18,7 +19,9 @@ export interface SessionGroups {
 export function groupSessions(rows: readonly SessionRow[], now = new Date()): SessionGroups {
   const dayStart = new Date(now);
   dayStart.setHours(0, 0, 0, 0);
-  const groups: SessionGroups = { waiting: [], agents: [], pinned: [], today: [], earlier: [], children: {} };
+  const dayBefore = new Date(dayStart);
+  dayBefore.setDate(dayBefore.getDate() - 1);
+  const groups: SessionGroups = { waiting: [], agents: [], pinned: [], today: [], yesterday: [], earlier: [], children: {} };
   const shown = new Set(rows.map((row) => row.id));
   for (const row of rows) {
     const parent = row.parent_session;
@@ -27,6 +30,7 @@ export function groupSessions(rows: readonly SessionRow[], now = new Date()): Se
     else if (isManagedSession(row)) groups.agents.push(row);
     else if (row.pinned) groups.pinned.push(row);
     else if (new Date(row.updated) >= dayStart) groups.today.push(row);
+    else if (new Date(row.updated) >= dayBefore) groups.yesterday.push(row);
     else groups.earlier.push(row);
   }
   return groups;

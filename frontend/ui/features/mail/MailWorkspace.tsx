@@ -12,6 +12,7 @@ import { useToast } from "@/ui/primitives/Toast";
 import type { IconName } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
+import { DividerTitle } from "@/ui/primitives/Divider";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -377,7 +378,7 @@ function ThreadList({ title, role, category, location, base, icon, empty, select
             const day = opensDay(item.index);
             return (
               <li key={thread.id} data-index={item.index} ref={item.index === items[0]?.index ? measureOne : null} {...{ style: place }} data-testid="thread-row" className="absolute left-0 top-0 w-full">
-                {day ? <h2 data-testid="mail-day" className="flex h-header items-end px-4 pb-2 font-serif text-lg text-ink-primary">{t(`mail.day.${day}`)}</h2> : null}
+                {day ? <DividerTitle testid="mail-day" className="h-header px-4">{t(`mail.day.${day}`)}</DividerTitle> : null}
                 <div data-row><ThreadRowView thread={thread} href={href} active={pathname === href} pick={rowPick(selection, rows, item.index, thread)} from={from} {...(role === "priority" ? { reason: priorityReason(thread, inPriority) } : {})} /></div>
               </li>
             );

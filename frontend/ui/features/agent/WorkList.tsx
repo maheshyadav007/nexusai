@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
 import { useNow } from "@/ui/client/clock";
 import { plainText } from "@/ui/client/plainText";
 import { useRunTime, useWhen } from "@/ui/client/format";
@@ -14,20 +13,19 @@ import { useOpenSource } from "@/ui/features/sources/context";
 import { fileSource } from "@/ui/features/sources/kinds";
 import { useNext } from "@/ui/features/planner/TaskParts";
 import { taskHref, useTaskMenu } from "@/ui/features/planner/useTaskMenu";
-import { Button } from "@/ui/primitives/Button";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Pressable } from "@/ui/primitives/Pressable";
-import { Section } from "@/ui/primitives/Section";
+import { Folded, Section } from "@/ui/primitives/Section";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StateMark } from "@/ui/primitives/StateMark";
 import { t, type StringKey } from "@/ui/strings";
 import { pageOf, useRoutineActions } from "./routines/useRoutineActions";
 
-// The finished ones are a long tail: the newest show, the rest a click away.
-const DONE_SHOWN = 10;
+// As many of each group as Tasks and Sessions show; the rest open in place.
+const FIRST = 10;
 const LABEL: Readonly<Record<WorkState, StringKey>> = { asks: "work.needsAnswer", working: "work.working", next: "work.next", done: "work.finished", paused: "work.state.paused", stopped: "work.state.stopped", notAccepted: "work.state.notAccepted", canceled: "work.state.canceled" };
 
 /** One line: where it is, what it is, one grey line saying where it stands, and when. A team hangs
@@ -122,7 +120,6 @@ function OwnLine({ row, items }: { row: Extract<Row, { kind: "wakeup" | "routine
  *  going, what's up next and what's done. Each group folds, and stays as it was left. */
 export function WorkList() {
   const { rows, isPending, isError, refetch } = useWorkRows();
-  const [all, setAll] = useState(false);
   const now = useNow();
   const { items, dialogs } = useRoutineActions();
   if (isPending) return <Skeleton className="m-6 h-6" />;
@@ -135,10 +132,9 @@ export function WorkList() {
   const at = (row: Row) => { const start = startOf(row); return start ? Date.parse(start) : now + Number.MAX_SAFE_INTEGER / 2; };
   const next = of("next").sort((a, b) => at(a) - at(b));
   const done = of("done", "stopped", "notAccepted", "canceled");
-  const group = (id: string, title: string, list: readonly Row[], more = false) => (list.length ? (
-    <Section title={title} count={list.length} counted fold={`work.${id}`} indent={false}>
-      <ul className="flex flex-col">{(more && !all ? list.slice(0, DONE_SHOWN) : list).map(line)}</ul>
-      {more && !all && list.length > DONE_SHOWN ? <Button variant="quiet" onClick={() => setAll(true)}>{t("work.showAll")}</Button> : null}
+  const group = (id: string, title: string, list: readonly Row[]) => (list.length ? (
+    <Section title={title} count={list.length} fold={`work.${id}`}>
+      <Folded rows={list} first={FIRST}>{line}</Folded>
     </Section>
   ) : null);
   return (
@@ -147,7 +143,7 @@ export function WorkList() {
       {group("asks", t("sessions.waitingOnYou"), of("asks"))}
       {group("working", t("work.working"), of("working", "paused"))}
       {group("next", t("work.next"), next)}
-      {group("done", t("work.finished"), done, true)}
+      {group("done", t("work.finished"), done)}
     </div>
   );
 }

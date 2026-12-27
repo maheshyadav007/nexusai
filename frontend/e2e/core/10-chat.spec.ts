@@ -28,25 +28,25 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   await post(request, "/api/commands/tasks.save", { title: "Book the flight" });
   await openChat(page, seoul);
 
-  // The list: ⋯ shows on hover, in place of the time, and Tab reaches it.
+  // The list: right-click a chat, or Shift F10 on it, for what can be done. No dots, and its time stays.
   let picker = await list(page);
   const line = picker.getByRole("listitem").filter({ hasText: "Weekly status report" });
-  const more = picker.getByRole("button", { name: "More for Weekly status report" });
-  await expect(more.locator("..")).toHaveCSS("opacity", "0");
   await line.hover();
-  await expect(more.locator("..")).toHaveCSS("opacity", "1");
+  await expect(line.getByRole("button")).toHaveCount(1);
   await line.getByTestId("conversation-option").focus();
-  await page.keyboard.press("Tab");
-  await expect(more).toBeFocused();
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+F10");
+  await expect(page.getByRole("menuitem")).toHaveText(["Pin", "Rename", "Delete"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  await expect(picker).toBeVisible();
+  await line.click({ button: "right" });
   await expect(page.getByRole("menuitem")).toHaveText(["Pin", "Rename", "Delete"]);
   await shot(page, "PC-8-menu");
   await page.getByRole("menuitem", { name: "Pin" }).click();
   await expect(picker.getByRole("group", { name: "Pinned" }).getByTestId("conversation-option")).toContainText(["Weekly status report"]);
 
   // Rename, from the list.
-  await picker.getByRole("listitem").filter({ hasText: "Reply to Ana" }).hover();
-  await picker.getByRole("button", { name: /^More for Reply to Ana/ }).click();
+  await picker.getByRole("listitem").filter({ hasText: "Reply to Ana" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole("dialog", { name: "Rename chat" }).getByRole("textbox", { name: "Name" }).fill("Ana's sign-off");
@@ -62,8 +62,16 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   await page.goto("/agent/sessions");
   await settle(page);
   await expect(page.getByRole("region", { name: "Pinned" }).getByTestId("session-row")).toContainText(["Weekly status report"]);
+  // Its groups fold as on Tasks, and stay as left.
+  const pinned = page.getByRole("region", { name: "Pinned" });
+  await pinned.getByRole("button", { name: /^Pinned/ }).click();
+  await expect(pinned.getByTestId("session-row")).toHaveCount(0);
+  await page.reload();
+  await settle(page);
+  await expect(pinned.getByRole("button", { name: /^Pinned/ })).toHaveAttribute("aria-expanded", "false");
+  await pinned.getByRole("button", { name: /^Pinned/ }).click();
   await row(page, "Weekly status report").click({ button: "right" });
-  await expect(page.getByRole("menuitem")).toHaveText(["Open", "Unpin", "Rename", "Delete"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Unpin", "Rename", "Delete"]);
   await page.keyboard.press("Escape");
 
   // Delete asks once; Cancel keeps it.
@@ -77,8 +85,7 @@ test("PC-8 Past chats: search, pin, rename and delete, from the list and the Ses
   // Deleting the chat on screen leaves a new one in its place.
   await openChat(page, seoul);
   picker = await list(page);
-  await picker.getByRole("listitem").filter({ hasText: "Flights to Seoul" }).hover();
-  await picker.getByRole("button", { name: "More for Flights to Seoul" }).click();
+  await picker.getByRole("listitem").filter({ hasText: "Flights to Seoul" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await shot(page, "PC-8");
   await ask.getByRole("button", { name: "Delete" }).click();

@@ -15,10 +15,11 @@ import { IconButton } from "@/ui/primitives/IconButton";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
-import { ListGroup, ListRow, MetaDot } from "@/ui/primitives/List";
+import { ListRow, MetaDot } from "@/ui/primitives/List";
 import { StateMark, type MarkState } from "@/ui/primitives/StateMark";
 import { Page, HeaderSearch } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
+import { Folded, Section } from "@/ui/primitives/Section";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Turn } from "@/ui/primitives/Motion";
@@ -37,6 +38,9 @@ export const SESSION_STATES: Readonly<Record<string, { label: StringKey; tone: "
 
 /** The ring a chat has while there's something to see, the same as any work's. */
 export const sessionMark = (status: string): MarkState | null => (status === "waiting" ? "asks" : status === "running" || status === "queued" ? "working" : status === "failed" ? "stopped" : null);
+
+// As many of each day as Tasks shows; the rest open in place.
+const FIRST = 10;
 
 /** Every row leads with a marker, so the list reads as a list under its heading (2026-12-14): the
  *  ring while it works or waits on the person, ink when it has an answer not yet read, and a
@@ -72,11 +76,12 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
     </Pressable>
   ) : null;
   const line = (
-    <ContextMenu items={[{ id: "open", label: t("menu.open"), icon: "chat", onSelect: () => assistant.openSession(row.id) }, ...items(row)]}>
+    <ContextMenu items={items(row)}>
       <ListRow
         testid="session-row"
         state={row.status}
         plain
+        leadWidth="tick"
         lead={<Lead row={row} fresh={fresh} />}
         title={row.title}
         onOpen={() => assistant.openSession(row.id)}
@@ -109,17 +114,18 @@ export function SessionsScreen() {
   const rows = sessions.data?.sessions ?? [];
   const groups = groupSessions(rows);
   // The agents' chats live on the Agents page; messenger rooms on Messages (2026-12-14).
-  const sections: { key: Exclude<keyof typeof groups, "agents" | "children">; title: StringKey; tone?: "waiting" }[] = [
-    { key: "waiting", title: "sessions.waitingOnYou", tone: "waiting" },
+  const sections: { key: Exclude<keyof typeof groups, "agents" | "children">; title: StringKey }[] = [
+    { key: "waiting", title: "sessions.waitingOnYou" },
     { key: "pinned", title: "switcher.pinned" },
     { key: "today", title: "switcher.today" },
+    { key: "yesterday", title: "switcher.yesterday" },
     { key: "earlier", title: "switcher.earlier" },
   ];
   const shown = sections.filter((section) => groups[section.key].length);
   return (
     <Page label={t("nav.sessions")}>
-      {/* The one header row: search and a new chat at its end; then the waiting ones, today's and
-          the rest, each group with its count (2026-12-14). */}
+      {/* The one header row: search and a new chat at its end; then the waiting ones, the pinned
+          and the rest by day, each folding as on Tasks (2026-12-27). */}
       <PageHeader
         title={t("nav.sessions")}
         action={
@@ -132,11 +138,16 @@ export function SessionsScreen() {
       {sessions.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {sessions.isError ? <ErrorState title={t("sessions.error")} onRetry={() => void sessions.refetch()} /> : null}
       {sessions.isSuccess && shown.length === 0 ? <EmptyState icon="sessions" title={t("sessions.empty.title")} description={t("sessions.empty.description")} /> : null}
-      {shown.map((section) => (
-        <ListGroup key={section.key} title={t(section.title)} detail={String(groups[section.key].length)} {...(section.tone ? { tone: section.tone } : {})}>
-          {groups[section.key].map((row) => <Session key={row.id} row={row} groups={groups} />)}
-        </ListGroup>
-      ))}
+      {shown.length ? (
+        <div className="mx-auto flex w-full max-w-reading flex-col gap-6">
+          {shown.map(({ key, title }) => (
+            // A search shows every match: nothing folded, nothing behind "more".
+            <Section key={key} title={t(title)} count={groups[key].length} {...(search ? {} : { fold: `sessions.${key}` })}>
+              <Folded key={search} rows={groups[key]} first={search ? groups[key].length : FIRST}>{(row) => <Session key={row.id} row={row} groups={groups} />}</Folded>
+            </Section>
+          ))}
+        </div>
+      ) : null}
     </Page>
   );
 }

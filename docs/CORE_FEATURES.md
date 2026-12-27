@@ -154,12 +154,12 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-12 | Pin a room or a person by right-click: Pinned shows only the pinned ones, each as a group, and Day shows everything; nothing is grouped by itself | ☑️ |
 | NY-13 | A to-do from a room opens the room at the message that asked, however far back within its 1,000 newest, and "Posty's notes" opens it at what Posty prepared | ☑️ |
 | NY-14 | A to-do with a time says who asked and where too, and both can be corrected | ☑️ |
-| NY-15 | Tasks and reminders are one page, Tasks: today with what's late, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
+| NY-15 | Tasks and reminders are one page, Tasks: Overdue (only when there is any), Today, Later and No date, under two weeks with a mark for each (a day says its name, its date on hover); dropping one on a day moves it, and the old links open it | ☑️ |
 | NY-16 | When sets a day, a time, a repeat and an earlier reminder by clicking, or with only the keyboard. A time is picked from the app's own list or typed any way (11:20, 3pm) | ☑️ |
 | NY-17 | Right-click a to-do for everything it can do, and Done, Move to, Remove and Unpin can be undone | ☑️ |
 | NY-18 | A reminder that has gone off stays until it's ticked; ticking a repeating one moves it to its next time | ☑️ |
 | NY-19 | Posty sets every part of a to-do in one call, and pins a room or person when asked | ☑️ |
-| NY-20 | Today counts what needs the person, the same number as in the left bar, and lists the brief's lines and routines that stopped. Each mail's line says what it asks for, all in one column, a tick finishes it with Undo, the numbers of its sources stay with its words, and the rest opens in place | ☑️ |
+| NY-20 | Today counts what needs the person, the same number as in the left bar, and lists the brief's lines and routines that stopped. Each mail's line says what it asks for, all in one column, every line has its circle, with a matter or without, and a tick finishes it with Undo, the numbers of its sources stay with its words, and the rest opens in place | ☑️ |
 | NY-21 | Under it, the person's day beside Posty's: everything set for today with what's late first, five lines each, what's done last, and one "more" opens both. A to-do is ticked there and opens over the letter | ☑️ |
 | NY-22 | Through the day: small repeats fill a step per tap; two to start with, and any can be added, changed, removed with Undo, and stays removed | ☑️ |
 | NY-23 | A to-do and its matter's line in the brief close and reopen together, whichever is ticked | ☑️ |
@@ -181,7 +181,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-5 | Approvals appear in the chat with what exactly will happen, and Approve / Decline | ☑️ |
 | PC-6 | Stop a running answer | 🟡 partly checked |
 | PC-7 | The current email or room is attached as a visible chip, removable | ❌ |
-| PC-8 | New chat; past chats listed, searchable; rename, pin, delete | ☑️ |
+| PC-8 | New chat; past chats listed, searchable; rename, pin, delete by right-click or Shift F10, no dots; the list and the Sessions page fold by day (Today, Yesterday, Earlier) and stay as left | ☑️ |
 | PC-9 | Copy an answer; edit and resend a question | ☑️ |
 | PC-11 | The chat header names Posty, with its mascot, so it's clear who you're talking to | ☑️ |
 | PC-12 | "Do this at 2:30" or "check again on Friday" has Posty carry on in the same chat at that time, once, with what was said there; missed by less than a day it runs at the next start and says it's late, and it waits while the chat is busy | ☑️ |

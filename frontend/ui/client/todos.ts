@@ -65,6 +65,8 @@ export const momentOf = (todo: Todo) => (todo.day ? `${todo.day}T${todo.time ?? 
 export const byTime = (a: Todo, b: Todo) => momentOf(a).localeCompare(momentOf(b)) || a.row.id - b.row.id;
 
 /** Past its day, or past its time today. `now` is local, as yyyy-mm-ddTHH:MM. */
+/** Its day has passed. One for earlier today is late, but still today's. */
+export const isOverdue = (todo: Todo, today: string) => !todo.completed && todo.day !== null && todo.day < today;
 export const isLate = (todo: Todo, now: string) => !todo.completed && todo.day !== null && (todo.day < now.slice(0, 10) || (todo.time !== null && `${todo.day}T${todo.time}` < now));
 
 export interface TodoView {

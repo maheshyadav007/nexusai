@@ -53,7 +53,7 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("menuitem", { name: "Agent that uses NexusAI" }).click();
   await expect(page.getByRole("heading", { name: "Agent 2" })).toBeVisible();
-  await page.getByRole("button", { name: "More for Agent 2" }).click();
+  await page.getByRole("heading", { name: "Agent 2" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page).toHaveURL(/\/addons$/);
@@ -150,7 +150,7 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
 
   await page.getByRole("switch", { name: "Use Release agent" }).click();
   await expect.poll(async () => (await ask(request, key, "list_tasks")).status).toBe(403);
-  await page.getByRole("button", { name: "More for Release agent" }).click();
+  await page.getByRole("heading", { name: "Release agent" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page).toHaveURL(/\/addons$/);

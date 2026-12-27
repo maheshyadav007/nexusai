@@ -3,8 +3,10 @@
 import { Children, createContext, isValidElement, useContext, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/ui/icons";
 import { Checkbox } from "./Checkbox";
+import { ContextMenu } from "./ContextMenu";
 import { IconButton } from "./IconButton";
 import { Input } from "./Input";
+import type { MenuItem } from "./menuItems";
 
 // A page shown inside another (a Back office section) drops its own frame and title: the outer
 // page and its section list already say where you are.
@@ -53,17 +55,19 @@ export function PageBody({ children }: { children: ReactNode }) {
 /** A page's name, its views right after it, a few words on what's here (a count), and its actions, in
  *  the one header row. The actions keep one order: search, filter or options, and adding last.
  *  Inside another page only the views and actions stay. `rename`: the name is the person's to
- *  change, by clicking it. */
-export function PageHeader({ title, views, summary, action, rename }: { title: string; views?: ReactNode; summary?: ReactNode; action?: ReactNode; rename?: { label: string; save: (name: string) => void } }) {
+ *  change, by clicking it. `menu`: what can be done with the page's subject, on right-click on its name. */
+export function PageHeader({ title, views, summary, action, rename, menu = [] }: { title: string; views?: ReactNode; summary?: ReactNode; action?: ReactNode; rename?: { label: string; save: (name: string) => void }; menu?: readonly MenuItem[] }) {
   const embedded = useEmbedded();
   if (embedded) return views || action ? <div className="flex items-center gap-4">{views}<div className="ml-auto flex items-center gap-1">{action}</div></div> : null;
   return (
     <PageBar
       title={
-        <div className="flex min-w-0 items-baseline gap-3">
-          {rename ? <Renamed title={title} {...rename} /> : <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1>}
-          {summary ? <p className="min-w-0 truncate font-sans text-md tabular-nums text-ink-muted">{summary}</p> : null}
-        </div>
+        <ContextMenu items={menu}>
+          <div className="flex min-w-0 items-baseline gap-3">
+            {rename ? <Renamed title={title} {...rename} /> : <h1 className="shrink-0 font-serif text-xl text-ink-primary">{title}</h1>}
+            {summary ? <p className="min-w-0 truncate font-sans text-md tabular-nums text-ink-muted">{summary}</p> : null}
+          </div>
+        </ContextMenu>
       }
       {...(action ? { end: action } : {})}
     >

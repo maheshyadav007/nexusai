@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type DragEvent } from "react";
 import appConfig from "@/app.config.json";
 import { useNow } from "@/ui/client/clock";
 import { useDateOnly } from "@/ui/client/format";
-import { groupsOf, localNow, NO_DATE, pinOf, suggestionsOf, todosOf, todoView, twoWeeks, withDone, type Suggestion, type Todo, type When } from "@/ui/client/todos";
+import { groupsOf, isOverdue, localNow, NO_DATE, pinOf, suggestionsOf, todosOf, todoView, twoWeeks, withDone, type Suggestion, type Todo, type When } from "@/ui/client/todos";
 import type { Task } from "@/ui/client/contracts.generated";
 import { useReminders, useTasks, useTodoPins } from "@/ui/client/work";
 import { Icon } from "@/ui/icons";
@@ -122,7 +122,9 @@ export function TodoScreen() {
   const inWeek = (shown === "pinned" ? todos.filter((todo) => pinOf(todo, pins)) : todos).filter((todo) => completed || !todo.completed);
   const failed = [tasks, reminders].filter((one) => one.isError);
   const quiet = groups.filter((group) => !group.todos.length).map((group) => group.pin);
-  const todayRows = completed ? withDone(view, now) : view.today;
+  const overdue = view.today.filter((todo) => isOverdue(todo, today));
+  const dueToday = view.today.filter((todo) => !isOverdue(todo, today));
+  const todayRows = completed ? withDone(view, now).filter((todo) => !isOverdue(todo, today)) : dueToday;
   const earlier = completed ? view.done.slice(view.doneToday) : NO_TODOS;
   const group = (id: string, title: string, rows: readonly Todo[], folded = false) => (rows.length ? <Section title={title} count={rows.length} fold={`todo.${id}`} folded={folded}><Folded rows={rows} first={FIRST}>{row("day")}</Folded></Section> : null);
   const offers = (id: string, title: string, rows: readonly Suggestion[], folded = false) => (rows.length ? <Section title={title} count={rows.length} fold={`todo.suggested.${id}`} folded={folded}><Folded rows={rows} first={FIRST * 2}>{offer}</Folded></Section> : null);
@@ -155,9 +157,10 @@ export function TodoScreen() {
         {ready && shown === "day" ? (
           view.today.length || view.later.length || view.undated.length || view.doneToday || earlier.length ? (
             <>
-              <Section title={t("todo.section.today")} count={view.today.length} fold="todo.today">
+              {group("overdue", t("todo.section.overdue"), overdue)}
+              <Section title={t("todo.section.today")} count={dueToday.length} fold="todo.today">
                 {todayRows.length ? <Folded rows={todayRows} first={FIRST * 2}>{row("day")}</Folded> : null}
-                {view.today.length ? null : <p className="px-3 py-2 text-md text-ink-muted">{t(view.doneToday ? "todo.today.finished" : "todo.today.none")}</p>}
+                {dueToday.length ? null : <p className="px-3 py-2 text-md text-ink-muted">{t(view.doneToday ? "todo.today.finished" : "todo.today.none")}</p>}
               </Section>
               {group("later", t("todo.section.later"), view.later)}
               {group("undated", t("todo.section.undated"), view.undated)}

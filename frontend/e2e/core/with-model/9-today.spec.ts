@@ -60,7 +60,7 @@ test("NY-20 Today counts what needs you, each line says what it asks for, and a 
   // To-dos are in Your day, late ones first, and not in the letter as well.
   await expect(need(page, "Small errand")).toHaveCount(0);
   const mine = page.getByRole("region", { name: "Your day" });
-  await expect(mine.getByRole("listitem").filter({ hasText: "Send the signed lease" })).toContainText("Late");
+  await expect(mine.getByRole("listitem").filter({ hasText: "Send the signed lease" })).toContainText("Overdue");
   await expect(mine.getByText("Small errand 9")).toBeHidden();
   await looks(page, "NY-20");
   // A sentence's source number is there to see, and stays with its words as the page scrolls.

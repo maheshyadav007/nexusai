@@ -568,3 +568,52 @@ def test_the_brief_follows_its_matters_through_the_day_without_a_model(
     assert "lines marked so were filled in by the app" in told
     assert "(added by the app at " in told and "Badge renewal" in told
     assert "Finished since it was written, so no longer in it: " in told and "RCA please" in told
+
+
+def test_every_line_of_the_brief_can_be_ticked_and_put_back(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """The first lines had no circle: one cited nothing, and one's mail only informed, so its
+    matter had nothing open (2026-12-27)."""
+    from nexusai.modules.agent import briefs
+    from nexusai.modules.agent.module import current
+    from nexusai.modules.agent.providers import TextChunk, ToolCall
+    from nexusai.modules.agent.runtime import TurnRequest
+
+    connect(client, fake)
+    script.replies = [triage_reply(summary="A sign-in from a new place.")]
+    fake.state.deliver(make_mail(subject="New sign-in", sender=KARTHIK))
+    mail = triaged(client, "New sign-in")["id"]
+    wait(lambda: matters(client), "matter")
+    command(client, "thread.setStatus", id=mail, status="fyi")
+    # Nothing to do in it any more, so it isn't an open matter.
+    wait(lambda: not matters(client) or None, "no open matter")
+    session = str(current().create("Your brief", [], "daily-prep").id)
+    brief = {"lead": "Check your accounts first.", "new": [f"Verify the sign-in. [mail:{mail}]"]}
+    script.replies = [[ToolCall("b", "update_brief", brief)], [TextChunk("Updated.")]]
+    current().dispatch(TurnRequest(session, "Brief me", "schedule"))
+    wait(lambda: query(client, "today.view")["prep_sections"], "brief")
+    wait(lambda: current().active_turn(session) is None, "the brief run to finish")
+
+    def line(part: str) -> dict[str, Any]:
+        return query(client, "today.view")["prep_sections"][part][0]
+
+    def marked(part: str, mark: str | None) -> dict[str, Any]:
+        return wait(lambda: line(part) if line(part)["mark"] == mark else None, f"{part} {mark}")
+
+    artifact = query(client, "today.view")["prep_artifact"]
+    first = line("lead")
+    assert first["matter"] is None and line("new")["matter"] is not None
+    command(client, "brief.tick", artifact=artifact, text=first["text"], done=True)
+    assert marked("lead", "done")["at"]
+    # The next brief is told, so the line doesn't come back tomorrow.
+    told = briefs.current_layer(current().ctx)
+    assert "no longer in it: Check your accounts first." in told
+    command(client, "brief.tick", artifact=artifact, text=first["text"], done=False)
+    assert marked("lead", None)["text"] == first["text"]
+
+    before = line("new")
+    command(client, "matters.done", id=before["matter"])
+    marked("new", "done")
+    command(client, "matters.reopen", id=before["matter"])
+    assert marked("new", None)["text"] == before["text"]

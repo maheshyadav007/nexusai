@@ -16,7 +16,8 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { IconButton } from "@/ui/primitives/IconButton";
 import { Input, Textarea } from "@/ui/primitives/Input";
-import { Menu, type MenuItem } from "@/ui/primitives/Menu";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import type { MenuItem } from "@/ui/primitives/Menu";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -185,7 +186,8 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
   const name = t(PROVIDER_LABEL[row.id]);
   return (
     <li data-testid={`provider-${row.id}`} className="flex flex-col gap-2 border-t border-line-subtle py-4 first:border-t-0 first:pt-1">
-      <div className="flex items-start gap-3">
+      <ContextMenu items={more}>
+      <div {...(more.length ? { tabIndex: 0 } : {})} data-testid="provider-line" className={`focus-ring -mx-2 flex items-start gap-3 rounded-md px-2 py-1 transition-colors duration-fast ${more.length ? "hover:bg-hover data-[state=open]:bg-hover" : ""}`}>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2 text-md font-medium text-ink-primary">
             <StatusDot tone={row.state === "ready" ? "done" : "idle"} />
@@ -196,9 +198,9 @@ function ProviderLine({ row, isDefault, onDefault, busy, managed }: { row: Row; 
         </div>
         <span className="flex shrink-0 items-center gap-1">
           {action}
-          {more.length ? <Menu label={t("settings.models.more", { name })} trigger={<IconButton icon="more" label={t("settings.models.more", { name })} />} items={more} /> : null}
         </span>
       </div>
+      </ContextMenu>
       {help && how ? <p className="text-sm text-ink-secondary">{t(how)}</p> : null}
       {row.id === "chatgpt" && row.state !== "ready" && login?.state === "waiting" && login.user_code && login.verification_url ? <SignIn code={login.user_code} url={login.verification_url} /> : null}
       {row.id === "chatgpt" && (start.isError || login?.state === "failed") ? <ErrorState title={t("settings.models.signIn.failed")} {...(start.isError ? { description: messageOf(start.error) } : login?.error ? { description: login.error } : {})} /> : null}

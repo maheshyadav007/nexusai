@@ -5,6 +5,18 @@ export function Divider() {
   return <hr className="border-line-subtle" />;
 }
 
+/** A day's name in the middle of a hairline, for a narrow list such as mail. Pages and the chat list
+ *  use a folding `Section` instead (2026-12-27). */
+export function DividerTitle({ testid, className = "", children }: { testid?: string; className?: string; children: ReactNode }) {
+  return (
+    <div data-testid={testid} className={`flex items-center gap-4 ${className}`}>
+      <span aria-hidden className="h-px flex-1 bg-line-subtle" />
+      <h2 className="shrink-0 font-serif text-md text-ink-secondary">{children}</h2>
+      <span aria-hidden className="h-px flex-1 bg-line-subtle" />
+    </div>
+  );
+}
+
 /** A moment in a conversation, marked by a hairline either side: work handed out, reported back,
  *  or everything closed. One look for every such line, so each kind reads the same. */
 export function MarkLine({ icon, label, detail, end, tone = "muted" }: { icon: IconName; label: ReactNode; detail?: ReactNode; end?: ReactNode; tone?: "muted" | "done" }) {

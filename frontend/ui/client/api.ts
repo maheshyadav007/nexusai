@@ -36,6 +36,7 @@ import type {
   BriefReacted,
   ListAgents,
   ReactToBrief,
+  TickBriefLine,
   AgentKnowledge,
   DecideMailSuggestion,
   GetAgentKnowledge,
@@ -542,6 +543,7 @@ interface Commands {
   "mailAgent.runNow": [RunMailAgent, MailAgentRun];
   "mailAgent.readMore": [ReadMoreMail, AgentDone];
   "brief.react": [ReactToBrief, BriefReacted];
+  "brief.tick": [TickBriefLine, AgentDone];
   "suggestions.decide": [DecideMailSuggestion, AgentDone];
   "context.save": [ContextSettings, ContextSettings];
   "budgets.save": [BudgetSettings, BudgetSettings];

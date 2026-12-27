@@ -36,6 +36,11 @@ describe("groupSessions", () => {
     expect(groups.today.map((r) => r.id)).toEqual(["chat", "orphan"]);
   });
 
+  it("sorts the rest by day: today, yesterday, then earlier", () => {
+    const groups = groupSessions([row("now"), row("late", { updated: "2026-12-05T23:59:00" }), row("early", { updated: "2026-12-05T00:00:00" }), row("before", { updated: "2026-12-04T23:59:00" })], now);
+    expect([groups.today, groups.yesterday, groups.earlier].map((rows) => rows.map((r) => r.id))).toEqual([["now"], ["late", "early"], ["before"]]);
+  });
+
   it("keeps pinned chats together, except one that waits on the person", () => {
     const groups = groupSessions([row("old", { pinned: true, updated: "2026-11-01T10:00:00" }), row("asks", { pinned: true, status: "waiting" }), row("chat")], now);
     expect(groups.pinned.map((r) => r.id)).toEqual(["old"]);

@@ -153,6 +153,23 @@ test("NY-8 the brief's lines open their item, and the brief and the list never d
   await shot(page, "NY-8");
 });
 
+test("NY-20 every line of the brief has its circle, with a matter or without, and Undo puts it back", async ({ page, request }) => {
+  const mail = await judged(request, { subject: "New sign-in" }, { status: "waiting_on_you" });
+  // It only informs, so its matter has nothing open.
+  await post(request, "/api/commands/thread.setStatus", { id: mail.id, status: "fyi" });
+  await brief(page, { lead: "Check your accounts before anything else", new: [`Verify the sign-in from Pune [mail:${mail.id}]`] });
+  await page.goto("/today");
+  for (const words of ["Check your accounts", "Verify the sign-in"]) {
+    const line = page.getByTestId("brief-line").filter({ hasText: words });
+    await line.getByRole("checkbox").click();
+    await expect(line).toHaveAttribute("data-mark", "done");
+    await page.getByRole("button", { name: "Undo" }).first().click();
+    await expect(line).not.toHaveAttribute("data-mark", "done");
+    await expect(line.getByRole("checkbox")).not.toBeChecked();
+  }
+  await shot(page, "NY-20-circles");
+});
+
 test("NY-9 a due item reminds the person once, at its time", async ({ page, request }) => {
   test.setTimeout(150_000);
   const title = "Join the stand-up";
@@ -301,7 +318,11 @@ test("NY-15 one page has late, today, later and undated to-dos, and dropping one
   await make("Think about the offsite", {});
   await page.goto("/planner");
   const today = page.getByRole("region", { name: "Today" });
-  await expect(today).toContainText("Renew the parking pass");
+  // What's past its day is apart, above Today.
+  const overdue = page.getByRole("region", { name: "Overdue" });
+  await expect(overdue).toContainText("Renew the parking pass");
+  await expect(today).not.toContainText("Renew the parking pass");
+  expect((await overdue.boundingBox())!.y).toBeLessThan((await today.boundingBox())!.y);
   await expect(today).toContainText("Print the badges");
   await expect(page.getByRole("region", { name: "Later" })).toContainText("Order new chairs");
   await expect(page.getByRole("region", { name: "No date" })).toContainText("Think about the offsite");
@@ -430,7 +451,7 @@ test("NY-18 a reminder that has gone off stays until it's ticked, and a repeatin
   await post(request, "/api/commands/reminders.save", { title: "Take the medicine", when: past });
   await post(request, "/api/commands/reminders.save", { title: "Back up the laptop", when: past, repeat: "day" });
   await page.goto("/planner");
-  await expect(page.getByRole("region", { name: "Today" })).toContainText("Take the medicine");
+  await expect(page.getByRole("region", { name: "Overdue" })).toContainText("Take the medicine");
   await todo(page, "Take the medicine").getByRole("checkbox").click();
   await expect(todo(page, "Take the medicine")).toHaveCount(0);
   await todo(page, "Back up the laptop").getByRole("checkbox").click();

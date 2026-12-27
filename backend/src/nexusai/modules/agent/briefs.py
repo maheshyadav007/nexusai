@@ -402,7 +402,10 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
             )
             work.emit("brief.ready", {"turn": brief["turn"]}, source="agent", trace_id=ctx.trace_id)
         return True
-    if state is None or state.state == "done":
+    # Undo brings the line back even when nothing in the matter was open to begin with: mail that
+    # only informs leaves a matter with nothing to do, and its line can still be ticked.
+    undo = what == "reopened" and bool(held) and held[0][1].get("mark") in {"done", "dismissed"}
+    if state is None or (state.state == "done" and not undo):
         # A line marked done stays, crossed out, until the morning.
         if not held or (state is not None and held[0][1].get("mark") in {"done", "dismissed"}):
             return False
@@ -451,6 +454,38 @@ def follow(ctx: Context, matter: int, what: str | None = None) -> bool:
         work.tx.execute(
             "UPDATE brief_artifacts SET sections = ?, sources = ?, text = ?, updated = ? WHERE id = ?",
             (json.dumps(sections), json.dumps(sources), _text_of(sections), now, brief["id"]),
+        )
+        work.emit("brief.ready", {"turn": brief["turn"]}, source="agent", trace_id=ctx.trace_id)
+    return True
+
+
+def tick(ctx: Context, artifact: int, text: str, done: bool) -> bool:
+    """Ticks off a line that cites nothing with a matter, or puts it back. False when it's no
+    longer in the brief on Today."""
+    brief = latest(ctx)
+    if not brief or brief["id"] != artifact or not brief["sections"]:
+        return False
+    sections = json.loads(brief["sections"])
+    sections["lead"] = lead_lines(ctx, sections, json.loads(brief["sources"] or "[]"))
+    for key in ("new", "open"):
+        sections[key] = lines_of(sections.get(key))
+    line = next(
+        (
+            line
+            for key in PARTS
+            for line in sections[key]
+            if line.get("matter") is None and line["text"] == text
+        ),
+        None,
+    )
+    if line is None:
+        return False
+    now = datetime.now(UTC).isoformat()
+    line.update(mark="done" if done else None, at=now if done else None)
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "UPDATE brief_artifacts SET sections = ?, updated = ? WHERE id = ?",
+            (json.dumps(sections), now, brief["id"]),
         )
         work.emit("brief.ready", {"turn": brief["turn"]}, source="agent", trace_id=ctx.trace_id)
     return True
@@ -535,13 +570,22 @@ def _annotated(ctx: Context, brief: Any) -> str:
         mark = said.get(line.get("mark") or "")
         return f"{line['text']} ({mark.format(at=line.get('at') or '')})" if mark else line["text"]
 
-    lead = lead_lines(ctx, sections, json.loads(brief["sources"] or "[]"))
+    ticked = []
+
+    def left(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        off = [line for line in lines if line.get("matter") is None and line.get("mark") == "done"]
+        ticked.extend(off)
+        return [line for line in lines if line not in off]
+
+    lead = left(lead_lines(ctx, sections, json.loads(brief["sources"] or "[]")))
     parts = [" ".join(shown(line) for line in lead)]
     for heading, key in (("New", "new"), ("Still open", "open")):
-        items = lines_of(sections.get(key))
+        items = left(lines_of(sections.get(key)))
         if items:
             parts.append(f"**{heading}**\n" + "\n".join(f"- {shown(line)}" for line in items))
     finished = [item["title"] for item in done_since(ctx, brief["created"])]
+    # Ticked with no matter to finish, so only its own line says it.
+    finished += [line["text"] for line in ticked]
     if finished:
         parts.append("Finished since it was written, so no longer in it: " + "; ".join(finished))
     return "\n\n".join(parts)

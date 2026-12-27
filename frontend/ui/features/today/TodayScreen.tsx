@@ -504,7 +504,7 @@ export function TodayScreen() {
       {data && noMail && !setup.lines.length ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
       {/* A brief from before briefs had lines is shown as it was written. */}
       {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
-      {ready ? <NeedsYou needs={needs} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
+      {ready ? <NeedsYou needs={needs} artifact={data?.prep_artifact} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
       {ready ? <TwoDays agent={lead ?? ""} now={now} due={todos.today} finished={todos.done} next={todos.next} todos={todoActions} onOpenTodo={openTodo} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
       <ThroughTheDay today={dayNow} />
       {data ? <LetterEnd data={data} /> : null}

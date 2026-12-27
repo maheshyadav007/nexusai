@@ -273,7 +273,7 @@ test("Today lists late to-dos in your day, and leaves a far reminder to To do", 
   await page.goto("/today");
   const mine = page.getByRole("region", { name: "Your day" });
   await expect(page.getByTestId("today-count")).toContainText(/needs? you today/);
-  await expect(mine.getByRole("listitem").filter({ hasText: task })).toContainText("Late");
+  await expect(mine.getByRole("listitem").filter({ hasText: task })).toContainText("Overdue");
   await expect(page.getByRole("main")).not.toContainText(reminder);
   await noViolations(page);
   await mine.getByText(task).click();

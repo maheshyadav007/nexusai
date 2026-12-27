@@ -36,7 +36,6 @@ export const PHOSPHOR = {
   pin: SidebarSimple,
   unpin: SidebarSimple,
   repeat: ArrowsClockwise,
-  more: DotsThree,
   thinking: Lightbulb,
   copy: Copy,
   download: DownloadSimple,

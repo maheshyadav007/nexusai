@@ -3,7 +3,7 @@
 import * as RadixContextMenu from "@radix-ui/react-context-menu";
 import { ROW_SIZE } from "./rowSize";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
-import { Fragment, use, useCallback, useRef, useState, type ReactNode } from "react";
+import { Fragment, use, useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Icon, type IconName } from "@/ui/icons";
 import { ChoiceMark } from "./Checkbox";
 import { InDialog } from "./inDialog";
@@ -101,6 +101,16 @@ export function Menu({ trigger, items, side = "bottom", variant = "default", lab
   );
 }
 
+/** Shift F10 opens the menu where the keyboard is, as the menu key does: a Mac has no menu key, and
+ *  its browser gives Shift F10 no meaning. */
+function openByKey(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== "F10" || !event.shiftKey || event.defaultPrevented) return;
+  event.preventDefault();
+  const target = event.target as HTMLElement;
+  const box = target.getBoundingClientRect();
+  target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }));
+}
+
 /** The same items as a Menu, on right-click, the keyboard's menu key or a long press. One list
  *  feeds both. An item can open a list of its own beside it. */
 export function ContextMenu({ items, children }: { items: readonly MenuItem[]; children: ReactNode }) {
@@ -109,7 +119,7 @@ export function ContextMenu({ items, children }: { items: readonly MenuItem[]; c
   if (!items.length) return <>{children}</>;
   return (
     <RadixContextMenu.Root modal={inDialog}>
-      <RadixContextMenu.Trigger asChild>{children}</RadixContextMenu.Trigger>
+      <RadixContextMenu.Trigger asChild onKeyDown={openByKey}>{children}</RadixContextMenu.Trigger>
       <RadixContextMenu.Portal>
         <RadixContextMenu.Content collisionPadding={16} className={MENU_PANEL} onCloseAutoFocus={(event) => {
           const run = next.current;

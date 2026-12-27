@@ -95,7 +95,7 @@ test("FO-3 'always put mail from this sender here' in two clicks", async ({ page
   await post(request, "/api/commands/categories.save", { name: "Sara", mode: "smart", in_priority: false, description: "Mail from Sara" });
   await post(request, "/api/commands/thread.setCategory", { id: await threadId(request, answers.html.subject), category: "Sara" });
   await page.goto(`/mail/all/${await threadId(request, answers.html.subject)}`);
-  await page.locator("[data-reading]").getByRole("button", { name: "More", exact: true }).click();
+  await page.locator("[data-reading]").getByRole("heading", { level: 2 }).first().click({ button: "right" });
   const always = page.getByRole("menuitem", { name: `Always put mail from ${people.sara.name} in Sara` });
   await expect(always).toBeVisible();
   await shot(page, "FO-3");
