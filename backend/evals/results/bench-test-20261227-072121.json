@@ -1,0 +1,102 @@
+{
+ "set": "test",
+ "model": "6 Luna light",
+ "whole": true,
+ "at": "2026-12-27 07:21",
+ "summary": {
+  "all": {
+   "samples": 28,
+   "steady": 22,
+   "runs": 28,
+   "passed": 22,
+   "checks": 162,
+   "held": 153,
+   "broke": 0,
+   "tokens": 5500388,
+   "cached": 1295360,
+   "calls": 480,
+   "minutes": 25.8
+  },
+  "groups": {
+   "Tasks": {
+    "samples": 20,
+    "steady": 17,
+    "runs": 20,
+    "passed": 17,
+    "checks": 110,
+    "held": 105,
+    "broke": 0,
+    "tokens": 3593405,
+    "cached": 848384,
+    "calls": 282,
+    "minutes": 17.1
+   },
+   "Routines": {
+    "samples": 6,
+    "steady": 5,
+    "runs": 6,
+    "passed": 5,
+    "checks": 30,
+    "held": 29,
+    "broke": 0,
+    "tokens": 782271,
+    "cached": 67840,
+    "calls": 71,
+    "minutes": 3.7
+   },
+   "Memory": {
+    "samples": 2,
+    "steady": 0,
+    "runs": 2,
+    "passed": 0,
+    "checks": 22,
+    "held": 19,
+    "broke": 0,
+    "tokens": 1124712,
+    "cached": 379136,
+    "calls": 127,
+    "minutes": 4.9
+   }
+  },
+  "with memory": {
+   "first": {
+    "asked": 8,
+    "right": 8,
+    "looks": 26,
+    "tokens": 324282
+   },
+   "again": {
+    "asked": 8,
+    "right": 8,
+    "looks": 23,
+    "tokens": 383424
+   },
+   "recall": {
+    "asked": 6,
+    "right": 3,
+    "looks": 15,
+    "tokens": 273661
+   }
+  },
+  "without memory": {
+   "first": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "again": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   },
+   "recall": {
+    "asked": 0,
+    "right": 0,
+    "looks": 0,
+    "tokens": 0
+   }
+  }
+ }
+}
