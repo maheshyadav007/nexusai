@@ -14,7 +14,9 @@ import structlog
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
+from starlette.routing import Route
 
+from nexusai.api.mcp_http import McpOverHttp, bearer
 from nexusai.api.security import MCP_PATH, LocalOnlyMiddleware, install_token
 from nexusai.api.sse import sse_stream
 from nexusai.contracts.agent import SessionChat
@@ -59,6 +61,7 @@ from nexusai.modules.mail import store as mail_store
 from nexusai.modules.mail.module import FOLDER_TREE_UPGRADE, KINDS_SORTED, mail_module
 from nexusai.modules.mcp_server import module as mcp_server
 from nexusai.modules.mcp_server.module import mcp_server_module
+from nexusai.modules.mcp_server.setup import HTTP_PATH
 from nexusai.modules.messages.module import messages_module
 from nexusai.modules.models.module import models_module, reset_login
 from nexusai.modules.notifications.module import notifications_module
@@ -318,7 +321,8 @@ def create_app(config: Config | None = None) -> FastAPI:
         port_file.write_text(str(cfg.port), encoding="utf-8")
         if home := startup_home():
             open_home(home)
-        yield
+        async with mcp_over_http.running():
+            yield
         # One started since has written its own port here, and that one stays.
         if port_file.exists() and port_file.read_text(encoding="utf-8") == str(cfg.port):
             port_file.unlink(missing_ok=True)
@@ -691,9 +695,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         ctx = bare_context()
         if ctx is None:
             return _error(409, "home.not_ready", "NexusAI isn't set up or unlocked yet.")
-        scheme, _, key = request.headers.get("authorization", "").partition(" ")
-        if scheme.lower() != "bearer":
-            key = ""
+        key = bearer(request)
         try:
             # Before the body is read, so only a key that's accepted gets that far.
             found = await asyncio.to_thread(mcp_server.tools, ctx, key)
@@ -711,6 +713,10 @@ def create_app(config: Config | None = None) -> FastAPI:
         except CommandError as error:
             return _error(error.status, error.code, error.message)
         return JSONResponse(answer.model_dump(mode="json"))
+
+    # The same tools for agents that connect by address. It never opens a stream, so only POST.
+    mcp_over_http = McpOverHttp(bare_context, MOST_MCP_BYTES)
+    app.router.routes.append(Route(HTTP_PATH, mcp_over_http, methods=["POST"]))
 
     @app.get("/api/logs/stream")
     async def log_stream(request: Request) -> StreamingResponse:

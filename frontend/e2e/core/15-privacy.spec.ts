@@ -92,20 +92,36 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   await expect(picks).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Folders 2 folders" })).toBeVisible();
 
-  // The setup, with its key, copied at once and shown this once.
+  // The setup is always there, its key in dots. The first copy makes the key.
+  const lines = page.getByLabel("Setup for the other agent");
+  await expect(lines).toContainText("NEXUSAI_MCP_KEY");
+  await expect(page.getByRole("switch", { name: "Use Release agent" })).toHaveCount(0);
   await page.getByRole("button", { name: "Copy setup" }).click();
-  const setupWindow = page.getByRole("dialog", { name: "Setup for the other agent" });
-  await expect(setupWindow.getByText("The key is shown once")).toBeVisible();
-  await expect(setupWindow).toContainText("NEXUSAI_MCP_KEY");
-  await both(page, "PV-6-setup");
-  await setupWindow.getByRole("button", { name: "Copy again" }).click();
-  const setup = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { mcpServers: { nexusai: { env: Record<string, string> } } };
-  const key = setup.mcpServers.nexusai.env.NEXUSAI_MCP_KEY ?? "";
-  expect(key).toMatch(/^nxa_/);
-  await setupWindow.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: "Copy setup" })).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "Use Release agent" })).toBeChecked();
+  type Copied = { mcpServers: { "front-desk": { env: Record<string, string>; url: string; headers: Record<string, string> } } };
+  const copied = async () => (JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as Copied).mcpServers["front-desk"];
+  // The switch can be there a moment before the lines are copied.
+  await expect(page.getByText("Setup copied").first()).toBeVisible();
+  const key = (await copied()).env.NEXUSAI_MCP_KEY ?? "";
+  expect(key).toMatch(/^nxa_\w/);
+  await expect(lines).toContainText("nxa_••••••••");
+  await expect(lines).not.toContainText(key);
+  await both(page, "PV-6-setup");
+  // Still there after a reload, for HTTP with the same key, and those lines work as they are.
+  await page.reload();
+  await page.getByRole("radio", { name: "Streamable HTTP" }).click();
+  await expect(lines).toContainText("/mcp");
+  await both(page, "PV-6-setup-http");
+  await page.getByRole("button", { name: "Copy setup" }).click();
+  await expect.poll(async () => (await copied()).headers?.Authorization).toBe(`Bearer ${key}`);
+  const { url, headers } = await copied();
+  const listed = await request.post(url, { headers: { ...headers, accept: "application/json, text/event-stream" }, data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
+  expect(await listed.text()).toContain("list_mail");
+  // And from its row.
   await page.goto("/addons");
+  await page.getByTestId("integration-outside").getByRole("button", { name: "Copy setup" }).click();
+  await expect(page.getByRole("dialog", { name: "Setup for the other agent" }).getByRole("button", { name: "Copy setup" })).toBeVisible();
+  await page.keyboard.press("Escape");
   const row = page.getByTestId("integration-outside").filter({ hasText: "Release agent" });
   await expect(row).toContainText("2 folders, tasks · Not used yet");
 

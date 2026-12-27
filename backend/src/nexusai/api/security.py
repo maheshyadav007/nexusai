@@ -10,6 +10,7 @@ import structlog
 from starlette.responses import JSONResponse, Response
 
 from nexusai.contracts.errors import ApiError
+from nexusai.modules.mcp_server.setup import HTTP_PATH
 
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
@@ -127,7 +128,7 @@ class LocalOnlyMiddleware:
         if (
             self.token
             and scope["path"] not in OPEN_PATHS
-            and scope["path"] != MCP_PATH
+            and scope["path"] not in {MCP_PATH, HTTP_PATH}
             and not secrets.compare_digest(
                 headers.get(TOKEN_HEADER, "").encode("latin-1"), self.token.encode("latin-1")
             )

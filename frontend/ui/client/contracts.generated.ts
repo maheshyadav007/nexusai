@@ -5042,7 +5042,12 @@ export type Attachments5 = boolean;
 export type Key13 = string;
 export type Setup = string;
 export type Id173 = number;
+export type Key14 = string | null;
+export type Stdio = string;
+export type Http = string;
 export type Id174 = number;
+export type Replace = boolean;
+export type Id175 = number;
 export type Name85 = string | null;
 export type On4 = boolean | null;
 export type Mail2 = boolean | null;
@@ -5054,10 +5059,10 @@ export type KeptFolders2 = string[] | null;
 export type Places3 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | null;
 export type Days6 = (30 | 90 | 365) | null;
 export type Attachments6 = boolean | null;
-export type Id175 = number;
+export type Id176 = number;
 export type Connection = number | null;
 export type Limit10 = number;
-export type Id176 = number;
+export type Id177 = number;
 export type Connection1 = number;
 export type Name86 = string;
 export type Time28 = string;
@@ -5077,7 +5082,7 @@ export type IsError = boolean;
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
-export type Id177 = string;
+export type Id178 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version11 = number;
@@ -5124,7 +5129,7 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id178 = string;
+export type Id179 = string;
 export type Name89 = string;
 export type Efforts = string[];
 export type Models1 = AvailableModel[];
@@ -5150,7 +5155,7 @@ export type Provider5 = "claude-cli" | "gemini";
 export type Provider6 = "claude-cli" | "gemini";
 export type Code1 = string;
 export type Provider7 = "claude-cli" | "gemini";
-export type Id179 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type Id180 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type State27 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail11 = string | null;
 export type Models2 = AvailableModel[];
@@ -5225,10 +5230,10 @@ export type About = string;
 export type Fields1 = string[];
 export type Kind43 = string | null;
 export type Kind44 = string | null;
-export type Id180 = number | null;
+export type Id181 = number | null;
 export type About1 = string;
 export type Muted1 = boolean;
-export type Id181 = number;
+export type Id182 = number;
 export type Time32 = string;
 export type Kind45 = string;
 export type Title46 = string;
@@ -5946,6 +5951,8 @@ export interface Contracts {
   ListMcpConnections?: ListMcpConnections;
   AddMcpConnection?: AddMcpConnection;
   McpConnectionAdded?: McpConnectionAdded;
+  GetMcpSetup?: GetMcpSetup;
+  McpSetup?: McpSetup;
   PrepareMcpConnection?: PrepareMcpConnection;
   ConnectMcpConnection?: ConnectMcpConnection;
   UpdateMcpConnection?: UpdateMcpConnection;
@@ -13125,7 +13132,7 @@ export interface RetrySend {
   id: Id171;
 }
 /**
- * Never carries its key: only a hash is kept.
+ * Never carries its key: only `McpSetup` does.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "McpConnection".
@@ -13188,6 +13195,25 @@ export interface McpConnectionAdded {
   [k: string]: unknown;
 }
 /**
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "GetMcpSetup".
+ */
+export interface GetMcpSetup {
+  id: Id173;
+}
+/**
+ * What to paste into the other agent, by how it connects.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpSetup".
+ */
+export interface McpSetup {
+  key: Key14;
+  stdio: Stdio;
+  http: Http;
+  [k: string]: unknown;
+}
+/**
  * One more to set up, with the usual limits and a name of its own to change.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13201,7 +13227,8 @@ export interface PrepareMcpConnection {}
  * via the `definition` "ConnectMcpConnection".
  */
 export interface ConnectMcpConnection {
-  id: Id173;
+  id: Id174;
+  replace?: Replace;
 }
 /**
  * Changes only what's given. Folders and the whole of their side replace each other.
@@ -13210,7 +13237,7 @@ export interface ConnectMcpConnection {
  * via the `definition` "UpdateMcpConnection".
  */
 export interface UpdateMcpConnection {
-  id: Id174;
+  id: Id175;
   name?: Name85;
   on?: On4;
   mail?: Mail2;
@@ -13228,7 +13255,7 @@ export interface UpdateMcpConnection {
  * via the `definition` "RemoveMcpConnection".
  */
 export interface RemoveMcpConnection {
-  id: Id175;
+  id: Id176;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13245,7 +13272,7 @@ export interface ListMcpCalls {
  * via the `definition` "McpCall".
  */
 export interface McpCall {
-  id: Id176;
+  id: Id177;
   connection: Connection1;
   name: Name86;
   time: Time28;
@@ -13323,7 +13350,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id177;
+  id: Id178;
   seq: Seq1;
   type: Type2;
   version: Version11;
@@ -13435,7 +13462,7 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id178;
+  id: Id179;
   name: Name89;
   efforts?: Efforts;
   [k: string]: unknown;
@@ -13590,7 +13617,7 @@ export interface ProviderList {
  * via the `definition` "ProviderRow".
  */
 export interface ProviderRow {
-  id: Id179;
+  id: Id180;
   state: State27;
   detail?: Detail11;
   models?: Models2;
@@ -13902,7 +13929,7 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id180;
+  id?: Id181;
 }
 /**
  * Notifications from this sender stop (NT-6); muted False lets them through again.
@@ -13919,7 +13946,7 @@ export interface MuteNotifications {
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id181;
+  id: Id182;
   time: Time32;
   kind: Kind45;
   title: Title46;
