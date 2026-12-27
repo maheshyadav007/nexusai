@@ -331,7 +331,8 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await page.reload();
   await settle(page);
   await expect(waits).toHaveCount(2);
-  expect(await page.getByRole("log").innerText()).toBe(seen);
+  // The agent's name comes a moment after its line.
+  await expect.poll(() => page.getByRole("log").innerText()).toBe(seen);
   await both(page, "PC-43-done");
   expect((await taskOf(request, SPEND)).status).toBe("done");
   // It ran once.
