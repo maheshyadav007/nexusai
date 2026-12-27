@@ -1252,6 +1252,7 @@
   "work.asks": "{agent} asks",
   "work.working": "Working",
   "work.finished": "Done",
+  "work.noReport": "No report",
   "work.next": "Up next",
   "work.toStart": "Waits for Start",
   "work.wakes": "Wakes {when}",

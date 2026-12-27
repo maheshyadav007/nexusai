@@ -984,7 +984,9 @@ class _PlanStep(BaseModel):
     text: str = Field(min_length=1, max_length=300, description="What this step does.")
     state: Literal["pending", "in_progress", "done"] = "pending"
     note: str | None = Field(
-        default=None, max_length=300, description="For a done step: what came of it, briefly."
+        default=None,
+        max_length=2000,
+        description="For a done step: what came of it, short but whole. The report is written from this.",
     )
     source: str | None = Field(
         default=None, max_length=300, description="Where that came from, such as mail:12."

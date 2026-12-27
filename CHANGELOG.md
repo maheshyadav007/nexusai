@@ -16,6 +16,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Work given to an agent has a short title, and a result links the mail and files it's from.
 
 **Fixed**
+- A task's steps keep what they found in full. Before, it was cut after 300 characters, so a report couldn't always be written from them.
+- Work that finishes with nothing to read says "No report", instead of coming back as only a title.
+- A long question that comes back to a chat is no longer cut short.
 - Ask about a task again in another chat and it shows there too. Its result comes back to both.
 - Work that waits for the model says why, such as today's limit being used up, instead of looking busy.
 - Write to Posty while it works on a task, and the task takes that in before it's done. A step you ask for joins the same task.
