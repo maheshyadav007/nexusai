@@ -3,7 +3,7 @@ import { useId, type ReactNode } from "react";
 // The poured wax: an uneven round with two short runs at the bottom and top left.
 const WAX = "M60 4 C70 4 76 8 84 9 C94 11 100 20 106 27 C113 35 116 44 115 54 C118 62 117 72 112 80 C109 89 103 96 95 102 C98 108 97 114 92 114 C87 114 86 108 85 105 C77 110 68 114 58 114 C48 116 38 113 30 108 C21 103 13 96 9 86 C3 77 3 66 5 56 C3 46 7 35 13 27 C9 22 10 15 16 14 C21 13 23 18 25 19 C33 11 44 5 52 5 C55 4 57 4 60 4 Z";
 
-/** A red wax seal pressed with who wrote it, today's date and when the brief was last updated, like
+/** A red wax seal pressed with who wrote it and the day and time the brief was last updated, like
  *  an old letter's (2026-12-05): the page's one date. Its colours are the theme's `seal`, light or
  *  dark. Each line is drawn twice, a dark edge under bright letters, so the date reads on the wax. */
 export function WaxSeal({ from, day, time, note }: { from: string; day: string; time: string; note: string }) {

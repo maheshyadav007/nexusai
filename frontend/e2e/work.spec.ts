@@ -129,6 +129,7 @@ test("Today is the brief; matters have their own page, with a week for developer
   await deliver(page, { subject: unique(`Update on ${ticket}`), sender: "Helpdesk <helpdesk@example.com>", body: "Still looking. Could you send logs?" });
   // Today is the brief (2026-11-29): no matter lists, no Matters tab, and Week only for developers.
   await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("matter-row")).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Matters" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Week" })).toHaveCount(0);

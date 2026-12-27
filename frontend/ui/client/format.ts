@@ -132,8 +132,9 @@ export function useTimeOnly(): (value: string) => string {
   };
 }
 
-/** A day with no time attached, like a task's due date. It's read as local, not UTC. */
-export function useDateOnly(): (value: string) => string {
+/** A day with no time attached, like a task's due date. It's read as local, not UTC. Another year's
+ *  says its year, unless there's no room for it (`bare`). */
+export function useDateOnly({ bare = false }: { bare?: boolean } = {}): (value: string) => string {
   const { data } = useSettings();
   const locale = DATE_ORDER[data?.date_format ?? "system"];
   const near = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
@@ -141,7 +142,7 @@ export function useDateOnly(): (value: string) => string {
   return (value) => {
     const date = new Date(`${value}T00:00`);
     if (Number.isNaN(date.getTime())) return value;
-    return date.getFullYear() === new Date().getFullYear() ? near.format(date) : far.format(date);
+    return bare || date.getFullYear() === new Date().getFullYear() ? near.format(date) : far.format(date);
   };
 }
 

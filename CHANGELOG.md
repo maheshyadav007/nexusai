@@ -7,6 +7,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Changed**
 - Today starts with its greeting: the row that only said "Today" is gone. The page uses the window's width, also between the sidebar and the chat. A thin line stands between Your day and Posty's day, and both read the same way: the name first, the time at the end.
 
+**Fixed**
+- After midnight, the seal on Today no longer puts today's date beside last night's time. Its date and time are both of the brief's last update.
+
 ## 2026-12-27
 
 **Changed**
