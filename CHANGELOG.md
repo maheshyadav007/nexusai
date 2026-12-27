@@ -16,6 +16,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Work given to an agent has a short title, and a result links the mail and files it's from.
 
 **Fixed**
+- "When the security office mails the result, tell me": Posty no longer needs their address first. It asks only when it has to write to them.
 - "Whenever this kind of mail comes, tell me…" is set up as a routine. Before, Posty often made a one-time task of it, or the Routines agent stopped because it had no skill for it.
 - A task's steps keep what they found in full. Before, it was cut after 300 characters, so a report couldn't always be written from them.
 - Work that finishes with nothing to read says "No report", instead of coming back as only a title.

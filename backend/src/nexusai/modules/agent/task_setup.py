@@ -209,7 +209,11 @@ def _by_mail(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
         return f"Which {person.name}? {options}"
     if given:
         return f"Is {given} right for {person.name}? Nothing here confirms it"
-    return f"What is {person.name}'s mail address? No mail has it"
+    return _no_address(person.name)
+
+
+def _no_address(name: str) -> str:
+    return f"What is {name}'s mail address? No mail has it"
 
 
 def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> TaskPersonInput | str:
@@ -382,6 +386,11 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             found = _in_room(ctx, person, words, asked.thread_id)
         else:
             found = _by_mail(ctx, person, words, asked.thread_id)
+            if found == _no_address(person.name) and _only_awaited(asked, person.name):
+                for step in asked.steps:
+                    if work.key_of(step.person) == work.key_of(person.name):
+                        step.person = ""
+                continue
         if isinstance(found, str):
             questions.append(found)
         else:
@@ -549,6 +558,21 @@ def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
             ],
             "messages": [one for one in asked.messages if not is_agent(one.person)],
         }
+    )
+
+
+def _only_awaited(asked: TaskSetup, name: str) -> bool:
+    """Whether nothing is written to them and their mail is known by its words, so the task works
+    without their address: "when the security office mails the result, tell me"."""
+    key = work.key_of(name)
+    steps = [step.waits_for for step in asked.steps if work.key_of(step.person) == key]
+    return (
+        bool(steps)
+        and all(
+            wait is not None and wait.on == "mail" and (wait.words or wait.subject)
+            for wait in steps
+        )
+        and not any(work.key_of(one.person) == key for one in asked.messages)
     )
 
 
