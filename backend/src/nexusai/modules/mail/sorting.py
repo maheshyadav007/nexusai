@@ -318,9 +318,16 @@ def _taken_by_reads(ctx: Context, found: dict[str, Any], command: ApplyMailSort)
 
 def _about(rule: MailRule, senders: set[str]) -> bool:
     return any(
-        c.field in {"sender", "sender_exact"} and (c.value or "").lower() in senders
+        c.field in {"sender", "sender_exact"}
+        and any(value.lower() in senders for value in rules.texts(c))
         for c in rule.conditions
     )
+
+
+def _without(existing: list[MailRule], senders: set[str]) -> list[MailRule]:
+    """The rules with these senders taken out; one that names others too stays for them."""
+    left = (rules.without_senders(rule, senders) for rule in existing)
+    return [rule for rule in left if rule is not None]
 
 
 def apply(ctx: Context, command: ApplyMailSort) -> int:
@@ -463,8 +470,8 @@ def apply(ctx: Context, command: ApplyMailSort) -> int:
         rules.change_rules(
             ctx.config.home,
             lambda existing: [
-                *(r for r in existing if r.name not in made and not _about(r, filed)),
-                *new_rules,
+                *(r for r in _without(existing, filed) if r.name not in made),
+                *(rules.chosen_now(rule) for rule in new_rules),
             ],
         )
     for sender, kept in flips.items():
@@ -595,7 +602,10 @@ def move_sender(
         said = f"{sender}: filed in {target}, kept from the AI"
     rules.change_rules(
         ctx.config.home,
-        lambda current: [*(r for r in current if not _about(r, {sender})), rule],
+        lambda current: [
+            *_without(current, {sender}),
+            rules.chosen_now(rule.model_copy(update={"lets_in": reads})),
+        ],
     )
     with ctx.bus.unit_of_work() as work:
         # A folder named after its first sender makes a rule of its own for it; this one

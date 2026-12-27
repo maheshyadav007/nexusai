@@ -223,15 +223,27 @@ def undo(ctx: Context, identifier: int) -> None:
         restored = RuleSet.model_validate({"rules": state["rules"]}).rules
 
         def put_back(current: list[MailRule]) -> list[MailRule]:
-            return [*(r for r in current if not sorting._about(r, {sender})), *restored]
+            back = {rule.name for rule in restored}
+            return [
+                *(r for r in sorting._without(current, {sender}) if r.name not in back),
+                *restored,
+            ]
 
         rules.change_rules(ctx.config.home, put_back)
     if state["scope"] == "rule":
         added = state["rule"]
         back = RuleSet.model_validate({"rules": state.get("replaced", [])}).rules
-        rules.change_rules(
-            ctx.config.home, lambda now: [*(r for r in now if r.name != added), *back]
-        )
+        # Each where it was in the list. An undo saved before places were kept adds them last.
+        places = state.get("places", [])
+        names = {added, *(rule.name for rule in back)}
+
+        def undone(now: list[MailRule]) -> list[MailRule]:
+            left = [rule for rule in now if rule.name not in names]
+            for number, rule in enumerate(back):
+                left.insert(places[number] if number < len(places) else len(left), rule)
+            return left
+
+        rules.change_rules(ctx.config.home, undone)
     account = accounts.current_account(ctx.config)
     with ctx.bus.unit_of_work() as work:
         if state["scope"] == "sender":

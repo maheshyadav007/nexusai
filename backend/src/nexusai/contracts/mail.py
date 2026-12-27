@@ -480,10 +480,22 @@ class HideByRule(BaseModel):
     move_existing: bool = True
 
 
+class StayedPut(BaseModel):
+    """Mail a choice covers that didn't move: how many conversations, where they are, and why."""
+
+    conversations: int
+    # None: in no folder.
+    folder: str | None = None
+    # Another rule comes first, the person filed it by hand, or rules are switched off.
+    why: Literal["rule", "person", "off"]
+
+
 class HiddenFromAi(BaseModel):
     undo: int
     folder: str
+    # What moved, not what matched.
     emails: int
+    stayed: list[StayedPut] = Field(default_factory=list)
 
 
 class UndoHide(BaseModel):
@@ -545,6 +557,11 @@ class MailRule(BaseModel):
     # Mail that matches any of these is left alone, whatever the conditions say.
     exceptions: list[RuleCondition] = Field(default_factory=list, max_length=20)
     actions: RuleActions
+    # When the person last chose this, in seconds; 0 for a rule from before this was kept. Of two
+    # rules of one kind, the newest choice wins.
+    chosen: float = 0
+    # The person let this mail in for the AI, which beats an older rule that hides it.
+    lets_in: bool = False
 
 
 class MailCategory(BaseModel):

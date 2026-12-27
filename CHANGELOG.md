@@ -28,6 +28,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - When someone answers and Posty asks them the next thing, the step they answered is done. Before, it stayed open until they answered again.
 - Opening a matter again also opens the task that closed it, and the chat it came from no longer says it finished.
 - Mail Posty sends for a task stays in the task's matter.
+- Hide from AI and Let the AI read: your newest choice wins. A sender's older rule used to keep its mail where it was, while the app said it was done. Now the older rule is replaced, new mail follows too, and Undo brings the old rule back.
+- When you hide mail or let it in, the app says how many conversations moved. If some can't move, it says so and names the folder and what keeps them there.
+- A new rule, yours or Posty's, comes before an older one of the same kind. Rules by subject still come before rules by sender, and default folders before both.
 - Asking several people for something, or for several things later, is set up as a task more reliably, also in other languages. A reminder that repeats is a reminder, not a routine.
 - What you ask for is no longer mistaken for something new to remember.
 - A right note isn't thrown away for a second sentence such as "Her extension is 4417". A person nobody mentioned is never kept.

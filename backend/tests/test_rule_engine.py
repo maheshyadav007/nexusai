@@ -1,6 +1,8 @@
 """The rule engine every email passes before the AI: a batch in, one decision per email out, with
 what matched and why. Tags and senders come from the mailbox; nothing is named in advance."""
 
+from typing import Any
+
 from fake_mail import make_mail
 from nexusai.contracts.mail import MailMe, MailRule, RuleActions, RuleCondition
 from nexusai.modules.mail import mentions, rules, sort_rules, subject_kinds
@@ -359,3 +361,33 @@ def test_subject_rules_win_over_sender_rules_and_hiding_wins_over_both() -> None
     )
     ordered = rules.for_folders([starts, hide], [], set())
     assert rules.Engine(ordered).match(email).actions.category == "Private"  # type: ignore[union-attr]
+
+
+def test_of_two_rules_of_one_kind_the_newest_choice_wins() -> None:
+    def tagged(folder: str, hides: bool, **more: Any) -> MailRule:
+        return MailRule(
+            name=folder,
+            conditions=[RuleCondition(field="tag", value="PLM")],
+            actions=RuleActions(category=folder, skip_agent=hides),
+            **more,
+        )
+
+    def lands(*given: MailRule) -> str | None:
+        # The older folder is higher in the sidebar, which decided it before.
+        places = [
+            {"name": "Old", "mode": "exact", "position": 1, "ai_reads": 0},
+            {"name": "Posty's", "mode": "smart", "position": None, "ai_reads": 1},
+        ]
+        found = rules.Engine(rules.for_folders([*given], places, set())).match(mail("[PLM] Part"))
+        return found.actions.category if found else None
+
+    old = tagged("Old", True)
+    assert lands(old, tagged("New", True)) == "Old"
+    assert lands(old, tagged("New", True, chosen=2)) == "New"
+    assert lands(old.model_copy(update={"chosen": 3}), tagged("New", True, chosen=2)) == "Old"
+    # Hiding still beats a newer rule that only files, but not mail the person let in.
+    assert lands(old, tagged("New", False, chosen=2)) == "Old"
+    assert lands(old, tagged("New", False, chosen=2, lets_in=True)) == "New"
+    # A choice files into a folder Posty fills too; an older rule there still waits for Posty.
+    assert lands(tagged("Posty's", False)) is None
+    assert lands(tagged("Posty's", False, chosen=2)) == "Posty's"

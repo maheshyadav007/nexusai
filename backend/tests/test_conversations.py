@@ -4,6 +4,7 @@
 import json
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
@@ -315,3 +316,130 @@ def test_hide_by_senders_into_kept_private_itself_and_let_it_back_in(
     assert thread_named(client, "Build 41 passed")["category"] is None
     nothing = client.post("/api/commands/mail.hide.rule", json={"thread": thread["id"]})
     assert nothing.status_code == 422
+
+
+SHOP = "shop@food.example"
+
+
+def ask(client: TestClient, kind: str, name: str, body: dict[str, Any]) -> Any:
+    response = client.post(f"/api/{kind}/{name}", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def sender_rule(folder: str, hides: bool, *others: str, **more: Any) -> dict[str, Any]:
+    return {
+        "name": f"{folder}: {SHOP}",
+        "conditions": [{"field": "sender", "value": SHOP, "values": list(others)}],
+        "actions": {"category": folder, "skip_agent": hides},
+        **more,
+    }
+
+
+@pytest.mark.parametrize("hides", [True, False])
+@pytest.mark.parametrize(
+    ("choice", "lands"),
+    [
+        ({"new_folder": "Food"}, "Food"),
+        ({}, "Automated"),
+        ({"reads": True, "new_folder": "Food"}, "Food"),
+        ({"reads": True}, None),
+    ],
+)
+def test_the_newest_choice_for_a_sender_beats_its_older_rule(
+    client: TestClient,
+    script: Script,
+    fake: FakeMail,
+    hides: bool,
+    choice: dict[str, Any],
+    lands: str | None,
+) -> None:
+    """Bug 2026-12-27: hiding a sender an older rule already kept from the AI said it was done,
+    moved nothing, and the sender's new mail still followed the older rule."""
+    connect(client, fake)
+    script.replies = [triage_reply(reason="Noted.")] * 4
+    ask(client, "commands", "rules.save", {"rules": [sender_rule("Shopping", hides)]})
+    before = ask(client, "queries", "rules.get", {})["rules"]
+    fake.state.deliver(make_mail(subject="Order one", sender=SHOP))
+    thread = thread_named(client, "Order one")
+    assert thread["category"] == "Shopping"
+    if not hides and choice == {"reads": True}:
+        lands = "Shopping"  # Posty reads it there already, so letting it in moves nothing.
+
+    rule = {
+        "name": "Let in: preview" if choice.get("reads") else "Hidden: preview",
+        "conditions": [{"field": "sender_exact", "value": SHOP}],
+        "actions": {
+            "category": choice.get("new_folder") or (None if choice.get("reads") else "Automated"),
+            "skip_agent": not choice.get("reads"),
+        },
+    }
+    promised = ask(client, "queries", "rules.preview", {"rule": rule})["to_move"]
+    done = ask(
+        client, "commands", "mail.hide.rule", {"thread": thread["id"], "senders": [SHOP], **choice}
+    )
+    assert thread_named(client, "Order one")["category"] == lands
+    assert done["emails"] == promised == int(lands != "Shopping")
+    assert done["stayed"] == []
+
+    fake.state.deliver(make_mail(subject="Order two", sender=SHOP))
+    new = thread_named(client, "Order two")
+    assert new["category"] == (None if choice == {"reads": True} else lands)
+
+    ask(client, "commands", "mail.hide.undo", {"undo": done["undo"]})
+    assert ask(client, "queries", "rules.get", {})["rules"] == before
+    assert thread_named(client, "Order one")["category"] == "Shopping"
+
+
+def test_hiding_says_what_could_not_move_and_what_keeps_it(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    """A subject rule is more specific than a sender, and what the person filed by hand stays:
+    both are said, never counted as moved."""
+    connect(client, fake)
+    script.replies = [triage_reply(reason="Noted.")] * 4
+    refunds = {
+        "name": "Refunds",
+        "conditions": [{"field": "subject", "value": "refund"}],
+        "actions": {"category": "Money", "skip_agent": True},
+    }
+    ask(client, "commands", "rules.save", {"rules": [refunds, sender_rule("Shopping", True)]})
+    for subject in ("Your refund", "Order one", "Order two"):
+        fake.state.deliver(make_mail(subject=subject, sender=SHOP))
+    for subject in ("Your refund", "Order one", "Order two"):
+        thread_named(client, subject)
+    by_hand = thread_named(client, "Order two")["id"]
+    ask(client, "commands", "thread.setCategory", {"id": by_hand, "category": "Money"})
+    done = ask(
+        client,
+        "commands",
+        "mail.hide.rule",
+        {"thread": by_hand, "senders": [SHOP], "new_folder": "Food"},
+    )
+    assert done["emails"] == 1
+    assert sorted(done["stayed"], key=lambda s: s["why"]) == [
+        {"conversations": 1, "folder": "Money", "why": "person"},
+        {"conversations": 1, "folder": "Money", "why": "rule"},
+    ]
+
+
+def test_a_senders_rule_stays_for_the_others_it_names(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    script.replies = [triage_reply(reason="Noted.")]
+    both = sender_rule("Shopping", True, "store@else.example")
+    ask(client, "commands", "rules.save", {"rules": [both]})
+    fake.state.deliver(make_mail(subject="Order one", sender=SHOP))
+    thread = thread_named(client, "Order one")
+    ask(
+        client,
+        "commands",
+        "mail.hide.rule",
+        {"thread": thread["id"], "senders": [SHOP], "new_folder": "Food"},
+    )
+    left = ask(client, "queries", "rules.get", {})["rules"]
+    assert [(r["conditions"][0]["value"], r["actions"]["category"]) for r in left] == [
+        ("store@else.example", "Shopping"),
+        (SHOP, "Food"),
+    ]
