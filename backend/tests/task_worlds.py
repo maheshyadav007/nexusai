@@ -238,3 +238,15 @@ def send_ready(client: TestClient, identifier: int) -> None:
     ready = [m["id"] for m in task(client, identifier)["messages"] if m["state"] != "sent"]
     do(client, "tasks.send", ids=ready)
     wait(idle, "it to come to rest")
+
+
+def before_session_lines() -> None:
+    """Back to a database from before chats kept what their sessions said."""
+    with db().transaction() as tx:
+        for row in tx.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'session_line%'"
+        ).fetchall():
+            tx.execute(f"DROP TRIGGER {row['name']}")
+        tx.execute("DROP TABLE session_lines")
+        tx.execute("DROP TABLE session_files")
+        tx.execute("DELETE FROM migrations WHERE id LIKE 'agent_session_lines_%'")

@@ -222,6 +222,8 @@ class _ImapHandler(socketserver.StreamRequestHandler):
                     return False
                 self.selected = name
                 self.push(f"* {len(box.mails)} EXISTS\r\n* 0 RECENT\r\n")
+                # Told now, so IDLE doesn't tell it again, as on a real server.
+                self.last_idle_count = len(box.mails)
                 self.push("* FLAGS (\\Seen \\Flagged \\Deleted \\Draft)\r\n")
                 self.push(
                     f"* OK [UIDVALIDITY {box.validity}] ok\r\n* OK [UIDNEXT {box.next_uid}] ok\r\n"

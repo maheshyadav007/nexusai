@@ -119,8 +119,11 @@ def title(ctx: Context, kind: str, ref: object) -> str | None:
         rows = db.fetch_all("SELECT name FROM chat_rooms WHERE id = ?", (int(text),))
         return rows[0]["name"] if rows else None
     if kind == WORK:
-        rows = db.fetch_all("SELECT objective FROM team_tasks WHERE id = ?", (int(text),))
-        return rows[0]["objective"].strip().split("\n")[0][:WORK_TITLE_CHARS] if rows else None
+        rows = db.fetch_all(
+            "SELECT COALESCE(NULLIF(title, ''), objective) AS title FROM team_tasks WHERE id = ?",
+            (int(text),),
+        )
+        return rows[0]["title"].strip().split("\n")[0][:WORK_TITLE_CHARS] if rows else None
     return None
 
 

@@ -66,6 +66,7 @@ from nexusai.modules.agent import (
     prompts_builder,
     results,
     routines,
+    session_lines,
     signals,
     skills,
     sources,
@@ -938,6 +939,10 @@ class _FindTools(BaseModel):
 class _TeamAssign(BaseModel):
     to: str = Field(description="Who does it: an @handle from the team, such as @mail.")
     objective: str = Field(min_length=1, description="What to achieve, in one or two sentences.")
+    title: str = Field(
+        default="",
+        description="What the person sees it as: three to six words, such as 'Mails with a deadline'.",
+    )
     expected_output: str = Field(
         default="",
         description="Optional. What to send back, such as 'the ids of the threads moved and where'.",
@@ -2231,9 +2236,12 @@ def build_tools(
         summary = f"Write {sources.place(ctx, session, target)}"
 
         def work() -> str:
+            new = not target.exists()
             _snapshot(ctx, session, target, summary)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, "utf-8")
+            if new:
+                session_lines.made(ctx, session, [target])
             return f"Wrote {len(content)} characters to {target}.{_to_link(ctx, [target])}"
 
         return _guarded(
@@ -2336,6 +2344,7 @@ def build_tools(
                 )
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(origin), str(target))
+            session_lines.moved(ctx, origin, target)
             return f"Moved to {target}.{_to_link(ctx, [target])}"
 
         # Both ends have to be allowed, so a file can't be walked out of where it may be written.
@@ -2403,7 +2412,9 @@ def build_tools(
             began = time.time()
             said = run_shell(command, cwd, ctx.config.agent.command_timeout_seconds, control)
             # First, so a long output that's cut still says it.
-            made = _to_link(ctx, _made_since(ctx, cwd, command, began)).strip()
+            files = _made_since(ctx, cwd, command, began)
+            session_lines.made(ctx, session, files)
+            made = _to_link(ctx, files).strip()
             return f"{made}\n{said}" if made else said
 
         return _guarded(
@@ -2479,6 +2490,11 @@ def build_tools(
                 )
             if note := paging.page_note("search_mail", page, len(hits), more):
                 lines.append(note)
+            if not lines and hidden and not asked:
+                return (
+                    "Nothing you can read has this. Mail in folders hidden from the AI does, and"
+                    " only the chat the person asks in can read it. Say so in what you report."
+                )
             return _untrusted(
                 "\n".join(lines)
                 or "Nothing has these words. Try fewer words, or search_mail by meaning for the topic."
@@ -2613,6 +2629,9 @@ def build_tools(
             (item if isinstance(item, _Question) else _Question.model_validate(item)).model_dump()
             for item in questions or []
         ]
+        # A small model fills in only the list. Without words the task it asks for wouldn't know
+        # that it waits, and the notice would be empty.
+        question = question.strip() or " ".join(str(item["question"]) for item in asked)
         # By call, because the same question can fairly be asked twice.
         row = ctx.bus.db.fetch_all(
             "SELECT id, status, answer FROM channel_messages WHERE session = ? AND tool_call = ?",
@@ -3223,12 +3242,13 @@ def build_tools(
                 (speaker, speaker),
             )
         )
-        return _reads_task(team.inbox(ctx.bus.db, speaker), flagged)
+        return _reads_task(team.inbox(ctx.bus.db, speaker, session), flagged)
 
     def team_assign(
         to: str,
         objective: str,
         tool_call_id: str,
+        title: str = "",
         expected_output: str = "",
         done_criteria: str = "",
         references: list[str] | None = None,
@@ -3259,6 +3279,7 @@ def build_tools(
             tool_call=tool_call_id,
             long_running=long_running,
             daily_budget_tokens=daily_budget_tokens,
+            title=title,
         )
         if long_running:
             # It runs for hours: nothing comes back in this turn.
@@ -4416,7 +4437,8 @@ def build_tools(
             _TeamAssign,
             "Give a task to another agent that owns the work. The objective is enough; point to "
             "ids rather than copying text. It waits for the result, so a quick job comes back "
-            "here; a longer one wakes you when it reports. If your role allows subagents, give "
+            "here; a longer one wakes you when it reports. Pieces that don't need each other go in one "
+            "answer, a call each, and run at the same time. If your role allows subagents, give "
             "parts of your own work to yourself (your own @handle), one call per part: they run "
             "in parallel in chats of their own.",
         ),

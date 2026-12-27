@@ -4,6 +4,7 @@ import json
 import re
 from typing import Any
 
+from nexusai.contracts.agent import SourceRef
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import proof
@@ -44,6 +45,9 @@ RAW = re.compile(rf"{_OWN}(?:({_NAMED}):(\d+)|(?:doc:)?([muh]:\d+(?::\d+)?))(?![
 NOTED = re.compile(
     rf"\[\[?\s*{NOTE}:(\d+)\s*\]?\]|<\s*{NOTE}:(\d+)\s*>|{_OWN}{NOTE}:(\d+)(?![\w:])"
 )
+# A messenger room has no page to cite, so it's called by its name.
+ROOM = re.compile(r"\[room[: ]\s*(\d+)\]")
+ROOM_PARTIAL = re.compile(r"\[r(?:o(?:o(?:m(?:[: ]\s*\d*)?)?)?)?$")
 # The start of a bare key that may finish in the next chunk.
 _WORD_STARTS = "|".join(
     sorted(
@@ -146,9 +150,11 @@ def shown_in_session(db: Database, session: str, text: str | None) -> None:
 class Citations:
     """Numbers markers in the order they appear. One for something unread just disappears."""
 
-    def __init__(self, ctx: Context, turn: int) -> None:
+    def __init__(self, ctx: Context, turn: int = 0, *, session: str = "") -> None:
+        """What one turn read, or everything a session did."""
         self.ctx = ctx
         self.turn = turn
+        self.session = session
         self.numbers: dict[tuple[str, str], int] = {}
         self.pages: dict[tuple[str, str], str] = {}
         self.messages: dict[tuple[str, str], int] = {}
@@ -158,8 +164,9 @@ class Citations:
     def _was_read(self, kind: str, ref: str) -> bool:
         return bool(
             self.ctx.bus.db.fetch_all(
-                "SELECT 1 FROM agent_turn_sources WHERE turn = ? AND kind = ? AND ref = ?",
-                (self.turn, kind, ref),
+                "SELECT 1 FROM agent_turn_sources WHERE kind = ? AND ref = ? AND (turn = ?"
+                " OR turn IN (SELECT id FROM agent_turns WHERE session = ?))",
+                (kind, ref, self.turn, self.session),
             )
         )
 
@@ -198,10 +205,30 @@ class Citations:
         )
         return "".join(memory_rows.sources_in(json.loads(rows[0]["evidence"]))) if rows else ""
 
+    def _room(self, match: re.Match[str]) -> str:
+        name = source_names.title(self.ctx, source_names.ROOM, match.group(1))
+        return f"({name})" if name else ""
+
     def rewrite(self, text: str) -> str:
         # Two messages of one thread cited side by side are one source, so one number.
-        text = tidy(NOTED.sub(self._noted, text))
+        text = tidy(NOTED.sub(self._noted, ROOM.sub(self._room, text)))
         return REPEATED.sub(r"\1", RAW.sub(self._bare, MARKER.sub(self._replace, text)))
+
+    def _source(self, key: tuple[str, str]) -> SourceRef | None:
+        found = source_names.describe(
+            self.ctx, *key, message=self.messages.get(key), page=self.pages.get(key)
+        )
+        if found is not None and key in self.places:
+            found.places = proof.places(self.ctx, key[1], self.places[key])
+        return found
+
+    def cited(self) -> list[SourceRef]:
+        """What the text cites, in the order of its numbers."""
+        return [
+            found.model_copy(update={"n": number})
+            for key, number in self.numbers.items()
+            if (found := self._source(key)) is not None
+        ]
 
     def part(self) -> list[dict[str, Any]]:
         """Everything this turn drew on, cited first, as one part for the message."""
@@ -215,16 +242,8 @@ class Citations:
             # Search results only count once they were opened or cited.
             if number is None and not row["opened"]:
                 continue
-            found = source_names.describe(
-                self.ctx,
-                row["kind"],
-                row["ref"],
-                message=self.messages.get(key),
-                page=self.pages.get(key),
-            )
+            found = self._source(key)
             if found is not None:
-                if key in self.places:
-                    found.places = proof.places(self.ctx, row["ref"], self.places[key])
                 sources.append({**found.model_dump(), "n": number})
         if not sources:
             return []

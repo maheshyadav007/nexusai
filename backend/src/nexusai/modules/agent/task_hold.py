@@ -29,6 +29,7 @@ from nexusai.modules.agent.providers import Message
 log = structlog.get_logger()
 AGENT = "task-check"
 SET_UP = "propose_task"
+GIVE = "team_assign"
 YES = "TASK"
 # How long the end of a reply waits for the answer. It's asked for when the reply starts.
 SECONDS = 10.0
@@ -179,6 +180,14 @@ class HoldTask(AgentMiddleware):
         run = _this_run(messages)
         tried = _tried(run)
         if tried and not tried[-1].startswith("Not done"):
+            return None
+        # Done by the agents it was given to, it isn't done a second time as a task.
+        if any(
+            isinstance(m, ToolMessage)
+            and m.name == GIVE
+            and not str(m.content).startswith("Not done")
+            for m in run
+        ):
             return None
         if sum(_asked_for(m) and m.content == NOW for m in run) >= MOST_ASKED:
             return None

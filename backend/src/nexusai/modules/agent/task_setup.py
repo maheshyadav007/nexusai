@@ -32,6 +32,7 @@ from nexusai.modules.agent import (
     prepared,
     results,
     scheduler,
+    session_lines,
     task_runs,
     tools,
     waits,
@@ -100,7 +101,8 @@ class TaskSetup(BaseModel):
     )
     steps: list[_Step] = Field(
         default_factory=list,
-        description="In order, one per answer or piece of work. Needed for a new task.",
+        description="In order, one per answer or piece of work. Needed for a new task. For one"
+        " that's going on, only new or changed ones: the others stay.",
     )
     people: list[_Person] = Field(default_factory=list, description="Who you'll write to.")
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
@@ -317,6 +319,10 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         return "Not done: only the person changes a task that's going on. Go on with it as it is."
     if before is not None and before.status in {"done", "stopped"}:
         return "Not done: that task is finished. Set up a new one."
+    if before is not None and before.started and session not in {before.chat, before.set_up_in}:
+        # Asked for again in another chat, it's that chat it comes back to as well.
+        work.note(replace(ctx, actor="agent"), before.id, set_up_in=session)
+        session_lines.taken_up(ctx, session, before.id)
     if before is None:
         same = ctx.bus.db.fetch_all(
             "SELECT id FROM tasks WHERE title = ? AND status NOT IN ('done', 'stopped') LIMIT 1",
@@ -352,6 +358,7 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
                 " for the person's yes. Leave out waits_for, or make their yes a step of its own"
                 " before it."
             )
+    asked = _without_agents(ctx, asked)
     unnamed = _asks_someone(ctx, asked, before)
     if unnamed:
         return unnamed
@@ -513,6 +520,36 @@ _ASKS = re.compile(
     rf"\b(?P<verb>[Aa]sk|[Rr]emind|[Mm]essage|[Ee]-?mail|[Ww]rite to)"
     rf" (?P<names>{_NAME}(?:(?:, and |, | and ){_NAME})*)"
 )
+
+
+def _without_agents(ctx: Context, asked: TaskSetup) -> TaskSetup:
+    """An agent isn't someone to write to: a small model names it, and the person was then asked
+    for the Mail agent's address (2026-12-27). Its step stays, as work to do."""
+    agents = {
+        work.key_of(name)
+        for one in cards.all_cards(ctx.bus.db).values()
+        for name in (one.name, one.at, one.handle)
+    }
+    people = [
+        p
+        for p in asked.people
+        if p.address or p.room is not None or work.key_of(p.name) not in agents
+    ]
+    kept = {work.key_of(p.name) for p in people}
+
+    def is_agent(name: str) -> bool:
+        return work.key_of(name) in agents - kept
+
+    return asked.model_copy(
+        update={
+            "people": people,
+            "steps": [
+                step.model_copy(update={"person": ""}) if is_agent(step.person) else step
+                for step in asked.steps
+            ],
+            "messages": [one for one in asked.messages if not is_agent(one.person)],
+        }
+    )
 
 
 def _asks_someone(ctx: Context, asked: TaskSetup, before: Task | None) -> str | None:

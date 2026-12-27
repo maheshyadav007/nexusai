@@ -4,7 +4,27 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2026-12-27
 
+**Changed**
+- Work reads the same everywhere now. When Posty or any agent starts a session for something, the chat shows a small curve with its title, and dots while it works. When something comes back, a message, a question or the result, you see that title again with the curve turned round and the words under it. Everything stays where it happened, also after you close and open the app.
+- Several that finish together are one line, such as "3 sessions". Press it to open any of them.
+- Inside a session, the title at the top says how many steps are done. Press it to see them all, with what came of each.
+- Steps look the same in chats, in Tasks and in an agent's work, with room between them.
+- Agents › Work shows the files a session made under it, and a click opens them.
+- Sessions, the chat list and a routine's runs use the same small ring for working, waiting on you and done.
+- A wake-up has a small clock, since it only starts work.
+- A question asked inside a session comes back to the chat you started from, with its choices. Answer it in either place.
+- Work given to an agent has a short title, and a result links the mail and files it's from.
+
 **Fixed**
+- Ask about a task again in another chat and it shows there too. Its result comes back to both.
+- Work that waits for the model says why, such as today's limit being used up, instead of looking busy.
+- Write to Posty while it works on a task, and the task takes that in before it's done. A step you ask for joins the same task.
+- A finished task's answer comes with headings, lists and links.
+- A chat no longer mixes in work another chat asked for.
+- When matching mail is in a folder hidden from AI, an agent that can't read it says so.
+- When two emails arrive close together, the second no longer shows up to a minute late.
+- Posty no longer asks you for an agent's email address.
+- Stop work you gave to an agent and Posty goes on at once, instead of waiting for it.
 - When you ask Posty for longer work, it writes the steps and starts at once. It still waits for Start when someone else would get a message, or when Posty is set to ask first.
 - A task is only done when it has something to show. If its last try failed, it says so instead of ending without an answer.
 - When the model sends a broken instruction, Posty asks it to send it again, instead of the whole answer failing.

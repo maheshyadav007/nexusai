@@ -16,7 +16,6 @@ import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { useAssistantIfAny } from "./AssistantProvider";
 import { isWaiting } from "./placeWakeUps";
-import { Curve } from "./Work";
 
 function useAct() {
   const toast = useToast();
@@ -29,7 +28,7 @@ function useStart() {
   return (wakeup: WakeUp) => (wakeup.due ? when(wakeup.due) : (wakeup.waits_text ?? ""));
 }
 
-/** One light line on a soft curve, like agents' work: its title and where it is. A click opens
+/** One light line after a small clock: its title and where it is. A click opens
  *  what Posty told itself to do, with what can be done about it. */
 function Line({ up = false, title, purpose, now, error, side, action, status, items = [] }: { up?: boolean; title: string; purpose: string; now: ReactNode; error?: string | null; side?: ReactNode; action?: ReactNode; status?: string; items?: readonly MenuItem[] }) {
   const [open, setOpen] = useState(false);
@@ -37,7 +36,7 @@ function Line({ up = false, title, purpose, now, error, side, action, status, it
   const row = "flex min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1 text-left";
   const line = (
     <>
-      <Curve up={up} />
+      <Icon name="time" className="h-4 w-4 shrink-0 text-ink-faint" />
       <span title={title} className={`min-w-0 truncate text-md ${up || status === "cancelled" ? "text-ink-secondary" : "text-ink-primary"}`}>{title}</span>
       <span data-testid="wakeup-now" className="flex shrink-0 items-center gap-1 text-sm tabular-nums text-ink-muted">{now}</span>
     </>

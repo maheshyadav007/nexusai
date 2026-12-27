@@ -36,13 +36,12 @@ describe("where a task stands in the chat it was asked for in", () => {
   const messages = [said("2026-12-26T09:00:00Z"), said("2026-12-26T10:00:00Z", 'Saved [task:1] "Spend", 2 steps.'), said("2026-12-26T11:00:00Z"), said("2026-12-26T12:00:00Z")];
   const at = (one: Task, session = "asked") => { const { after, end } = placeTasks([one], messages, session); return end.length ? "end" : [...after.keys()][0]; };
 
-  it("is where it was set up, last while it asks, and where the chat was once it's done", () => {
-    expect(at(task(1))).toBe(1);
-    expect(at(task(1, { stage: "waiting_you" }))).toBe("end");
-    expect(at(task(1, { status: "done", completed: "2026-12-26T11:30:00Z" }))).toBe(2);
-    expect(at(task(1, { status: "done", completed: "2026-12-26T13:00:00Z" }))).toBe("end");
+  it("is its card where it was set up until it starts, then its session's lines; in its own chat it's last", () => {
+    expect(at(task(1, { started: null }))).toBe(1);
+    expect(at(task(1))).toBeUndefined();
+    expect(at(task(1, { status: "done" }))).toBeUndefined();
     expect(at(task(1), "own-1")).toBe("end");
     // One whose set-up isn't in the messages, such as from before, is still shown.
-    expect(at(task(2))).toBe("end");
+    expect(at(task(2, { started: null }))).toBe("end");
   });
 });

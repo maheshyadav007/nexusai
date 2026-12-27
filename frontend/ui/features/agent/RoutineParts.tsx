@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { RoutineRow, RoutineRunRow } from "@/ui/client/contracts.generated";
 import { useRelativeTime } from "@/ui/client/format";
 import { StatusDot } from "@/ui/primitives/StatusDot";
+import type { MarkState } from "@/ui/primitives/StateMark";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { t, type StringKey } from "@/ui/strings";
 
@@ -24,6 +25,10 @@ export function runTone(run: RoutineRunRow): Tone {
   if (run.result) return RESULT_TONES[run.result];
   return run.status === "running" || run.status === "waiting" ? "running" : "idle";
 }
+
+const RUN_MARKS: Readonly<Record<Result, MarkState>> = { done: "done", nothing_new: "done", needs_you: "asks", failed: "stopped" };
+/** A run's ring, as any session's. */
+export const runMark = (run: RoutineRunRow): MarkState => (run.result ? RUN_MARKS[run.result] : run.status === "failed" ? "stopped" : run.status === "waiting" ? "asks" : run.status === "running" ? "working" : "next");
 
 /** "Done · 2 hours ago" with its dot, for a list row's trailing side. */
 export function LastResult({ run }: { run: RoutineRunRow | null | undefined }) {

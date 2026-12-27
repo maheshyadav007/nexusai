@@ -24,6 +24,7 @@ from task_worlds import (
     Run,
     answer,
     answered,
+    before_session_lines,
     db,
     idle,
     know,
@@ -886,6 +887,7 @@ def test_every_task_from_before_reads_the_same_after_the_update(
                 do(client, "tasks.save", id=made["id"], title=title, status="in_progress")
         do(client, "todos.pin", person="Ravi Kumar")
         before = read(client)
+        before_session_lines()
         with db().transaction() as tx:
             # Back to how the database was.
             for migration in ("task_parts_001", "task_start_001", "agent_task_wakeups_001"):

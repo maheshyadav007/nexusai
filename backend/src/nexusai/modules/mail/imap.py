@@ -111,6 +111,9 @@ class ImapSession:
         self.deleting_folders: set[str] = set()
         self.profile, self.password, self.timeout = profile, password, timeout
         self.selected: tuple[str, int] | None = None
+        # The next number each folder gives, when it was chosen and when it was last looked through.
+        self.uid_next = 0
+        self.looked: dict[str, int] = {}
         self._connect()
 
     def _connect(self) -> None:
@@ -176,6 +179,7 @@ class ImapSession:
         """The folder's UIDVALIDITY and message count."""
         info: dict[bytes, Any] = self.client.select_folder(name)
         self.selected = (name, int(info[b"UIDVALIDITY"]))
+        self.uid_next = int(info.get(b"UIDNEXT", 0))
         return int(info[b"UIDVALIDITY"]), int(info.get(b"EXISTS", 0))
 
     def _recover_fetch(self) -> None:
@@ -210,6 +214,8 @@ class ImapSession:
         return sorted(int(uid) for uid in self.client.search(["ALL"]))
 
     def uids_after(self, uid: int) -> list[int]:
+        if self.selected:
+            self.looked[self.selected[0]] = self.uid_next
         # A range ending in * always includes the newest message, even if it's older than uid.
         return sorted(u for u in map(int, self.client.search(["UID", f"{uid + 1}:*"])) if u > uid)
 
@@ -282,6 +288,10 @@ class ImapSession:
 
     def wait_for_change(self, seconds: float, interrupted: Callable[[], bool]) -> bool:
         """IDLE until the server reports a change (True), time passes, or we're interrupted."""
+        # What came between the last look and choosing the folder again is told then, not in IDLE,
+        # so it would wait for the next check a minute later.
+        if self.selected and self.uid_next > self.looked.get(self.selected[0], self.uid_next):
+            return True
         self.client.idle()
         try:
             deadline = time.monotonic() + seconds

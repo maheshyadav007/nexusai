@@ -271,6 +271,8 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
     if task.chat is not None and runtime.active_turn(task.chat) is not None:
         return
     if task.steps and all(step.state == "done" for step in task.steps):
+        if _more_to_come(db, task):
+            return
         # Ticked before the work was written down, and then the run failed: there's nothing to
         # show, so it isn't done. The person is told, and can have it go on.
         if not (task.needs and not task.result and _failed(db, task)):
@@ -470,6 +472,11 @@ def ended(ctx: Context, runtime: Any, turn: int, error: str | None) -> None:
     elif task.needs == ASKS or (task.needs and rows[0]["origin"] == "person"):
         work.note(_actor(ctx), task.id, needs="")
     sync(ctx, runtime)
+
+
+def _more_to_come(db: Database, task: Task) -> bool:
+    """Whether the person wrote in its chat while Posty worked. That's read before it's done."""
+    return bool(db.fetch_all("SELECT 1 FROM session_queue WHERE session = ?", (task.chat,)))
 
 
 def finish(ctx: Context, task: Task, result: str = "") -> None:
@@ -1015,7 +1022,7 @@ def update_steps(ctx: Context, task: Task, steps: list[dict[str, Any]]) -> str:
         said += " " + ". ".join(refused) + ". End with what you have. You're woken when it comes."
     if done == len(after.steps):
         said += "\n" + "\n".join(f"- {s.text}: {s.result or 'done'}" for s in after.steps) + "\n"
-        said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the outcome as summary, any table first. That finishes the task.'
+        said += f'Check it against "Done when: {after.done_when}". If that holds, call save_checkpoint with the whole answer as summary, any table first. That is all the person reads, so write it in markdown, a short heading and a list for each part, with links. That finishes the task.'
     return said
 
 
@@ -1046,6 +1053,9 @@ def checkpoint(ctx: Context, task: Task, summary: str) -> str:
     if not summary:
         return "Not done: say what came of it in the summary."
     if task.steps and all(step.state == "done" for step in task.steps):
+        if _more_to_come(ctx.bus.db, task):
+            work.note(_actor(ctx), task.id, result=summary)
+            return "Saved. The person wrote more while you worked. It comes next, so the task stays open. End here."
         finish(ctx, task, summary)
         return "The task is done, and the person is told. End with one short line."
     work.note(_actor(ctx), task.id, result=summary[:4000])

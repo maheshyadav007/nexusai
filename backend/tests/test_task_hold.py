@@ -172,3 +172,16 @@ def test_a_server_that_refuses_a_chosen_tool_is_asked_without(
     chunks = list(providers.ChatGptProvider(None).stream(request))  # type: ignore[arg-type]
     assert [c.text for c in chunks] == ["Hi"] and len(bodies) == 2  # type: ignore[union-attr]
     assert bodies[0]["tool_choice"] == {"type": "function", "name": "propose_task"}
+
+
+def test_what_other_agents_already_did_isnt_set_up_as_a_task_too(
+    client: TestClient, script: Forgets
+) -> None:
+    """Both searches were back and told, and then the app asked for a task that did them again
+    (GPT-6 Luna, 2026-12-27)."""
+    script.replies = [
+        [script.call("team_assign", to="@mail", objective="Which mails have a deadline")]
+    ]
+    say(client, new_session(client), "ask the mail agent which mails have a deadline")
+    assert db().fetch_all("SELECT 1 FROM team_tasks")
+    assert not tasks(client) and not script.forced

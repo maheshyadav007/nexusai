@@ -16,7 +16,7 @@ import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ListGroup, ListRow, MetaDot } from "@/ui/primitives/List";
-import { LiveDot } from "@/ui/primitives/LiveDot";
+import { StateMark, type MarkState } from "@/ui/primitives/StateMark";
 import { Page, HeaderSearch } from "@/ui/primitives/Page";
 import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Skeleton } from "@/ui/primitives/Skeleton";
@@ -35,12 +35,15 @@ export const SESSION_STATES: Readonly<Record<string, { label: StringKey; tone: "
   stopped: { label: "sessions.status.stopped", tone: "idle" },
 };
 
-/** Every row leads with a marker, so the list reads as a list under its heading (2026-12-14): a
- *  live dot while it works or waits on the person, ink when it has an answer not yet read, and a
+/** The ring a chat has while there's something to see, the same as any work's. */
+export const sessionMark = (status: string): MarkState | null => (status === "waiting" ? "asks" : status === "running" || status === "queued" ? "working" : status === "failed" ? "stopped" : null);
+
+/** Every row leads with a marker, so the list reads as a list under its heading (2026-12-14): the
+ *  ring while it works or waits on the person, ink when it has an answer not yet read, and a
  *  quiet dot for the rest. */
 function Lead({ row, fresh }: { row: SessionRow; fresh: boolean }) {
-  if (row.status === "waiting") return <LiveDot tone="waiting" />;
-  if (row.status === "running" || row.status === "queued") return <LiveDot />;
+  const mark = sessionMark(row.status);
+  if (mark) return <StateMark state={mark} />;
   if (fresh) return <span aria-hidden className="h-2 w-2 rounded-full bg-ink-primary" />;
   return <MetaDot />;
 }
@@ -64,7 +67,7 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
   const subagents = under.length && groups ? (
     <Pressable aria-expanded={fold.open} aria-label={t("sessions.subagents.label", { title: row.title })} onClick={fold.toggle} className="focus-ring flex items-center gap-1 rounded-md px-2 py-1 text-sm text-ink-muted transition-colors duration-fast hover:text-ink-primary">
       <span>{under.length === 1 ? t("sessions.subagents.one") : t("sessions.subagents", { count: under.length })}</span>
-      {working ? <LiveDot /> : null}
+      {working ? <StateMark state="working" /> : null}
       <Turn open={fold.open}><Icon name="chevronRight" className="h-3 w-3" /></Turn>
     </Pressable>
   ) : null;

@@ -17,7 +17,7 @@ import structlog
 
 from nexusai.kernel.database import Database
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import routines, team, tools, wakeups
+from nexusai.modules.agent import routines, session_lines, team, tools, wakeups
 from nexusai.modules.notifications import module as notifications
 from nexusai.modules.planner import work as tasks
 
@@ -152,6 +152,7 @@ def _delete_rows(ctx: Context, session: str, chats: list[str]) -> list[int]:
         run(f"UPDATE routines SET proposed_in = NULL WHERE proposed_in {inside}")
         wakeups.delete_with(tx, chats)
         tasks.chats_gone(tx, chats)
+        session_lines.forget(tx, chats)
 
         # What stays, without the chat: how much was used, that a tool ran, and what it did.
         run(f"UPDATE feedback SET run = NULL WHERE run {turns}")

@@ -13,7 +13,9 @@ import { CitationMark } from "@/ui/primitives/Citation";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { fullHref, pageNumber } from "@/ui/features/sources/kinds";
+import { useAssistantIfAny } from "./AssistantProvider";
 import { chatUrl } from "./links";
+import { fullChatPath } from "./newChat";
 import type { MessageSource } from "./parts";
 
 function CodeBlock({ language, children }: { language: string; children: string }) {
@@ -65,15 +67,19 @@ const LINK = "focus-ring rounded-sm text-accent-default underline underline-offs
 /** A page of the app opens in the same window; from quick ask it opens in the main window. Other links open outside. */
 function ChatLink({ href, children }: { href?: string; children: ReactNode }) {
   const router = useRouter();
+  const assistant = useAssistantIfAny();
   if (!href || !/^\/(?!\/)/.test(href)) {
     return <a href={href} target="_blank" rel="noreferrer noopener" className={LINK}>{children}</a>;
   }
+  // Another chat opens where this one is.
+  const chat = /^\/agent\/sessions\/([\w-]+)$/.exec(href)?.[1];
   const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const quick = desktopApi()?.quick;
     if (quick && window.location.pathname.startsWith("/quick")) void quick("open-in-app", href);
-    else router.push(href);
+    else if (chat && assistant && !window.location.pathname.startsWith("/agent/sessions/")) assistant.openSession(chat);
+    else router.push(chat ? fullChatPath(chat) : href);
   };
   return <a href={href} onClick={open} className={LINK}>{children}</a>;
 }

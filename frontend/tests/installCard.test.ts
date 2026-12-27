@@ -20,4 +20,12 @@ describe("the install card", () => {
     const message = { id: "m", role: "assistant", parts: [tool("propose_plugin", "Installed plugin x. Tell the person in a sentence.")] } as unknown as UIMessage;
     expect(toBlocks(message, new Set()).map((block) => block.kind)).toEqual(["card"]);
   });
+
+  it("shows no card for a refused try that then worked", () => {
+    const tried = (id: string, output: string) => ({ type: "tool-propose_task", toolCallId: id, state: "output-available", input: {}, output });
+    const message = { id: "m", role: "assistant", parts: [tried("a", "Not done: no such person."), tried("b", "Saved [task:1]")] } as unknown as UIMessage;
+    expect(toBlocks(message, new Set()).map((block) => block.key)).toEqual(["b"]);
+    const refused = { ...message, parts: message.parts.slice(0, 1) } as UIMessage;
+    expect(toBlocks(refused, new Set())).toHaveLength(1);
+  });
 });
