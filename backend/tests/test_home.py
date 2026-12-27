@@ -243,8 +243,10 @@ def test_a_name_that_isnt_text_doesnt_stop_the_rest_of_the_folder(
         def __exit__(self, *_: object) -> None:
             return None
 
-    monkeypatch.setattr(homes.os, "scandir", Listing)
-    listing = homes.browse(str(tmp_path))
+    # Only while it looks: clearing the test's own folder lists it too.
+    with monkeypatch.context() as patch:
+        patch.setattr(homes.os, "scandir", Listing)
+        listing = homes.browse(str(tmp_path))
     assert listing.folders == ["fine"]
     listing.model_dump_json()
 
