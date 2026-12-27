@@ -25,7 +25,7 @@ export const INVALIDATES: Record<string, readonly string[]> = {
   // The health line on Today and in the island counts connectors that need a look.
   "connectors.changed": ["connectors", "cockpit", "built-ins", "builtin-plugins", "plugins", "github-account"],
   // Other agents reading through NexusAI: a limit changed, or one asked for something.
-  "mcp.changed": ["mcp-connections"],
+  "mcp.changed": ["mcp-connections", "mcp-setup"],
   "mcp.called": ["mcp-connections", "mcp-calls"],
   "mail.accountsChanged": ["mail-accounts", "mail-status", "threads", "connectors", "pipelines"],
   "thread.updated": ["threads", "thread", "mail-folders"],

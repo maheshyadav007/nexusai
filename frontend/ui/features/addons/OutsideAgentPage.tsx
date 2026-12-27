@@ -23,7 +23,7 @@ import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import { accessBody, accessOf } from "./agentAccess";
-import { CopySetup } from "./ConnectAgent";
+import { AgentSetup } from "./ConnectAgent";
 import { accessWords, FolderAccess } from "./FolderAccess";
 
 const DAYS = ["all", "365", "90", "30"] as const;
@@ -98,13 +98,9 @@ export function OutsideAgentPage({ id }: { id: number }) {
   const change = (next: Omit<UpdateMcpConnection, "id">) => update.mutate({ id, ...next }, { onError: failed });
   return (
     <Page label={agent.name}>
-      <PageHeader title={agent.name} menu={[{ id: "remove", label: t("outside.remove"), icon: "trash", danger: true, onSelect: () => setRemoving(true) }]} rename={{ label: t("outside.rename"), save: (name) => change({ name }) }} action={(
-        <>
-          <CopySetup agent={agent} primary />
-          {agent.connected ? <Switch label={t("addons.switch", { name: agent.name })} hideLabel checked={agent.on} onChange={(on) => change({ on })} /> : null}
-        </>
-      )} />
+      <PageHeader title={agent.name} menu={[{ id: "remove", label: t("outside.remove"), icon: "trash", danger: true, onSelect: () => setRemoving(true) }]} rename={{ label: t("outside.rename"), save: (name) => change({ name }) }} action={agent.connected ? <Switch label={t("addons.switch", { name: agent.name })} hideLabel checked={agent.on} onChange={(on) => change({ on })} /> : null} />
       <div className="flex flex-col gap-5">
+        <Card title={t("outside.setup.title")}><div className="pt-4"><AgentSetup agent={agent} /></div></Card>
         <Card title={t("outside.mail")} aside={<Switch label={t("outside.mail")} hideLabel checked={agent.mail} onChange={(mail) => change({ mail })} />}>
           <div className="divide-y divide-line-subtle pt-4">
             <SettingRow label={t("outside.folders")}>

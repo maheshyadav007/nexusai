@@ -6,7 +6,7 @@ const path = require('node:path');
 const yaml = require('js-yaml');
 const lib = require('../release-lib.cjs');
 const example = require('../release.example.json');
-const { freePort, persistentFrontendPort, waitReady } = require('../runtime.cjs');
+const { freePort, persistentFrontendPort, persistentBackendPort, waitReady } = require('../runtime.cjs');
 const http = require('node:http');
 const { patchInstallSection, patchInstallUtil, withInstallerTemplates } = require('../installer-templates.cjs');
 
@@ -72,6 +72,10 @@ test('the frontend origin stays the same across launches and a taken port is rep
     const first = await persistentFrontendPort(directory);
     assert.ok(first >= 20000 && first < 32000, `${first} is outside the range systems reserve`);
     assert.equal(await persistentFrontendPort(directory), first);
+    // The backend's too, which agents set up over HTTP are given. Each has its own file.
+    const backend = await persistentBackendPort(directory);
+    assert.equal(await persistentBackendPort(directory), backend);
+    assert.equal(Number(await fs.readFile(file, 'utf8')), first);
     // Taken or reserved after a restart: a new one is chosen and kept, and the log says why.
     server = http.createServer();
     await new Promise((resolve) => server.listen(first, '127.0.0.1', resolve));

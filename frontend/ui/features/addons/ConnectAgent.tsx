@@ -6,10 +6,13 @@ import type { MailCategory, McpConnection } from "@/ui/client/contracts.generate
 import { useShortDate } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
 import { useCategories } from "@/ui/client/mail";
-import { useConnectMcpConnection, useMcpConnections, useUpdateMcpConnection } from "@/ui/client/mcp";
+import { useConnectMcpConnection, useMcpConnections, useMcpSetup, useUpdateMcpConnection } from "@/ui/client/mcp";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Dialog } from "@/ui/primitives/Dialog";
+import { ErrorState } from "@/ui/primitives/ErrorState";
+import { Segmented } from "@/ui/primitives/Segmented";
+import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
 import type { Item } from "./AddOnsScreen";
@@ -42,37 +45,55 @@ export function useOutsideAgents(): Item[] {
     badges: [],
     active: item.on,
     icon: "agent",
-    // Always there, since the window with its key outlives the button.
     action: <CopySetup agent={item} />,
     ...(item.connected ? { on: { checked: item.on, change: (on: boolean) => update.mutate({ id: item.id, on }, { onError: (error) => toast({ title: error.message, tone: "danger" }) }) } } : {}),
     href: `/addons/agent/${item.id}`,
   }));
 }
 
-/** Connects an agent in one step: makes its key, copies the lines to paste into it, and shows them
- *  this once, so a copy that failed loses nothing. Once it's connected there's no button. */
-export function CopySetup({ agent, primary = false }: { agent: McpConnection; primary?: boolean }) {
+type Way = "stdio" | "http";
+const HIDDEN = "nxa_••••••••";
+
+/** The lines to paste into the other agent, for either way it can connect. They're always here, the
+ *  key in dots until a copy fails and the lines have to be selected by hand. The first copy makes
+ *  the key. */
+export function AgentSetup({ agent }: { agent: McpConnection }) {
   const toast = useToast();
+  const setup = useMcpSetup(agent.id);
   const connect = useConnectMcpConnection();
-  const [open, setOpen] = useState(false);
-  const setup = connect.data?.setup ?? "";
-  const copy = (text: string) => copyText(text).then(() => toast({ title: t("outside.copied") }), () => toast({ title: t("outside.copyFailed"), tone: "danger" }));
-  const start = () => connect.mutate(agent.id, {
-    onSuccess: (added) => { setOpen(true); void copy(added.setup); },
-    onError: (error) => toast({ title: error.message, tone: "danger" }),
-  });
+  const [way, setWay] = useState<Way>("stdio");
+  const [shown, setShown] = useState(false);
+  const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
+  if (setup.isError) return <ErrorState title={t("outside.setup.failed")} onRetry={() => void setup.refetch()} />;
+  if (!setup.data) return <Skeleton className="h-7 w-full" />;
+  const { key } = setup.data;
+  // Copied while keys weren't kept, and not used since.
+  const lost = agent.connected && !key;
+  const copy = async () => {
+    try {
+      const lines = key ? setup.data : (await connect.mutateAsync({ id: agent.id, replace: lost }), (await setup.refetch({ throwOnError: true })).data!);
+      await copyText(lines[way]).then(() => toast({ title: t("outside.copied") }), () => { setShown(true); toast({ title: t("outside.copyFailed"), tone: "danger" }); });
+    } catch (error) {
+      failed(error as Error);
+    }
+  };
   return (
-    <>
-      {agent.connected ? null : <Button variant={primary ? "primary" : "secondary"} loading={connect.isPending} onClick={start}><Icon name="copy" className="h-4 w-4" />{t("outside.copy")}</Button>}
-      <Dialog title={t("outside.setup")} description={t("outside.once")} open={open} onOpenChange={(next) => { setOpen(next); if (!next) connect.reset(); }}>
-        <div className="flex flex-col gap-4">
-          <pre aria-label={t("outside.setup")} className="whitespace-pre-wrap break-all rounded-md bg-surface-sunken p-4 font-mono text-sm text-ink-primary">{setup}</pre>
-          <div className="flex justify-end gap-2">
-            <Button variant="quiet" onClick={() => void copy(setup)}><Icon name="copy" className="h-4 w-4" />{t("outside.copyAgain")}</Button>
-            <Button variant="primary" onClick={() => { setOpen(false); connect.reset(); }}>{t("outside.done")}</Button>
-          </div>
-        </div>
-      </Dialog>
-    </>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented label={t("outside.way")} hideLabel value={way} options={[{ value: "stdio", label: t("outside.way.stdio") }, { value: "http", label: t("outside.way.http") }]} onChange={setWay} />
+        <Button variant={agent.connected ? "secondary" : "primary"} loading={connect.isPending} onClick={() => void copy()}><Icon name="copy" className="h-4 w-4" />{t(lost ? "outside.newKey" : "outside.copy")}</Button>
+      </div>
+      {lost ? <p className="text-sm text-ink-muted">{t("outside.lost")}</p> : null}
+      <pre aria-label={t("outside.setup")} className="whitespace-pre-wrap break-all rounded-md border border-line-subtle bg-surface-raised p-4 font-mono text-sm text-ink-primary">{key && !shown ? setup.data[way].replace(key, HIDDEN) : setup.data[way]}</pre>
+    </div>
+  );
+}
+
+/** The same lines from the agent's row, there whether it's connected or not. */
+function CopySetup({ agent }: { agent: McpConnection }) {
+  return (
+    <Dialog title={t("outside.setup")} trigger={<Button variant="secondary"><Icon name="copy" className="h-4 w-4" />{t("outside.copy")}</Button>}>
+      <AgentSetup agent={agent} />
+    </Dialog>
   );
 }

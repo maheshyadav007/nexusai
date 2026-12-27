@@ -39,15 +39,19 @@ async function stablePort(attempts = 50) {
 
 /** The same port every launch keeps browser storage, but only conveniences live there (panel
  * state, recent searches, theme), so a port that's taken or reserved is replaced, not fatal. */
-async function persistentFrontendPort(directory, log = () => {}) {
-  const file = path.join(directory, 'frontend-port');
+const persistentFrontendPort = (directory, log) => persistentPort(directory, 'frontend-port', log);
+/** Other agents' Streamable HTTP setups name this one. */
+const persistentBackendPort = (directory, log) => persistentPort(directory, 'service-port', log);
+
+async function persistentPort(directory, name, log = () => {}) {
+  const file = path.join(directory, name);
   let saved;
   try { saved = Number((await fs.readFile(file, 'utf8')).trim()); }
   catch (error) { if (error.code !== 'ENOENT') log(`Couldn't read the saved local port: ${error.code}`); }
   if (Number.isInteger(saved) && saved >= 1024 && saved <= 65535) {
     const refused = await canListen(saved);
     if (!refused) return saved;
-    log(`Saved local port ${saved} can't be used (${refused}); choosing another. Panel state, recent searches and theme start fresh.`);
+    log(`Saved local port ${saved} can't be used (${refused}); choosing another. ${name === 'frontend-port' ? 'Panel state, recent searches and theme start fresh' : 'Agents set up over HTTP need their setup copied again'}.`);
   } else if (saved !== undefined) {
     log('The saved local port was unreadable; choosing another.');
   }
@@ -152,4 +156,4 @@ function mayRestart(stops, now, { most = 1, withinMs = 10 * 60 * 1000 } = {}) {
   return stops.filter((time) => now - time < withinMs).length < most;
 }
 
-module.exports = { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices };
+module.exports = { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, persistentBackendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices };

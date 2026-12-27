@@ -1,4 +1,12 @@
-# NexusAI for other agents: one MCP server
+# The Front desk: NexusAI for other agents
+
+**Changed 2026-12-28** (the person's call). This is what holds where the text below differs:
+
+- **It's called the Front desk** on the screen and in the setup (`front-desk`). The program is still `nexusai-mcp`, the key still `NEXUSAI_MCP_KEY` and `/api/mcp` still its route, so setups pasted before keep working.
+- **Streamable HTTP beside stdio**, at `http://127.0.0.1:<port>/mcp` with the key as `Authorization: Bearer`. One set of tools and one door for both: `modules/mcp_server/protocol.py` is the MCP side, `api/mcp_http.py` the HTTP one. Only POST, each request on its own.
+- **This computer only.** A caller from another machine is refused, even when the app was started open to the network, and so is a page from another site (Host and Origin are checked, as the MCP specification asks).
+- **The setup can be copied any time**, for either way. The key is kept in the encrypted database for that. One given out before has only its hash, so its setup shows after its next use, or a new key is made.
+- **The desktop app keeps its backend port** between launches, since the HTTP setup names it. If that port is taken, another is chosen and the HTTP setup has to be copied again; stdio finds the app by itself.
 
 Status, 2026-12-22: **steps 1 and 2 are built; the rest is a list to pick from.** This is MOD-5 in `FEATURES.md` and PV-6 in `CORE_FEATURES.md`.
 
