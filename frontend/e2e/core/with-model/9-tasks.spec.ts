@@ -340,6 +340,36 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await expect(inWork(page, SPEND)).toHaveCount(1);
 });
 
+test("PC-43 when a task asks before a change, Answer in the chat it came from opens it, and Approve lets it go on", async ({ page, request }) => {
+  await setPreset(request, "confirm");
+  const title = "Order the printer paper";
+  await page.goto("/agent/sessions/new?view=full");
+  await ask(page, `We're out of paper. use tool propose_task ${JSON.stringify({ title, done_when: "You said the order is right", steps: [{ text: "Count what's left" }, { text: "Confirm the order with you" }] })}`);
+  await finished(page);
+  const start = card(page, title).getByRole("button", { name: /^Start/ });
+  await expect(start.or(line(page, title)).first()).toBeVisible();
+  if (await start.count()) await start.click();
+  const waits = back(page, title);
+  // Confirm here would tick the step that waits for a yes, and leave the change waiting.
+  await expect(waits.getByRole("button", { name: "Answer" })).toBeVisible({ timeout: 20_000 });
+  await expect(waits.getByRole("button", { name: "Confirm" })).toHaveCount(0);
+  await waits.scrollIntoViewIfNeeded();
+  await both(page, "PC-43-approval");
+  await waits.getByRole("button", { name: "Answer" }).click();
+  await expect(page.getByTestId("chat-title")).toHaveText(title);
+  const approval = page.getByTestId("approval");
+  await expect(approval).toContainText("echo from-the-agent");
+  expect((await taskOf(request, title)).steps.map((one) => one.state)).toEqual(["done", "pending"]);
+  await approval.getByRole("button", { name: "Approve once" }).click();
+  await expect(page.getByRole("log")).toContainText("5 reams are in the basket.", { timeout: 20_000 });
+  // Then the step's own yes is asked for, and Confirm finishes it.
+  await page.getByTestId("work-back").click();
+  await expect(waits.last()).toContainText("5 reams are in the basket.");
+  await waits.last().getByRole("button", { name: "Confirm" }).click();
+  await expect(line(page, title)).toHaveAttribute("data-state", "done", { timeout: 20_000 });
+  expect((await taskOf(request, title)).status).toBe("done");
+});
+
 test("PC-45 a task that ends with nothing to read says so where it comes back", async ({ page, request }) => {
   await setPreset(request, "auto");
   const title = "Clear the desk";

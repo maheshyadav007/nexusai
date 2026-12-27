@@ -212,6 +212,17 @@ def create_fake() -> FastAPI:
                     yield event("response.output_item.done", item=item)
                 else:
                     yield event("response.output_text.delta", delta="Buy the small A3 one.")
+            elif "Start on the task" in asked_now and "Order the printer paper" in own_task:
+                # A tool that asks first, while the step after it waits for the person's yes.
+                if last.get("type") != "function_call_output":
+                    steps = [{"text": "Count what's left", "state": "done"}]
+                    item = call("update_plan", {"steps": steps})
+                    yield event("response.output_item.done", item=item)
+                elif "from-the-agent" not in last["output"]:
+                    order = {"command": "echo from-the-agent", "why": "Order the paper"}
+                    yield event("response.output_item.done", item=call("run_command", order))
+                else:
+                    yield event("response.output_text.delta", delta="5 reams are in the basket.")
             elif (
                 last.get("type") == "function_call_output" and "Start on the task" in asked_now
             ) and "What I spent in December" in str(body):
