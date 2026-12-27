@@ -21,7 +21,7 @@ export function Step({ mark, state, text, result, time, items = [], card = false
           <span className="mt-px flex h-4 shrink-0 items-center">{mark}</span>
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={`break-words text-md ${state === "open" ? "text-ink-muted" : "text-ink-primary"}`}>{text}</span>
-            {result ? <span data-testid="step-result" className="break-words text-sm text-ink-muted">{result}</span> : null}
+            {result ? <span data-testid="step-result" className="whitespace-pre-line break-words text-sm text-ink-muted">{result}</span> : null}
           </span>
           {time ? <span className={`absolute right-0 top-0 whitespace-nowrap pl-2 ${card ? "bg-surface-card" : "bg-surface-raised"} text-sm tabular-nums text-ink-muted opacity-0 transition-opacity duration-fast group-focus-within/step:opacity-100 group-hover/step:opacity-100`}>{time}</span> : null}
         </div>

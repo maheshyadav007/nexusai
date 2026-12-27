@@ -204,7 +204,7 @@ function StepRow({ task, step, current, live, bare, sendable, onAdd }: { task: T
     { id: "add", label: t("task.step.add"), takesFocus: true, onSelect: onAdd },
     { id: "remove", label: t("todo.menu.remove"), danger: true, divider: true, onSelect: () => change.mutate({ task: task.id, id: step.id, remove: true }, failed) },
   ] : [];
-  const field = editing ? <StepField key={editing} label={t(editing === "text" ? "task.step.edit" : "task.step.result")} value={step[editing] ?? ""} onSave={save} onCancel={() => setEditing(null)} /> : null;
+  const field = editing ? <StepField key={editing} label={t(editing === "text" ? "task.step.edit" : "task.step.result")} value={step[editing] ?? ""} {...(editing === "result" ? { most: 2000 } : {})} onSave={save} onCancel={() => setEditing(null)} /> : null;
   // Turning while Posty is at it, half full while it waits for the person's yes; otherwise it can be ticked.
   const mark = current && (task.stage === "working" || task.needs) ? <StateMark state={task.needs ? "asks" : "working"} />
     : <StepMark label={t("todo.check", { title: step.text })} state={done ? "done" : "open"} {...(live ? { onChange: (on: boolean) => change.mutate({ task: task.id, id: step.id, done: on }, failed) } : {})} />;
@@ -215,13 +215,13 @@ function StepRow({ task, step, current, live, bare, sendable, onAdd }: { task: T
   );
 }
 
-function StepField({ label, value, onSave, onCancel }: { label: string; value: string; onSave: (value: string) => void; onCancel: () => void }) {
+function StepField({ label, value, most = 300, onSave, onCancel }: { label: string; value: string; most?: number; onSave: (value: string) => void; onCancel: () => void }) {
   const [text, setText] = useState(value);
   const field = useRef<HTMLInputElement>(null);
   const left = useRef(false);
   useEffect(() => field.current?.focus({ preventScroll: true }), []);
   const end = (run: () => void) => { if (left.current) return; left.current = true; run(); };
-  return <BareInput ref={field} aria-label={label} placeholder={label} value={text} maxLength={300} onChange={(event) => setText(event.target.value)} onBlur={() => end(() => onSave(text))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); end(() => onSave(text)); } if (event.key === "Escape") { event.stopPropagation(); end(onCancel); } }} className="w-full rounded-sm text-md outline-none" />;
+  return <BareInput ref={field} aria-label={label} placeholder={label} value={text} maxLength={most} onChange={(event) => setText(event.target.value)} onBlur={() => end(() => onSave(text))} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); end(() => onSave(text)); } if (event.key === "Escape") { event.stopPropagation(); end(onCancel); } }} className="w-full rounded-sm text-md outline-none" />;
 }
 
 /** The steps with their count, each with the messages written for it. `live` when they can be ticked,
@@ -247,11 +247,12 @@ export function TaskSteps({ task, live, bare = false }: { task: Task; live: bool
   );
 }
 
-/** What came of it, first once it's done. */
+/** What came of it, first once it's done, or that it left nothing to read. */
 export function TaskResult({ task }: { task: Task }) {
   // As it came back to the chat it's from, with what it cites.
   const back = useSessionLines(task.set_up_in ?? "").data?.lines.findLast((line) => line.work === "task" && line.ref === task.id && line.kind === "finished");
-  return task.result ? <div data-testid="task-result"><Markdown text={back?.text || task.result} sources={back?.sources ?? []} /></div> : null;
+  if (task.result) return <div data-testid="task-result"><Markdown text={back?.text || task.result} sources={back?.sources ?? []} /></div>;
+  return task.started && task.done_by === "posty" ? <p data-testid="task-result" className="text-md text-ink-muted">{t("work.noReport")}</p> : null;
 }
 
 /** What the person is asked: their yes to what's above it, an answer, or to let it go on. */

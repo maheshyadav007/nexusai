@@ -6,7 +6,7 @@ import { findIn } from "../../find";
 // mail server. The model only does what a check says ("use tool …"); finding whose answer a mail
 // is, keeping the wait and moving on are the app's own.
 
-interface Row { id: number; title: string; status: string; done_by: string; chat: string | null; ready: number; waiting: number; steps: { text: string; state: string; result: string }[] }
+interface Row { id: number; title: string; status: string; done_by: string; chat: string | null; ready: number; waiting: number; steps: { id: number; text: string; state: string; result: string }[] }
 const taskOf = async (request: APIRequestContext, title: string) => ((await post(request, "/api/queries/tasks.list", { include_done: true })).tasks as Row[]).find((row) => row.title === title)!;
 const card = (page: Page, title: string) => page.getByTestId("task-card").filter({ hasText: title });
 /** Once it has started: the line down into its own session, and what came back from it. */
@@ -338,6 +338,21 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
   await page.goto("/agents");
   await expect(inWork(page, SPEND)).toHaveAttribute("data-state", "done");
   await expect(inWork(page, SPEND)).toHaveCount(1);
+});
+
+test("PC-45 a task that ends with nothing to read says so where it comes back", async ({ page, request }) => {
+  await setPreset(request, "auto");
+  const title = "Clear the desk";
+  const local = new Date(Date.now() + 3 * 3600_000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  await page.goto("/agent?view=full");
+  await ask(page, `Later. use tool propose_task ${JSON.stringify({ title, done_when: "It's clear", start_at: local, steps: [{ text: "Clear it" }] })} then say Set for later.`);
+  await finished(page);
+  // The person did it themselves before it started.
+  const task = await taskOf(request, title);
+  await post(request, "/api/commands/tasks.step", { task: task.id, id: task.steps[0]!.id, done: true });
+  await expect(back(page, title)).toHaveCount(1, { timeout: 20_000 });
+  await expect(back(page, title)).toContainText("No report");
+  await shot(page, "PC-45-no-report");
 });
 
 test("PC-45 a question with choices asked in a session is answered in the chat it was started from", async ({ page, request }) => {

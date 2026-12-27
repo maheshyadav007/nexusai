@@ -235,7 +235,8 @@ def lines(ctx: Context, chat: str) -> SessionLines:
     stalled = module.model_waits()
     rows = db.fetch_all(
         "SELECT l.*, COALESCE(w.owner_session, t.chat, l.session) AS now_in, w.state,"
-        " COALESCE(t.title, NULLIF(w.title, ''), l.title) AS called, c.status AS doing, q.answer"
+        " COALESCE(t.title, NULLIF(w.title, ''), l.title) AS called, c.status AS doing, q.answer,"
+        " COALESCE(NULLIF(q.text, ''), l.text) AS words"
         " FROM session_lines l LEFT JOIN team_tasks w ON l.work = 'agent' AND w.id = l.ref"
         " LEFT JOIN tasks t ON l.work = 'task' AND t.id = l.ref"
         " LEFT JOIN agent_sessions c ON c.id = COALESCE(w.owner_session, t.chat, l.session)"
@@ -264,7 +265,7 @@ def lines(ctx: Context, chat: str) -> SessionLines:
             else:
                 turn = instead
             place = place if place == START else END
-        text = team.FAILURES.get(row["text"], row["text"])
+        text = team.FAILURES.get(row["words"], row["words"])
         cited = citations.Citations(ctx, session=row["now_in"] or "")
         text = cited.rewrite(text)
         found.append(
