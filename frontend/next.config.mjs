@@ -19,7 +19,8 @@ export default {
   devIndicators: false,
   // Requests pass through proxy.ts, which would cut off an upload past its 10 MB default.
   // The backend's max_upload_bytes is the real limit.
-  experimental: { proxyClientMaxBodySize: "210mb" },
+  // The browser tests keep no compile cache: it grew to gigabytes in every work folder.
+  experimental: { proxyClientMaxBodySize: "210mb", turbopackFileSystemCacheForDev: process.env.NEXUSAI_NO_DEV_CACHE !== "1" },
   async rewrites() {
     // The desktop proxy selects its backend port at launch, after this build is made.
     if (process.env.NEXUSAI_DESKTOP_BUILD === "1") return [];
