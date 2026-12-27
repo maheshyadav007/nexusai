@@ -750,7 +750,15 @@ def _message(
     flag: bool,
     run: int | None = None,
 ) -> None:
-    """`run` is the turn it was said in, so the giver's chat shows it (session_lines.py)."""
+    """`run` is the turn it was said in, so the giver's chat shows it (session_lines.py). Whatever
+    the giver says goes with the turn it has open, however it was sent."""
+    if run is None and task is not None:
+        said_in = tx.execute(
+            "SELECT r.id FROM team_tasks t JOIN agent_turns r ON r.session = t.assigner_session"
+            " WHERE t.id = ? AND t.assigner = ? AND r.closed = 0 ORDER BY r.id DESC LIMIT 1",
+            (task, sender),
+        ).fetchone()
+        run = said_in["id"] if said_in else None
     tx.execute(
         "INSERT INTO agent_channel (sender, recipient, topic, text, time, untrusted, kind, task,"
         " sender_agent, recipient_agent, state, run)"

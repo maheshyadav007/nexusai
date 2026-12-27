@@ -73,6 +73,9 @@ def test_each_reply_stands_before_the_words_about_it(config: Config, company: Co
         lines = shown(client, session)
         first, *woken = turns(session)
         starts = [line for line in lines if line["kind"] == "started"]
+        # What it was asked goes with it, whatever its short title is.
+        asked = [row["objective"] for row in db().fetch_all("SELECT objective FROM team_tasks")]
+        assert sorted(line["text"] for line in starts) == sorted(asked)
         assert sorted((s["turn"], s["place"]) for s in starts) == [(first, "2"), (first, "3")]
         assert all(s["session"] and s["state"] == "verified" for s in starts)
         back = [line for line in lines if line["kind"] == "finished"]
@@ -100,6 +103,31 @@ def test_replies_inside_one_answer_share_its_place(config: Config, company: Comp
         assert [line["title"] for line in shown(client, session)].count("Compare prices") == 0
         inside = shown(client, top["session"])
         assert [line["kind"] for line in inside] == ["started", "started", "finished", "finished"]
+
+
+def test_everything_the_giver_says_shows_in_its_chat(config: Config, company: Company) -> None:
+    """However it's sent: carrying on with a note, or closing it for the last time."""
+    with started(config) as client:
+        session = post(client, "session.create")["id"]
+        company.say(
+            lead(),
+            [ASSIGN], [TextChunk("On it.")],
+            [closes("c", "reject", "Two are missing")],
+            [ToolCall("n", "continue_work", {"task": 1, "note": "Look in Archive too"})], [TextChunk("Sent back.")],
+            [closes("d", "reject", "Still missing")], [TextChunk("Not done.")],
+        )  # fmt: skip
+        company.say(
+            mail(),
+            [closes("r", "report", "Filed one.")],
+            [closes("s", "report", "Filed one again.")],
+        )  # fmt: skip
+        chat(client, session, "Go")
+        wait(lambda: task_row(1)["state"] == "rejected" and quiet(), "it to end", 40)
+        lines = shown(client, session)
+        assert [line["text"] for line in lines if line["kind"] == "told"] == [
+            "Two are missing", "Look in Archive too", "Still missing",
+        ]  # fmt: skip
+        assert lines[-1]["kind"] == "told" and lines[-1]["turn"] == turns(session)[-1]
 
 
 def test_a_question_its_answer_a_redo_and_a_failure(config: Config, company: Company) -> None:

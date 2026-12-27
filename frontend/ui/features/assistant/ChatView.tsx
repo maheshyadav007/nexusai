@@ -41,10 +41,10 @@ import { QuestionPart } from "./Question";
 import { PreferenceLine } from "./PreferenceLine";
 import { savedPreference } from "./preference";
 import { InstallCard } from "./InstallCard";
-import { NeedsAnswer, Said, useAgentCard, useChatTask } from "./Work";
+import { type Giver, NeedsAnswer, Said, SentUp, useAgentCard, useChatTask, useOpenChat } from "./Work";
 import { HandingOver, SessionLines } from "./SessionLines";
 import { placeLines, type PlacedLines } from "./placeLines";
-import { placeTalk } from "./workTalk";
+import { placeTalk, sentText } from "./workTalk";
 import type { Attached } from "@/ui/shell/things";
 import { useFocusOnAdd } from "./useFocusOnAdd";
 import { SentTiles, useAttaching } from "./Attaching";
@@ -257,7 +257,7 @@ function Byline({ agent }: { agent: string }) {
 /** The tool calls a block is made of. */
 const callsOf = (block: Shown): string[] => (block.kind === "trace" ? block.steps.flatMap((step) => ("toolCallId" in step ? [step.toolCallId] : [])) : block.kind === "results" ? block.parts.map((part) => part.toolCallId) : block.kind === "card" ? [block.part.toolCallId] : []);
 
-function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent, full, lines }: { full: boolean; lines: PlacedLines["calls"]; roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
+function AssistantMessage({ message, session, ownAgent, running, isLast, onFollowUp, followUpsDisabled, canRetry, onRetry, onChooseVersion, roomAgent, full, lines, sent }: { full: boolean; sent?: { to: Giver; text: string } | undefined; lines: PlacedLines["calls"]; roomAgent?: string; message: UIMessage; session: string; ownAgent: string | undefined; running: boolean; isLast: boolean; onFollowUp: (text: string) => void; followUpsDisabled: boolean; canRetry: boolean; onRetry: () => void; onChooseVersion: (turn: number) => void }) {
   const approvals = useApprovals();
   const developer = useDeveloperOptions();
   const pending = useMemo(() => new Map((approvals.data?.approvals ?? []).filter((item) => item.session === session).map((item) => [approvalCall(item.tool_call_id), item])), [approvals.data, session]);
@@ -277,8 +277,14 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     ...(text ? [{ id: "copy", label: t("menu.copy"), onSelect: () => void copyText(text) }] : []),
     ...(canRetry ? [{ id: "retry", label: t("menu.retry"), icon: "retry" as const, onSelect: onRetry }] : []),
   ];
+  // What went to the session that gave the work is a message to it; the rest was only said here.
+  const texts = merged.flatMap((block) => (block.kind === "text" ? [block] : []));
+  const sentKey = sent ? texts[sentText(texts.map((block) => block.text), sent.text)]?.key : undefined;
   const drawn = (block: Shown, handed: boolean) => {
-    if (block.kind === "text") return <Markdown key={block.key} text={block.text} sources={sources} />;
+    if (block.kind === "text") {
+      const words = <Markdown key={block.key} text={block.text} sources={sources} />;
+      return sent && block.key === sentKey ? <SentUp key={block.key} giver={sent.to}>{words}</SentUp> : words;
+    }
     if (block.kind === "trace") return <ThinkingTrace key={block.key} steps={block.steps} running={running && isLast && block.key === blocks[blocks.length - 1]?.key} />;
     if (block.kind === "results") {
       // A task set up here has its own card under the messages.
@@ -434,8 +440,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const cardOf = useAgentCard();
   const giver = work && work.task.assigner !== "person" ? cardOf(work.task.assigner)?.name : undefined;
   const talk = useMemo(() => (work ? placeTalk(work.messages, messages.map((message) => ({ role: message.role, origin: factsOf(message).origin, time: timeOf(message), text: textOf(message) })), work.task.owner) : null), [work, messages]);
+  const giving = work?.task.assigner_session ?? "";
+  const givingChat = useSession(giving).data?.session.title;
+  const openChat = useOpenChat(full);
+  // The session this one answers to. Work the person gave has none.
+  const sendsTo: Giver | undefined = giver ? { name: givingChat, agent: giver, onOpen: givingChat && openChat ? () => openChat(giving) : undefined } : undefined;
   const lastSentBack = work?.messages.findLast((message) => message.kind === "reject")?.id;
-  const said = (list: readonly TeamMessage[] | undefined) => (work ? (list ?? []).map((message) => <Said key={`said-${message.id}`} message={message} owner={work.task.owner} closed={work.task.state === "rejected" && message.id === lastSentBack} />) : null);
+  const said = (list: readonly TeamMessage[] | undefined) => (work ? (list ?? []).map((message) => <Said key={`said-${message.id}`} message={message} owner={work.task.owner} giver={sendsTo} closed={work.task.state === "rejected" && message.id === lastSentBack} />) : null);
   const asks = work?.task.state === "input_required";
   const format = useDateTime();
   const setModel = useSetSessionModel();
@@ -742,7 +753,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       </Fragment>
     ) : (
       <Fragment key={message.id}>
-        <AssistantMessage full={full} lines={sessionLines.calls} message={message} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
+        <AssistantMessage full={full} lines={sessionLines.calls} message={message} sent={sendsTo && talk?.sent.has(index) ? { to: sendsTo, text: talk.sent.get(index)! } : undefined} {...(room ? { roomAgent: agentName } : {})} session={id} ownAgent={session.data?.session.agent} running={working && !waiting} isLast={index === messages.length - 1} followUpsDisabled={working || managed} onFollowUp={say} canRetry={!managed && index === lastAssistant && !working} onRetry={() => void regenerate()} onChooseVersion={(turn) => chooseVersion.mutate({ id, turn }, { onSuccess: (view) => setMessages(view.messages as unknown as UIMessage[]) })} />
         {(session.data?.compactions ?? []).filter((entry) => entry.after_turn === factsOf(message).turn).map((entry) => (
           <WavyDivider key={entry.time}>{t("chat.compacted", { when: format(entry.time), before: tokensOf(entry.before_tokens), after: tokensOf(entry.after_tokens) })}</WavyDivider>
         ))}

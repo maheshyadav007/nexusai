@@ -280,6 +280,9 @@ def lines(ctx: Context, chat: str) -> SessionLines:
                 turn = instead
             place = place if place == START else END
         text = team.FAILURES.get(row["words"], row["words"])
+        if row["kind"] == "started" and row["work"] == "agent":
+            # What it was asked, which its line was saved with as its title.
+            text = row["title"]
         cited = citations.Citations(ctx, session=row["now_in"] or "")
         text = cited.rewrite(text)
         found.append(

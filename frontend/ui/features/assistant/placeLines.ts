@@ -33,21 +33,3 @@ export function placeLines(lines: readonly SessionLine[], messages: readonly UIM
   }
   return { before, after, calls, end };
 }
-
-const BACK = new Set<SessionLine["kind"]>(["finished", "failed", "stopped"]);
-
-/** Agents that answered together are one group; everything else is a line of its own. */
-export function groupLines(lines: readonly SessionLine[]): SessionLine[][] {
-  const groups: SessionLine[][] = [];
-  const joins = (line: SessionLine) => line.work === "agent" && BACK.has(line.kind);
-  for (const line of lines) {
-    const last = groups.at(-1);
-    if (last && joins(line) && joins(last[0]!)) {
-      // Its newest answer speaks for it.
-      const same = last.findIndex((one) => one.ref === line.ref);
-      if (same < 0) last.push(line);
-      else last[same] = line;
-    } else groups.push([line]);
-  }
-  return groups;
-}

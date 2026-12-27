@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 import type { SessionLine } from "@/ui/client/contracts.generated";
-import { groupLines, placeLines } from "@/ui/features/assistant/placeLines";
+import { placeLines } from "@/ui/features/assistant/placeLines";
 
 const line = (id: number, more: Partial<SessionLine>): SessionLine => ({ id, kind: "finished", work: "agent", ref: id, title: `Work ${id}`, time: "", turn: 1, place: "end", ...more }) as SessionLine;
 const answer = (turn: number, ...calls: string[]): UIMessage => ({ id: `a${turn}`, role: "assistant", metadata: { turn }, parts: calls.map((toolCallId) => ({ type: "tool-team_assign", toolCallId, state: "output-available", input: {}, output: "" }) as unknown as UIMessage["parts"][number]) });
@@ -28,10 +28,5 @@ describe("where a session's lines stand in the chat it came from", () => {
     expect(ids(placed.before.get(0))).toEqual([4]);
     expect(ids(placed.after.get(1))).toEqual([5]);
     expect(ids(placeLines([line(1, {})], []).end)).toEqual([1]);
-  });
-
-  it("puts agents that answered together under one curve, and keeps everything else apart", () => {
-    const groups = groupLines([line(1, { kind: "started" }), line(2, {}), line(3, { kind: "failed" }), line(4, { ref: 2 }), line(5, { kind: "asked" }), line(6, {}), line(7, { work: "task" }), line(8, { work: "task" })]);
-    expect(groups.map(ids)).toEqual([[1], [4, 3], [5], [6], [7], [8]]);
   });
 });
