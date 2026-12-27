@@ -30,7 +30,9 @@ from nexusai.modules.messages.source import room_name
 from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import parts
 
-work_module = Module(name="tasks", migrations=[parts.MIGRATION, parts.START_MIGRATION])
+work_module = Module(
+    name="tasks", migrations=[parts.MIGRATION, parts.START_MIGRATION, parts.ASKS_MIGRATION]
+)
 MOST_STEPS = 20
 
 
@@ -478,7 +480,15 @@ def restore_task(command: TaskAction, ctx: Context) -> PlannerDone:
 def note(ctx: Context, task: int, **values: Any) -> None:
     """Its chat and the one it was asked for in, what came of it, why it needs the person, the next reminder time, or that its
     start has come."""
-    assert values.keys() <= {"chat", "set_up_in", "result", "needs", "nudge_at", "start_at"}  # noqa: S101
+    assert values.keys() <= {
+        "chat",
+        "set_up_in",
+        "result",
+        "needs",
+        "nudge_at",
+        "start_at",
+        "asks_first",
+    }  # noqa: S101
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             f"UPDATE tasks SET {', '.join(f'{name} = ?' for name in values)} WHERE id = ?",  # noqa: S608

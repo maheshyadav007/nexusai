@@ -243,6 +243,59 @@ def test_what_goes_to_others_or_waits_for_something_still_needs_start_there(
     assert not found["started"] and not wakeups(found["id"])
 
 
+def changes(script: Posty) -> Any:
+    def play(run: Run) -> list[Any]:
+        if not run.called:
+            return [script.call("create_tasks", tasks=[{"title": f"Made {len(script.runs)}"}])]
+        return [TextChunk("Waiting for you.")]
+
+    return play
+
+
+def titles(client: TestClient) -> list[str]:
+    return [t["title"] for t in ask(client, "tasks.list")["tasks"]]
+
+
+def test_one_the_person_started_there_goes_on_without_more_questions(
+    client: TestClient, script: Posty
+) -> None:
+    do(client, "permissions.save", mode="confirm")
+    script.plays["December spend"] = changes(script)
+    given = spend(steps=[{"text": "Add up"}, {"text": "Read it", "waits_for": {"on": "file", "words": "spend"}}])  # fmt: skip
+    found = set_up(client, script, given)
+    assert not found["started"]
+    do(client, "tasks.start", id=found["id"])
+    wait(lambda: "Made 1" in titles(client) and idle(), "the change")
+    assert not approvals(client)
+
+
+def test_one_that_started_itself_there_still_asks_after_a_restart_and_a_press_of_start(
+    app_config: Config, script: Posty
+) -> None:
+    script.plays["December spend"] = changes(script)
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        do(client, "permissions.save", mode="confirm")
+        session = new_session(client)
+        given = spend(steps=[{"text": "Add up"}, {"text": "File it"}])
+        script.replies = [[script.call("propose_task", **given)], [TextChunk("Started.")]]
+        start_turn(client, session, "add up my spend and file it")
+        wait(lambda: approvals(client), "the first change to be asked about")
+        number = next(t["id"] for t in ask(client, "tasks.list")["tasks"])
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        # The question is still there, and what it asked about still not done.
+        [pending] = approvals(client)
+        assert titles(client) == ["December spend"]
+        # The next run asks too, with the chats in a freer mode by now and Start pressed.
+        do(client, "permissions.save", mode="auto")
+        do(client, "tasks.start", id=number)
+        do(client, "approvals.decide", id=pending["id"], choice="deny")
+        wait(
+            lambda: [a for a in approvals(client) if a["id"] != pending["id"]],
+            "the next run to ask",
+        )
+        assert titles(client) == ["December spend"]
+
+
 def test_a_time_that_passed_is_refused(client: TestClient, script: Posty) -> None:
     session = new_session(client)
     said = say_all(client, script, session, "at 9 do my spend", [script.call("propose_task", **spend(start_at="2020-01-01T09:00"))], [TextChunk("Hm.")])  # fmt: skip

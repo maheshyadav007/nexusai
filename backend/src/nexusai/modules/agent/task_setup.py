@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from langchain_core.tools import InjectedToolCallId
 from pydantic import BaseModel, Field, ValidationError
 
-from nexusai.contracts.agent import WaitFor
+from nexusai.contracts.agent import PermissionMode, WaitFor
 from nexusai.contracts.mail import RecipientSuggestions, SuggestRecipients
 from nexusai.contracts.planner import (
     HandTask,
@@ -442,6 +442,8 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
         start(ctx, task.id)
         return f"{said} {_started(ctx, task.id)}"
     if by_person and _starts_itself(ctx, session, task, words):
+        if _mode_here(ctx, session).confirm_actions:
+            work.note(replace(ctx, actor="agent"), task.id, asks_first=1)
         start(ctx, task.id)
         return f"{said} {_started(ctx, task.id)}"
     if task.start_at:
@@ -480,14 +482,18 @@ _TIMES = re.compile(
 )
 
 
+def _mode_here(ctx: Context, session: str) -> PermissionMode:
+    context, _ = tools.run_context_of(ctx, session)
+    return policy.mode_for_context(ctx.bus.db, context)
+
+
 def _starts_itself(ctx: Context, session: str, task: Task, words: str) -> bool:
     """Asking for it is their yes, when nobody else hears of it. With someone to write to, or a
-    time they didn't give, Start is theirs to press. A mode that asks before each change still does
-    so inside the task (task_runs.mode_of), so only work set off later waits for Start there."""
+    time they didn't give, Start is theirs to press. Where each change is asked about, the task
+    keeps asking (asks_first), so only work set off later waits for Start there."""
     if task.people or task.messages or (task.start_at and not _TIMES.search(words)):
         return False
-    context, _ = tools.run_context_of(ctx, session)
-    mode = policy.mode_for_context(ctx.bus.db, context)
+    mode = _mode_here(ctx, session)
     later = task.start_at or any(s.waits_for and s.waits_for.on != "you" for s in task.steps)
     return not mode.read_only and not (mode.confirm_actions and later)
 
@@ -587,8 +593,7 @@ def _asks_someone(ctx: Context, asked: TaskSetup, before: Task | None) -> str | 
 
 
 def _only_suggests(ctx: Context, session: str) -> bool:
-    context, _ = tools.run_context_of(ctx, session)
-    return policy.mode_for_context(ctx.bus.db, context).read_only
+    return _mode_here(ctx, session).read_only
 
 
 def _save(
@@ -648,9 +653,7 @@ def _save(
         given["set_up_in"] = session
     if before is None or not before.done_when:
         # What it does with messages starts as this chat's mode has it.
-        context, _ = tools.run_context_of(ctx, session)
-        mode = policy.mode_for_context(ctx.bus.db, context)
-        given["sending"] = task_runs.sending_for(ctx.bus.db, mode)
+        given["sending"] = task_runs.sending_for(ctx.bus.db, _mode_here(ctx, session))
     done = work.plan_task(
         PlanTask.model_validate({"id": before.id if before else None, **given}),
         replace(ctx, actor="agent"),

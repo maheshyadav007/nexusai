@@ -145,12 +145,14 @@ def sending_for(db: Database, mode: PermissionMode) -> Sending:
 
 def mode_of(db: Database, task: Task) -> PermissionMode:
     """What a task's run may do besides sending, which has its own setting. Only preparing changes
-    nothing. The others go by the mode the person has chosen now, except that Plan doesn't stop
-    them. Confirm actions asks inside a task too: one may start there with no Start pressed."""
+    nothing. The others go by the person's own permissions, whichever mode the chats are in now.
+    One that began in Confirm actions with no Start pressed asks before each change, for good."""
     if task.sending == "prepare":
         return policy.permission_mode("plan")
+    if db.fetch_all("SELECT 1 FROM tasks WHERE id = ? AND asks_first = 1", (task.id,)):
+        return policy.permission_mode("confirm")
     chosen = policy.active_mode_id(policy.load_permissions(db))
-    return policy.permission_mode("custom" if chosen == "plan" else chosen)
+    return policy.permission_mode("auto" if chosen == "auto" else "custom")
 
 
 # Starting runs
