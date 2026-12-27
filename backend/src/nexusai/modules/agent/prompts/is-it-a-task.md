@@ -15,10 +15,7 @@ NOW: anything the assistant can finish in this answer, or in one go later.
 - "send this to Ravi", "tell Ana I'll be late": one message, with no answer to do something with
 - one short thing at a time: "say hi at 9", "at 11 tonight check if the build mail came"
 - a change in the app, a reminder, a folder, a rule
-
-REPEATS: it should happen again and again, with no end: each time something comes, or on set days.
-- "every friday write my status", "whenever an invoice comes tell me the amount", "each month check the bills"
-- yes to an offer to do such a thing
+- a routine: what should happen again and again with no end, "every friday write my status", "whenever an invoice comes tell me the amount", or a yes to an offer of one
 
 MINE: something the person does themselves. "I have to call the bank on Friday"
 
