@@ -100,6 +100,8 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   await expect(page.getByRole("switch", { name: "Use Release agent" })).toBeChecked();
   type Copied = { mcpServers: { "front-desk": { env: Record<string, string>; url: string; headers: Record<string, string> } } };
   const copied = async () => (JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as Copied).mcpServers["front-desk"];
+  // The switch can be there a moment before the lines are copied.
+  await expect(page.getByText("Setup copied").first()).toBeVisible();
   const key = (await copied()).env.NEXUSAI_MCP_KEY ?? "";
   expect(key).toMatch(/^nxa_\w/);
   await expect(lines).toContainText("nxa_••••••••");
