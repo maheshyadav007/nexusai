@@ -48,30 +48,21 @@ KEEP_RESULTS_OF = ("record_triage", "find_tools")
 # Starts the id of a note that arrived during a run: part of that run, not the start of a new one.
 # An id rather than a name, because a name would be sent on to the model.
 TASK_NOTE = "task-note-"
-MEMORY_NUDGE = "memory-nudge-"
 FINDINGS_NOTE = "findings-note-"
-TASK_HOLD = "task-hold-"
+FINISH = "finish-"
 # A run that took this many steps found its way to something: worth keeping for next time.
 MANY_STEPS = 4
-# Older chats still hold a citation nudge, which the app no longer sends.
-CITE_NUDGE = "cite-nudge-"
+# Older chats still hold these, which the app no longer sends.
+OLD_NOTES = ("cite-nudge-", "memory-nudge-", "task-hold-")
 # Longer than a sentence or two. "Done, it's filed." needs no citation.
 SAVES_MEMORY = frozenset({"write_memory"})
-# A reply that says something was kept: "Noted", "I'll remember", "I'll keep that in mind".
-PROMISED = re.compile(
-    r"(?<!as )(?<!been )\b(noted|i(?:'|’)?ll (?:remember|keep (?:that|this|it) in mind|make a note|note (?:that|this|it))"
-    r"|i(?:'|’)?ve (?:noted|made a note)|i will remember|making a note)\b",
-    re.I,
-)
 
 
 def _starts_run(message: Any) -> bool:
     return (
         isinstance(message, HumanMessage)
         and not is_summary(message)
-        and not str(message.id or "").startswith(
-            (TASK_NOTE, MEMORY_NUDGE, FINDINGS_NOTE, TASK_HOLD, CITE_NUDGE)
-        )
+        and not str(message.id or "").startswith((TASK_NOTE, FINDINGS_NOTE, FINISH, *OLD_NOTES))
     )
 
 
@@ -340,39 +331,6 @@ class TaskOver(AgentMiddleware):
         return {"jump_to": "end"} if self.over() else None
 
 
-class PromisedMemory(AgentMiddleware):
-    """A reply that says it kept something, when nothing was saved, goes back once to save it.
-
-    Small models often answer "noted" and save nothing, so the person thinks they were heard."""
-
-    @hook_config(can_jump_to=["model"])
-    def after_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        messages = state["messages"]
-        last = messages[-1] if messages else None
-        if not isinstance(last, AIMessage) or last.tool_calls:
-            return None
-        if not PROMISED.search(_text(last)):
-            return None
-        for message in reversed(messages[:-1]):
-            if isinstance(message, HumanMessage) and str(message.id or "").startswith(MEMORY_NUDGE):
-                return None
-            if isinstance(message, AIMessage) and any(
-                call["name"] in SAVES_MEMORY for call in message.tool_calls
-            ):
-                return None
-            if _starts_run(message):
-                break
-        nudge = HumanMessage(
-            content=(
-                "You said you'd keep something, but nothing was saved in this turn. Save it now "
-                "with write_memory, quoting the person's words. Then reply again in a sentence, "
-                "saying what you saved."
-            ),
-            id=f"{MEMORY_NUDGE}{uuid.uuid4().hex}",
-        )
-        return {"messages": [nudge], "jump_to": "model"}
-
-
 class KeepFindings(AgentMiddleware):
     """Reminds a run that took many steps, once, to keep what would have saved them. It comes with
     the last tool's result, so it costs no call of its own."""
@@ -523,7 +481,7 @@ def middleware(
     owners: dict[str, str] | None = None,
     task_over: Callable[[], bool] | None = None,
     keeps_findings: bool = False,
-    hold: AgentMiddleware | None = None,
+    owes: AgentMiddleware | None = None,
 ) -> list[Any]:
     chain: list[Any] = [ToolSearch(shown_tools, always_shown_prefix)]
     if log_tool is not None:
@@ -531,8 +489,8 @@ def middleware(
     # Inside the log, so what the agent was told is what's recorded.
     if tool_names is not None:
         chain.append(ToolFeedback(tool_names, owners))
-    if hold is not None:
-        chain.append(hold)
+    if owes is not None:
+        chain.append(owes)
     chain.append(ToolChecks())
     chain.append(Placeholders())
     if profile.mode == "auto_compact":
@@ -559,10 +517,8 @@ def middleware(
         chain.append(TaskOver(task_over))
     if notes is not None:
         chain.append(TaskNotes(notes))
-    if tool_names is not None and "write_memory" in tool_names:
-        chain.append(PromisedMemory())
-        if keeps_findings:
-            chain.append(KeepFindings())
+    if keeps_findings and tool_names is not None and "write_memory" in tool_names:
+        chain.append(KeepFindings())
     if task:
         chain.append(TaskContent(task))
     chain.append(

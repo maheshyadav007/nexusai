@@ -278,7 +278,8 @@ def test_someone_only_waited_for_needs_no_address(
         ],
     }  # fmt: skip
     found = set_up(client, script, given)
-    assert not found["people"] and found["steps"][0]["waits_text"] == "Mail with inspection"
+    assert not found["people"]
+    assert found["steps"][0]["waits_text"] == "Mail from Lab office with inspection"
     # Written to as well, their address is needed.
     said = say_all(
         client, script, new_session(client), "Ask the lab office for the inspection",
@@ -912,14 +913,70 @@ def test_a_step_that_asks_someone_names_them(
         say_all(client, script, session, "Get the numbers from Ravi and Ana", [call], [TextChunk("Hm.")])  # fmt: skip
         return next(m.text for m in reversed(script.chats[-1].messages) if m.role == "tool")
 
-    assert "isn't in people" in tried(steps=[{"text": "Ask Ravi for his number"}])
+    his = {"text": "Seine Zahl", "needs": "answer", "person": "Ravi"}
+    assert "isn't in people" in tried(steps=[his])
+    assert "to someone" in tried(steps=[{"text": "His number", "needs": "answer"}])
     people = [{"name": "Ravi"}, {"name": "Ana"}]
-    both = tried(steps=[{"text": "Ask Ravi and Ana for their numbers"}], people=people)
+    both = tried(steps=[{**his, "person": "Ravi, Ana"}], people=people)
     assert "a step of their own" in both
+    # Named and in no step, nothing would be asked of her.
+    assert "no step writes to Ana" in tried(steps=[his], people=people)
+    assert "Say what in waits_for" in tried(steps=[{"text": "The mail", "needs": "arrival"}])
     assert not db().fetch_all("SELECT 1 FROM tasks")
-    # Agents aren't people to write to, and a named one is fine.
-    steps = [{"text": "Ask Mail agent for the thread"}, {"text": "Ask Ravi for his number", "person": "Ravi"}]  # fmt: skip
-    assert "Saved" in tried(steps=steps, people=people[:1])
+    # Agents aren't people to write to. Someone who's only told something is, and owes no answer.
+    steps = [{"text": "The thread", "needs": "answer", "person": "Mail agent"}, his,
+             {"text": "Send Ana the total", "needs": "tell", "person": "Ana"}]  # fmt: skip
+    assert "Saved" in tried(steps=steps, people=people)
+    [made] = ask(client, "tasks.list")["tasks"]
+    assert [step["person"] is not None for step in made["steps"]] == [False, True, False]
+    assert len(made["people"]) == 2
+
+
+@pytest.mark.parametrize("text", ["Schau, ob die Liste stimmt", "Dana का जवाब", "The total"])
+def test_a_step_for_the_persons_yes_waits_for_it_whatever_its_called(
+    client: TestClient, script: Posty, text: str
+) -> None:
+    found = set_up(client, script, {
+        "title": "The list", "done_when": "They said yes",
+        "steps": [{"text": "Make it"}, {"text": text, "needs": "ok"}],
+    })  # fmt: skip
+    assert [step["waits_text"] for step in found["steps"]] == ["", "Your OK"]
+
+
+def test_a_name_in_any_script_is_found_among_the_people(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, "Meera <meera@example.com>")
+    script.replies = []
+    call = script.call(
+        "propose_task", title="तारीख", done_when="तारीख मिली", people=[{"name": "मीरा", "address": "meera@example.com"}],
+        steps=[{"text": "मीरा की तारीख", "needs": "answer", "person": "मीरा"}],
+    )  # fmt: skip
+    say_all(
+        client,
+        script,
+        new_session(client),
+        "मीरा (meera@example.com) से तारीख पूछो",
+        [call],
+        [TextChunk("ठीक है")],
+    )
+    [made] = ask(client, "tasks.list")["tasks"]
+    assert made["steps"][0]["person"] is not None
+
+
+def test_two_of_one_name_dont_matter_when_nobody_writes_to_them(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    """It asked which of two, though it only waited for their mail."""
+    connect(client, fake)
+    know(client, fake, "Kim Lee <kim.lee@example.com>", "Kim Park <kim.park@example.com>")
+    found = set_up(client, script, {
+        "title": "Kim's scan", "done_when": "It's read", "people": [{"name": "Kim"}],
+        "steps": [{"text": "The scan", "person": "Kim", "needs": "arrival", "waits_for": {"on": "mail", "words": "the scan"}}],
+    })  # fmt: skip
+    assert found["steps"][0]["waits_text"] == "Mail from Kim with the scan"
+    assert not found["people"] and found["started"]
 
 
 def test_a_model_error_keeps_the_answer_for_the_next_run(

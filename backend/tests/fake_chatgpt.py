@@ -15,6 +15,12 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 ACCOUNT = "acct-test"
+# Words of the app's own small questions, and what is answered to each.
+CHECKS = {
+    "Reply with two words": "NOW NONE",
+    "Reply with the note or NONE": "NONE",
+    "which of the waits it could be": "\n".join(f"{one}: 1, 2, 3, 4" for one in "ABCDEFGHIJ"),
+}
 
 
 def token(name: str, *, expires_in: int = 3600) -> str:
@@ -98,9 +104,11 @@ def create_fake() -> FastAPI:
         if failure := refused(request):
             return failure
         body = await request.json()
-        # Whether a message is a task (prompts/is-it-a-task.md). What it says is for the chat.
-        checks = "Reply with one word" in str(body.get("instructions"))
-        if not checks:
+        # The app's own small questions: what the person wants, whether an answer is worth a note,
+        # and whether what came is what was waited for, which it always is here.
+        told = str(body.get("instructions"))
+        checks = next((reply for asks, reply in CHECKS.items() if asks in told), None)
+        if checks is None:
             state["bodies"].append(body)
 
         last = body["input"][-1]
@@ -131,8 +139,8 @@ def create_fake() -> FastAPI:
             asked_now = str(asks[-1:])
             # Its own task comes first; others are listed after it, as what the day holds.
             own_task = str(body).partition("## The task")[2][:300]
-            if checks:
-                yield event("response.output_text.delta", delta="NOW")
+            if checks is not None:
+                yield event("response.output_text.delta", delta=checks)
             elif again := [v for k, v in plan.get("again", {}).items() if k in asked_now]:
                 yield event("response.output_text.delta", delta=again[0])
             elif plan and last.get("type") != "function_call_output" and "Objective:" in asked_now:

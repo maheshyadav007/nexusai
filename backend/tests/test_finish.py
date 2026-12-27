@@ -1,5 +1,6 @@
 # ruff: noqa: F811
-"""Setting a task up is held by the app: a model that answers instead still ends with the card."""
+"""What a run must not end without is held by the app: the work the person wants set up, and what they
+told. A model that only answers still ends with it. Scripted model, no word of the message matters."""
 
 from typing import Any
 
@@ -7,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail
-from nexusai.modules.agent import channel, gateway, providers, task_hold
+from nexusai.modules.agent import channel, finish, gateway, providers
 from nexusai.modules.agent.providers import ModelRequest, TextChunk
 from nexusai.modules.models.chatgpt import ChatGptError
 from task_worlds import RAVI, Posty, db, idle, know
@@ -26,18 +27,21 @@ class Forgets(Posty):
 
     def __init__(self) -> None:
         super().__init__()
-        self.verdict = "TASK"
+        self.verdict = "TASK NONE"
         self.checked: list[str] = []
         self.forced: list[ModelRequest] = []
         self.words = "I couldn't find his number."
+        # What it calls a tool with, when that's the only one it has.
+        self.gives: dict[str, dict[str, Any]] = {}
 
     def stream(self, request: ModelRequest) -> Any:
-        if "Reply with one word" in request.instructions:
+        if "Reply with two words" in request.instructions:
             self.checked.append(request.messages[-1].text)
             yield TextChunk(self.verdict)
-        elif [tool.name for tool in request.tools] == ["propose_task"]:
+        elif len(request.tools) == 1:
             self.forced.append(request)
-            yield self.call("propose_task", **TASK)
+            name = request.tools[0].name
+            yield self.call(name, **self.gives.get(name, TASK))
         elif self.replies:
             yield from self.replies.pop(0)
         else:
@@ -49,7 +53,7 @@ class Forgets(Posty):
 def script(monkeypatch: pytest.MonkeyPatch) -> Forgets:
     posty = Forgets()
     monkeypatch.setattr(gateway, "resolve_provider", lambda _: (posty, "script-model"))
-    monkeypatch.setattr(task_hold, "CHECKS", True)
+    monkeypatch.setattr(finish, "CHECKS", True)
     return posty
 
 
@@ -75,7 +79,7 @@ def test_a_model_that_only_answers_still_sets_the_task_up(
 
 
 def test_a_yes_is_read_with_what_posty_offered(client: TestClient, script: Forgets) -> None:
-    script.verdict, script.words = "NOW", "Shall I ask Ravi for it and keep at it?"
+    script.verdict, script.words = "NOW NONE", "Shall I ask Ravi for it and keep at it?"
     session = new_session(client)
     say(client, session, "do we have ravis number")
     assert not tasks(client) and not script.forced
@@ -84,7 +88,9 @@ def test_a_yes_is_read_with_what_posty_offered(client: TestClient, script: Forge
     assert "Shall I ask Ravi" in asked and asked.endswith("Now, the person: yes")
 
 
-@pytest.mark.parametrize("verdict", ["NOW", "MINE", "CHAT", "", "It could be a TASK"])
+@pytest.mark.parametrize(
+    "verdict", ["NOW NONE", "MINE NONE", "CHAT", "", "It could be a TASK", "NOW, none."]
+)
 def test_anything_else_is_only_answered(client: TestClient, script: Forgets, verdict: str) -> None:
     script.verdict = verdict
     say(client, new_session(client), "what's the total?")
@@ -151,7 +157,7 @@ def test_a_check_that_fails_leaves_the_reply_alone(
     def broken(*_: Any) -> bool:
         raise providers.ModelUnavailable("down")
 
-    monkeypatch.setattr(task_hold, "_ask", broken)
+    monkeypatch.setattr(finish, "_ask", broken)
     say(client, new_session(client), "get the number from ravi")
     assert not tasks(client) and len(script.chats) == 1
 
@@ -200,3 +206,111 @@ def test_work_given_to_itself_is_set_up_as_a_task(
     script.replies = [[given]]
     say(client, new_session(client), "get the number from ravi")
     assert len(tasks(client)) == 1 and not db().fetch_all("SELECT 1 FROM team_tasks")
+
+
+def turn(client: TestClient, session: str) -> list[dict[str, Any]]:
+    """What the chat shows of the last answer."""
+    messages = client.post("/api/queries/session.get", json={"id": session}).json()["messages"]
+    return [part for part in messages[-1]["parts"] if part["type"].startswith(("text", "tool"))]
+
+
+def memories(client: TestClient) -> list[str]:
+    return [r["text"] for r in client.post("/api/queries/memory.list", json={}).json()["rows"]]
+
+
+ROUTINE = {"to": "@routines", "objective": "Each morning, the trains that are late"}
+WAKE = {"title": "Luck", "purpose": "Say good luck", "minutes": 60, "person_asked": True}
+
+
+def test_what_repeats_is_given_to_the_routines_agent(client: TestClient, script: Forgets) -> None:
+    script.verdict, script.gives = "ROUTINE NONE", {"team_assign": ROUTINE}
+    say(client, new_session(client), "jeden Morgen die verspäteten Züge")
+    [given] = db().fetch_all("SELECT owner FROM team_tasks")
+    assert given["owner"] == "routines" and not tasks(client)
+
+
+def test_a_routine_isnt_set_up_as_a_task_or_done_once(
+    client: TestClient, script: Forgets, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    script.verdict, script.gives = "ROUTINE NONE", {"team_assign": ROUTINE}
+    script.replies = [[script.call("propose_task", **TASK)]]
+    say(client, new_session(client), "हर सुबह देर से चलने वाली ट्रेनें बताओ")
+    assert not tasks(client)
+    assert len(db().fetch_all("SELECT 1 FROM team_tasks")) == 1
+
+
+def test_one_short_thing_for_later_is_a_wake_up(client: TestClient, script: Forgets) -> None:
+    script.verdict, script.gives = "LATER NONE", {"wake_me": WAKE}
+    session = new_session(client)
+    say(client, session, "in an hour wish me luck")
+    assert [w["purpose"] for w in ask(client, "wakeups.list", session=session)["wakeups"]] == [
+        "Say good luck"
+    ]
+    assert not tasks(client)
+
+
+@pytest.mark.parametrize(
+    ("said", "note"),
+    [
+        ("our printer moved to floor 3", "The printer is on floor 3"),
+        ("Das Lager leitet jetzt Frau Weber", "Frau Weber leitet das Lager"),
+        ("अब मेरी मैनेजर मीरा हैं", "मीरा उनकी मैनेजर हैं"),
+    ],
+)
+def test_what_they_told_is_saved_though_the_model_only_answers(
+    client: TestClient, script: Forgets, said: str, note: str
+) -> None:
+    script.verdict, script.words = "CHAT NEWS", "Good to know."
+    script.gives = {"write_memory": {"text": note, "kind": "fact", "evidence": [said]}}
+    session = new_session(client)
+    say(client, session, said)
+    assert memories(client) == [note]
+    # The answer stands as it was written, with the note under it, and nothing is said twice.
+    assert [part["type"] for part in turn(client, session)] == ["text", "tool-write_memory"]
+    assert len(script.forced) == 1 and len(script.chats) == 1
+
+
+def test_nothing_is_saved_when_it_wont_matter_another_day(
+    client: TestClient, script: Forgets
+) -> None:
+    script.verdict = "CHAT NEWS"
+    script.gives = {"write_memory": {"text": "", "kind": "fact"}}
+    session = new_session(client)
+    say(client, session, "I'm on the train")
+    assert memories(client) == [] and len(script.forced) == 1
+    assert ask(client, "session.get", id=session)["session"]["status"] == "done"
+
+
+def test_it_only_goes_back_once(client: TestClient, script: Forgets) -> None:
+    """A model that answers in words again is left with that."""
+    script.verdict = "CHAT NEWS"
+    script.replies = [[TextChunk("Noted.")]]
+    script.gives = {"write_memory": {"text": "x" * 5000, "kind": "fact"}}
+    say(client, new_session(client), "short drafts please")
+    assert len(script.forced) == 1 and memories(client) == []
+
+
+def test_what_was_saved_already_isnt_asked_for(client: TestClient, script: Forgets) -> None:
+    script.verdict, said = "NOW NEWS", "our printer moved to floor 3"
+    script.replies = [
+        [
+            script.call(
+                "write_memory", text="The printer is on floor 3", kind="fact", evidence=[said]
+            )
+        ]
+    ]
+    say(client, new_session(client), said)
+    assert len(memories(client)) == 1 and not script.forced
+
+
+def test_a_task_and_what_they_told_are_both_kept(
+    client: TestClient, script: Forgets, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI)
+    script.verdict, said = "TASK NEWS", "ravi leads the lab now, get his number"
+    note = {"text": "Ravi leads the lab", "kind": "fact", "evidence": ["ravi leads the lab now"]}
+    script.gives = {"write_memory": note}
+    say(client, new_session(client), said)
+    assert len(tasks(client)) == 1 and memories(client) == ["Ravi leads the lab"]

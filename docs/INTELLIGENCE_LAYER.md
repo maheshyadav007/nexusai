@@ -80,7 +80,7 @@ Marks: **[have]** in code today · **[change]** exists, changes · **[new]** to 
 - **The prompt store.** Every agent model call goes through `gateway.stream_model` (via `model.py`), which saves every layer and the task message, real and masked, in `model_calls.layers`. Every tool call and its result is saved in `tool_calls` (`ToolLog` in `context.py`). Both have the session, not the turn.
 - **Previews with no model call.** `knowledge.preview` and `agent_preview` build the same layers a run would ("What it sees"); `preferences.preview` shows which recent threads an instruction's scope matches.
 - **A model preview.** `preferences.simulate` runs the model on up to 100 recent matching threads with a `record_triage` that isn't applied; it spends allowance.
-- **The "noted" guard.** A reply that says "noted" or "I'll remember" with nothing saved is sent back once to save it (`PromisedMemory` in `context.py`); its text names `remember` and `save_preference`.
+- **What a run must not end without** (`finish.py`, since 2026-12-27; it replaces the "noted" guard, which looked for words in the reply). One small question for each message of the person says what kind of work they want and whether they told something new. A run that ends with nothing set up, or nothing saved, is sent back once, and it may say there's nothing worth saving.
 - **Email data beside the message.** The thread and its facts go into the run's user message, not the prompt layers, and aren't saved into the chat (`TaskContent` in `context.py`), so mail never sits with instructions.
 - **One builder for run and page,** `knowledge.layers_for`, with a trust label per layer (`TRUST`). But it branches by agent name (`is_mail`, `agent == "daily-prep"`), and `personalization.layer` maps agents to purposes in a fixed dict.
 - **`read_feedback`** exists: the last 30 of the person's `interaction_events` for the account, as untrusted text. It's given to Mail (not when judging), Brief and Interview.
@@ -130,7 +130,7 @@ Found by searching the whole repo (outside `archive/`) for each old table, tool,
 | `mail_feedback`, `brief_feedback`, `brief_artifact_feedback`, `message_feedback` | `feedback.py`, `briefs.py`, `runtime.py` (`message.rate`), `brief.react` | Unread, unwritten; the same actions go to `feedback` | 6 |
 | `matters.dismiss` | `module.py`, `matters.py` | Also one feedback row (`dismissed`) | 6 |
 | Tools `remember`, `save_preference`, `list_memory`, `save_what_i_learned`, `record_triage.learned` | `tools.py`, `work_tools.py`, `ALWAYS_SHOWN`, `LEAD_SHOWN`, tool sets per agent, `policy.py` entries, `approval_view.py` | `write_memory`, `read_memory`; `read_feedback` widened | 5, 7 |
-| `PromisedMemory` ("noted" guard), `SAVES_MEMORY` | `context.py` | Names `write_memory` | 5 |
+| `Finish` (was the "noted" guard), `SAVES_MEMORY` | `finish.py`, `context.py` | Names `write_memory` | 5 |
 | `knowledge.layers_for`, `prompts_builder.build_layers`, `personalization.layer`, `facts.layer`, `memory.relevant`, `feedback.layer`, `signals.mailbox_layer` | `knowledge.py` and the four callers (`runtime.py`, `mail_agent.py`, `module.py` ×2) | `recall` + one builder from the agent file | 7 |
 | `decision_context_version` | `knowledge.py`, `mail_agent.py`, `runtime.py`, `bulk_learning.py` | Hashes `memory` rows instead of `preferences` and prompt files | 7 |
 | `model_calls`, `tool_calls` | `gateway.py`, `tools.record_call` | `turn` column; rows pushed and cut in the call's record | 7 |

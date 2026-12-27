@@ -37,6 +37,7 @@ from nexusai.modules.agent.providers import (
     ModelRequest,
     ModelResponseInvalid,
     ModelServerError,
+    ModelUnavailable,
     RawText,
     ReasoningChunk,
     TextChunk,
@@ -349,24 +350,32 @@ def _within_limits(
     request: ModelRequest,
     phase: Callable[[GenerationPhase], None],
 ) -> Iterator[Chunk]:
-    """Waits its turn, and tries again if told to slow down, or if the server
-    failed, before anything came back."""
+    """Waits its turn, and tries again if told to slow down, or if the server failed or let go of
+    the call. Only while nothing has come back: what came is shown already. The one place for it,
+    whichever provider it is."""
     config = ctx.config.agent
+    came = False
     for attempt in range(config.rate_limit_retries + 1):
         phase("queued")
         pacer.take_turn(config.model_calls_per_minute, config.rate_limit_longest_wait)
         try:
             phase("generating")
-            yield from provider.stream(request)
+            for chunk in provider.stream(request):
+                came = True
+                yield chunk
             return
         except ModelRateLimited as error:
+            if came:
+                raise
             wait = error.retry_after or config.rate_limit_wait_seconds * 2**attempt
             pacer.told_to_wait(wait)
             log.info("model_rate_limited", attempt=attempt, wait=wait)
             if attempt == config.rate_limit_retries or wait > config.rate_limit_longest_wait:
                 raise
-        except ModelServerError:
-            log.info("model_server_failed", attempt=attempt)
+        except ModelServerError as error:
+            log.info("model_server_failed", attempt=attempt, came=came)
+            if came:
+                raise ModelUnavailable(str(error)) from error
             if attempt == config.rate_limit_retries:
                 raise
             time.sleep(config.server_error_wait_seconds * 2**attempt)

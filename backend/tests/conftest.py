@@ -11,7 +11,7 @@ from nexusai.api import app
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config, load_config
 from nexusai.kernel.database import Database, connect_raw, key_pragma
-from nexusai.modules.agent import task_hold, wait_checks
+from nexusai.modules.agent import finish, found_answer, wait_checks
 from nexusai.modules.semantic import downloader
 
 TEMPLATE_KEY = "0" * 64
@@ -84,10 +84,12 @@ def no_model_downloads(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def no_task_check(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Whether a message is a task is one more question to the model for each message, which a
-    script of replies doesn't expect. test_task_hold.py turns it on."""
-    monkeypatch.setattr(task_hold, "CHECKS", False)
+def no_request_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What the person wants, and whether an answer is worth a note, are small questions of their
+    own to the model, which a script of replies doesn't expect. test_finish.py and
+    test_il_findings.py ask them."""
+    monkeypatch.setattr(finish, "CHECKS", False)
+    monkeypatch.setattr(found_answer, "write", lambda *_: "")
 
 
 @pytest.fixture(autouse=True)
