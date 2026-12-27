@@ -109,6 +109,8 @@ Agreed with the person on pictures 1 to 13 of the Today and To do round. It repl
 - **The header.** Every page starts with `PageHeader` (or `PageBar`): its name, its views right after it (`Segmented`), then search (`HeaderSearch`, an icon until needed), options or filter, and adding last. The sidebar's first row, the page's header and the chat's header share one height, so one line runs across the window.
 - **Edges.** A page you read is a centred column of `max-w-reading`. A group's title stands on its left edge and its rows start a step in (`Section`); the hover fill sticks out and the words don't move.
 - **Sections fold** by clicking their name, with an arrow before it that is always there and at one place down the page, say how many they hold when folded, and stay as they were left. Options that only hide things aren't needed then; the options button keeps what folding can't do, such as Show completed.
+- **Two list styles, no third** (2026-12-27). Folding sections (`Section` and `Folded`, with the rest behind "more") for Tasks, Routines, Sessions, Agents › Work and, smaller (`compact`), the chat list. A day's name in the middle of a hairline (`DividerTitle`) only for mail, whose column is narrow. Tasks from an earlier day are Overdue, above Today.
+- **No three dots.** An element's actions are in its right-click menu, which Shift F10 opens too.
 - **What scrolls starts under the header** (`PageBody` in a `page-frame`), so the scrollbar never runs beside the page's name.
 - **A mail page's name is its folder list.** It opens every folder of its group with its count (`FolderMenu`); no tabs, nothing behind "more".
 - **Lists have no lines.** Mail rows are rounded fills on hover and when chosen, with space between days under a serif heading.

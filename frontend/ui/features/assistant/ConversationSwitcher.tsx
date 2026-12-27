@@ -137,7 +137,7 @@ export function ConversationSwitcher({ full = false, session }: { full?: boolean
             <Icon name="search" className="h-3 w-3 shrink-0" />
             <BareInput aria-label={t("switcher.find")} placeholder={t("switcher.find")} value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 text-md outline-none" />
           </label>
-          <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 pb-2">
             {fresh.length ? (
               <Section compact title={t("switcher.newAnswers", { count: fresh.length })}>
                 <ul className="flex flex-col">{fresh.map((item) => <NewRow key={item.row.id} row={item.row} preview={item.preview} current={item.row.id === viewing} menu={menu} onPick={pick} />)}</ul>

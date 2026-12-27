@@ -81,6 +81,7 @@ function Session({ row, groups }: { row: SessionRow; groups?: SessionGroups }) {
         testid="session-row"
         state={row.status}
         plain
+        leadWidth="tick"
         lead={<Lead row={row} fresh={fresh} />}
         title={row.title}
         onOpen={() => assistant.openSession(row.id)}
