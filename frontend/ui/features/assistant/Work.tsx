@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { TeamMessage, TeamTask } from "@/ui/client/contracts.generated";
+import { useWhen } from "@/ui/client/format";
 import { useSession, useSessions } from "@/ui/client/sessions";
 import type { WorkState } from "@/ui/client/workRows";
 import { useAgentCards, useCancelTask, usePauseTask, useResumeTask, useRetryTask, useTeamTask } from "@/ui/client/work";
@@ -16,9 +17,9 @@ import { t, type StringKey } from "@/ui/strings";
 import { useAssistantIfAny } from "./AssistantProvider";
 import { Markdown } from "./Markdown";
 import { fullChatPath } from "./newChat";
-import { Trigger } from "./Trigger";
+import { SessionMessage } from "./SessionMessage";
 
-// What work agents hand each other shares wherever it shows: its curve, its menu, its states, and
+// What work agents hand each other shares wherever it shows: its menu, its states, and
 // what's said in an agent's own chat. The lines themselves are in SessionLines.tsx.
 
 const HERE = "person";
@@ -45,16 +46,6 @@ export function useOpenChat(full: boolean): ((session: string) => void) | null {
 export function AgentFace({ id, size = "sm" }: { id: string; size?: "sm" | "md" }) {
   const card = useAgentCard()(id);
   return card ? <Mascot seed={card.mascot.seed} shape={card.mascot.style} name={card.name} size={size} /> : null;
-}
-
-/** One short curve: down from a message to the work it started, or up from an answer to the work
- *  it came from. */
-export function Curve({ up = false }: { up?: boolean }) {
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className={`h-4 w-4 shrink-0 text-ink-faint ${up ? "" : "-translate-y-1"}`}>
-      <path d={up ? "M1 14C1 7 6 2.5 15 2.5" : "M1 2C1 9 6 13.5 15 13.5"} />
-    </svg>
-  );
 }
 
 export function Dots() {
@@ -106,11 +97,13 @@ export const STATE_WORDS = {
 } as const satisfies Partial<Record<WorkState, StringKey>>;
 export const MARK: Readonly<Record<WorkState, MarkState>> = { asks: "asks", working: "working", next: "next", done: "done", paused: "next", stopped: "stopped", notAccepted: "stopped", canceled: "stopped" };
 
-/** What was said on the task by someone other than the chat shows already: whoever gave it, in a box
- *  since it sets this agent going, or its own agent, whose words carry no name because this is its
- *  chat. `closed`: sent back for the last time, so nothing follows. */
-export function Said({ message, owner, closed = false }: { message: TeamMessage; owner: string; closed?: boolean }) {
+/** What was said on the task by someone other than the chat shows already: whoever gave it, as a
+ *  message from their session, or its own agent, whose words carry no name because this is its chat.
+ *  It stands whole here, since this is where a press on its one line leads. `closed`: sent back for
+ *  the last time, so nothing follows. */
+export function Said({ message, owner, giver, closed = false, onOpen }: { message: TeamMessage; owner: string; giver?: string | undefined; closed?: boolean; onOpen?: (() => void) | undefined }) {
   const card = useAgentCard()(message.sender);
+  const when = useWhen();
   if (message.sender === HERE) {
     return (
       <div data-testid="work-said" data-sender={message.sender} className="flex flex-col items-end">
@@ -120,10 +113,11 @@ export function Said({ message, owner, closed = false }: { message: TeamMessage;
   }
   const words = <Markdown text={message.text} sources={[]} />;
   const agent = card?.name ?? message.sender;
+  const did = message.kind === "reject" ? t(closed ? "trigger.closed" : "trigger.sentBack", { agent }) : agent;
   return (
     <article data-testid="work-said" data-sender={message.sender}>
       {message.sender === owner ? words : (
-        <Trigger mark={<AgentFace id={message.sender} />} cause={message.kind === "reject" ? t(closed ? "trigger.closed" : "trigger.sentBack", { agent }) : agent} time={message.time}>{words}</Trigger>
+        <SessionMessage way="in" name={giver || agent} side={<span className="shrink-0 text-sm tabular-nums text-ink-muted">{giver || did !== agent ? `${did} · ` : ""}<time dateTime={message.time}>{when(message.time)}</time></span>} onOpen={onOpen}>{words}</SessionMessage>
       )}
     </article>
   );

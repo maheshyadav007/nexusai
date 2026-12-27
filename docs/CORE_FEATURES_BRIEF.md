@@ -176,9 +176,9 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-42 ☑️ A task starts at the time you gave; one line, in and back; one row everywhere
 - PC-43 ☑️ A step that needs your OK: what it found, Confirm, Change
 - PC-44 ☑️ Short work for later is only a wake-up
-- PC-45 ☑️ What comes back from a session: under its title, curve turned round; several as one; the same after a reload
+- PC-45 ☑️ What comes back from a session: its title and time above it, each on its own; a question is the question card; the same after a reload
 - PC-46 ☑️ "Priya replied" in a task's chat; steps count the same everywhere
-- PC-47 ☑️ Triggers in a chat: yours on the right, every other in one kind of box on the left with what and when
+- PC-47 ☑️ Three shapes in a chat: yours right, triggers left with an icon inside, messages between sessions with an arc and name at the corner
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

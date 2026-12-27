@@ -73,6 +73,9 @@ def test_each_reply_stands_before_the_words_about_it(config: Config, company: Co
         lines = shown(client, session)
         first, *woken = turns(session)
         starts = [line for line in lines if line["kind"] == "started"]
+        # What it was asked goes with it, whatever its short title is.
+        asked = [row["objective"] for row in db().fetch_all("SELECT objective FROM team_tasks")]
+        assert sorted(line["text"] for line in starts) == sorted(asked)
         assert sorted((s["turn"], s["place"]) for s in starts) == [(first, "2"), (first, "3")]
         assert all(s["session"] and s["state"] == "verified" for s in starts)
         back = [line for line in lines if line["kind"] == "finished"]

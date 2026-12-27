@@ -6,16 +6,16 @@ import { ContextMenu } from "@/ui/primitives/ContextMenu";
 import type { MenuItem } from "@/ui/primitives/menuItems";
 import { Pressable } from "@/ui/primitives/Pressable";
 
-// What set the work below it going, when nobody typed it here: a wake-up, new mail, another agent, a
-// task's start. One box on the left for all of them, with what and when on top and what it's about
+// What set the work below it going, when nobody typed it here and no session sent it: a wake-up, new
+// mail, a task's start. What a session sent is a SessionMessage. One box on the left for all of them, with what and when on top and what it's about
 // under it. Only what the person typed is on the right (Mahesh, 2026-12-27).
 
-export const TRIGGER_BOX = "max-w-full rounded-sm bg-selected text-left";
+const TRIGGER_BOX = "max-w-full rounded-sm bg-selected text-left";
 
 interface WordsProps { mark: ReactNode; cause: string; time?: string | null | undefined; now?: ReactNode; asks?: boolean; pressable?: boolean; children: ReactNode }
 
 /** The two lines of the box. `now` stands where the time would, for one that has more to say. */
-export function TriggerWords({ mark, cause, time, now, asks = false, pressable = false, children }: WordsProps) {
+function TriggerWords({ mark, cause, time, now, asks = false, pressable = false, children }: WordsProps) {
   const when = useWhen();
   const at = now ?? (time ? <time dateTime={time}>{when(time)}</time> : null);
   return (

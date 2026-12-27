@@ -131,7 +131,10 @@ Agreed with the person on two pictures. Every card in a chat is `ui/primitives/C
 
 Agreed with the person on picture 7 of the agent runs round, after six others. Built in `ui/features/assistant/Work.tsx`.
 
-- **A soft curve for each piece of work.** A short, grey quarter curve with round ends, then one light line: title, whose, the latest step, three dots while it runs, a tick when done. No line joins the branches, and there are no faces, cards or folds. A result or question comes back under the same curve turned round.
+- **Three shapes, one meaning each** (2026-12-27). An arc is communication between two sessions. A box on the right is what the person typed. A box on the left with its icon inside is a trigger with no session on the other side, such as a wake-up or new mail.
+- **A message between sessions** (`SessionMessage.tsx`) is a rounded box with one line of it, and the other session's name on a short, soft, grey arc outside the box: at the bottom left going out, at the top left coming in. A press opens that session, where the message stands whole. No line joins them, and there are no faces or folds.
+- **Beside the name** stands whose it is and the latest step while it runs, or the time of what came back. How it ended is told by the reply, never where it was sent.
+- **A question uses the question card**, as every question does; the arc over it only says which session it's from.
 - **Amber only when it needs the person** ("Vendor lead asks", "Needs your answer").
 - **One level at a time.** A lead's own agents show in its chat, never in the chat above. The header says whose chat it is (face, name, work) and its arrow goes up one level.
 - **A chat belongs to the agent given the work.** The box says "Message Vendor lead". The owner's words carry no name; those of whoever gave the work do.

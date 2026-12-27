@@ -152,7 +152,7 @@ test("PC-34 what you write in an agent's chat goes to that agent, Posty is told,
   const task = (await tasks(request)).find((one) => one.objective === "Compare the three vendors")!;
   await expect.poll(async () => (await tasks(request)).find((one) => one.id === task.id)!.outcome).toContain("Shipping is 12,000");
   await back(page).click();
-  // Up again in Posty's chat: the same curve turned round, over what Posty says about it.
+  // Up again in Posty's chat: a box under its title, over what Posty says about it.
   await expect(dock(page).getByTestId("work-returned").last()).toContainText("Compare the three vendors");
 });
 
@@ -223,47 +223,64 @@ const reopen = async (page: Page) => {
   await expect(dock(page).getByTestId("work").first()).toBeVisible();
 };
 
-test("PC-45 several that come back together are one curve, each a press away, and nothing changes after a reload", async ({ page }) => {
+test("PC-45 several that come back together each have their own box and name, and nothing changes after a reload", async ({ page }) => {
   const long = `Check the delivery dates of ${"every single vendor on the list ".repeat(8)}`.trim();
   await handOut(page, [WORK[1]!, WORK[2]!, { to: "@buying:date-checker", objective: long }]);
   await expect(dock(page).getByTestId("agent-message").filter({ hasText: "The review is ready." }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(returned(page)).toHaveCount(1);
-  await expect(returned(page)).toContainText("3 sessions");
+  await expect(returned(page)).toHaveCount(3);
+  await expect(returned(page).filter({ hasText: "Write to Contoso" })).toHaveCount(1);
   // A long title is cut, and never widens the chat.
   const log = dock(page).getByRole("log");
   expect(await log.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await shot(page, "PC-45");
   const before = await words(page);
-  await returned(page).getByRole("button").click();
-  await page.getByRole("dialog", { name: "3 sessions" }).getByRole("button", { name: /Write to Contoso/ }).click();
+  await returned(page).filter({ hasText: "Write to Contoso" }).getByRole("button").click();
   await expect(dock(page).getByTestId("chat-title")).toHaveText("Write to Contoso");
   // It made no plan, so there are no steps to open.
   await expect(dock(page).getByTestId("session-steps")).toHaveCount(0);
   await back(page).click();
   await reopen(page);
-  await expect(returned(page)).toHaveCount(1);
+  await expect(returned(page)).toHaveCount(3);
   // The agents' names come a moment after the page.
   await expect.poll(() => words(page)).toBe(before);
 });
 
-test("PC-47 what you type is on the right; whatever else sets work going is a box on the left, with what and when", async ({ page }) => {
-  await handOut(page, [WORK[1]!]);
+test("PC-47 a message between sessions is a box with the other session's name at its corner: below it going out, above it coming in", async ({ page }) => {
+  await handOut(page, [{ ...WORK[1]!, title: "Signed contract" } as (typeof WORK)[number]]);
   const log = dock(page).getByRole("log");
-  const box = returned(page).getByTestId("trigger");
-  await expect(box.getByTestId("trigger-cause")).toHaveText(/^Contract reader replied · .*\d+:\d\d/, { timeout: 30_000 });
-  await expect(box).toContainText("Read the signed contract");
-  const typed = dock(page).getByTestId("user-message").locator("div").first();
-  const [room, mine, theirs] = [await log.boundingBox(), await typed.boundingBox(), await box.locator("button").boundingBox()];
-  expect(theirs!.x - room!.x).toBeLessThan(24);
-  expect(room!.x + room!.width - (mine!.x + mine!.width)).toBeLessThan(40);
+  const place = async (one: Locator) => (await one.boundingBox())!;
+  // Out: what was asked, on one line, over the name of the session it went to.
+  const out = work(page, "Signed contract").getByTestId("session-message");
+  await expect(out).toHaveAttribute("data-way", "out");
+  await expect(out.getByTestId("message-line")).toHaveText("Read the signed contract");
+  await expect(out.getByTestId("message-session")).toContainText("Signed contract");
+  // In: the reply on one line, under the name of the session it came from, with the time alone.
+  const box = returned(page).getByTestId("session-message");
+  await expect(box.getByTestId("message-session")).toHaveText(/^Signed contract\s*\D*\d+:\d\d/, { timeout: 30_000 });
+  await expect(box).toHaveAttribute("data-way", "in");
+  await expect(box).not.toContainText("replied");
+  // How it ended is told by the reply, never beside where it was sent.
+  await expect(out.getByTestId("message-session")).toHaveText("Signed contractContract reader");
+  const [went, wentTo, came, cameFrom] = await Promise.all([out.getByTestId("message-line"), out.getByTestId("message-session"), box.getByTestId("message-line"), box.getByTestId("message-session")].map(place));
+  expect(wentTo!.y).toBeGreaterThanOrEqual(went!.y + went!.height);
+  expect(came!.y).toBeGreaterThanOrEqual(cameFrom!.y + cameFrom!.height);
+  expect(came!.height).toBeLessThan(44);
+  const typed = await place(dock(page).getByTestId("user-message").locator("div").first());
+  const room = await place(log);
+  expect(came!.x - room.x).toBeLessThan(24);
+  expect(room.x + room.width - (typed.x + typed.width)).toBeLessThan(40);
   await shot(page, "PC-47");
-  // A press goes into its session, where the work Posty gave it is a box of the same kind.
+  // A press goes into its session, where what Posty sent comes in from Posty's, whole.
   await box.getByRole("button").click();
   await expect(whose(page)).toHaveText("Contract reader");
-  const given = dock(page).getByTestId("work-said").first();
-  await expect(given.getByTestId("trigger-cause")).toHaveText(/Posty · .*\d+:\d\d/);
+  const given = dock(page).getByTestId("work-said").first().getByTestId("session-message");
+  await expect(given).toHaveAttribute("data-way", "in");
+  await expect(given.getByTestId("message-session")).toContainText("Get the vendor review ready");
   await expect(given).toContainText("Read the signed contract");
   await shot(page, "PC-47-agent");
+  // And that name leads back to Posty's.
+  await given.getByRole("button").click();
+  await expect(whose(page)).toHaveText("Posty");
 });
 
 test("PC-45 a question is answered late, after a reload, while you write in the chat it came to", async ({ page }) => {
