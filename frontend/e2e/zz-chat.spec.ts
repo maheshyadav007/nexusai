@@ -447,7 +447,7 @@ test("new mail appears live in the Mail agent's chat, as a message and a judgeme
   await page.request.post(CONTROL, { data: { subject, body: "Please review." } });
   const message = page.getByTestId("user-message").filter({ hasText: subject });
   await expect(message).toContainText("Triage it.", { timeout: 20_000 });
-  await expect(message.getByTestId("message-origin")).toContainText("From new mail");
+  await expect(message.getByTestId("trigger-cause")).toContainText("New mail");
   await expect(page.getByTestId("triage-card").last()).toBeVisible();
   await noViolations(page);
   // An agent's chat is its own: what's written there goes to it (2026-12-26, no lock any more).

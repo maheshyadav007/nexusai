@@ -5,6 +5,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-27
 
 **Changed**
+- In a chat, only what you type is on the right. Anything else that starts work, a wake-up, a reply, new mail, a task's start or another agent coming back, is a grey box on the left that says what it was and when. Posty's work under it looks as before.
+- When Posty tells an agent something, or sends its work back, the chat says "Told Mail agent" in one line. Before, it looked as if the same work had started again.
+- Work an agent couldn't do says "Not done" in place of "Not accepted".
 - A task's own chat shows what set Posty going, such as "Priya replied" with the time, the same way a wake-up shows.
 - In a task's steps, the one being waited on has a dot, and Posty's plan says how many steps are done.
 - On a matter's page, a click on a task opens it. Before, a click on its words marked it done. Right-click has Done, with Undo.
@@ -24,6 +27,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The three dots are gone. Right-click a chat in the list for Pin, Rename and Delete. The same goes for an open mail's header, a matter's title, a model in Settings and the name of an agent that uses NexusAI. On the keyboard, Shift F10 opens the same menu.
 
 **Fixed**
+- An answer about an agent's work no longer shows one of your own tasks as its source because the two had the same number.
+- Posty no longer tells you a task's number when it reports what an agent did.
 - When Posty writes again to someone it's already mailing, it goes out as a reply in the same conversation, not as a new mail.
 - When someone answers and Posty asks them the next thing, the step they answered is done. Before, it stayed open until they answered again.
 - Opening a matter again also opens the task that closed it, and the chat it came from no longer says it finished.

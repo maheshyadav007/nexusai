@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { SessionLine, Task } from "@/ui/client/contracts.generated";
+import { plainText } from "@/ui/client/plainText";
 import { waitsForSend, yesStep } from "@/ui/client/tasks";
 import { useSessionLines, useTasks, useTeamTask, useTeamTasks } from "@/ui/client/work";
 import { taskState, workState, type WorkState } from "@/ui/client/workRows";
@@ -20,20 +21,21 @@ import { saidNotDone, type ToolPart } from "./parts";
 import { groupLines } from "./placeLines";
 import { QuestionBack } from "./Question";
 import { stepNow } from "./ThinkingTrace";
+import { Trigger, TRIGGER_BOX, TriggerWords } from "./Trigger";
 import { Curve, Dots, MARK, STATE_WORDS, useAgentCard, useOpenChat, useWorkMenu } from "./Work";
 
 // The one way a session an agent started shows in the chat it was started from: a curve down with
-// its title when it starts, and the curve turned round with its title over whatever comes back
-// (Mahesh, 2026-12-26). The same for Posty's tasks and work given to any agent, from one saved
+// its title when it starts, and the curve turned round in a box with its title over whatever comes
+// back, since that sets the chat's agent going again (Mahesh, 2026-12-27). The same for Posty's tasks and work given to any agent, from one saved
 // record (backend agent/session_lines.py), so a reload shows what was there.
 
 const ROW = "flex w-full items-center gap-2 rounded-md py-1 pl-1 text-left";
 
-/** A curve, a title and a few words, opening the session it's about. */
-function Arc({ up = false, strong = false, title, items = [], onOpen, children }: { up?: boolean; strong?: boolean; title: string; items?: MenuItem[]; onOpen?: (() => void) | undefined; children?: ReactNode }) {
+/** A curve down, a title and a few words, opening the session it's about. */
+function Arc({ strong = false, title, items = [], onOpen, children }: { strong?: boolean; title: string; items?: MenuItem[]; onOpen?: (() => void) | undefined; children?: ReactNode }) {
   const body = (
     <>
-      <Curve up={up} />
+      <Curve />
       <span className={`min-w-0 truncate text-md ${strong ? "text-ink-primary" : "text-ink-secondary"}`} title={title}>{title}</span>
       {children}
     </>
@@ -107,29 +109,45 @@ function Started({ line, task, onOpen, asked }: LineProps & { asked: boolean }) 
   );
 }
 
-/** Something came back from it, or was said to it. `words` when the chat itself says nothing about it. */
+/** What came back, for the box's top line. */
+function causeOf({ kind, work }: SessionLine, agent: string) {
+  if (kind === "asked") return t("work.asks", { agent });
+  if (work === "task") return t(kind === "finished" ? "trigger.taskDone" : kind === "stopped" ? "trigger.taskStopped" : "trigger.taskNeedsYou");
+  return t(kind === "said" ? "trigger.wrote" : kind === "finished" ? "trigger.replied" : kind === "stopped" ? "trigger.stopped" : "trigger.failed", { agent });
+}
+
+/** Said to it while it works, or to send its work back: this chat's agent's own doing, so one plain line. */
+function Told({ line, task, onOpen }: LineProps) {
+  const who = useWho();
+  const { items, dialog } = useLineMenu(line, task);
+  const said = plainText(line.text ?? "");
+  return (
+    <div data-testid="work-told" className="-mt-1">
+      {dialog}
+      <Arc title={t("work.toldAgent", { agent: who(line) })} items={items} onOpen={onOpen}>
+        <span title={said} className="min-w-0 flex-1 truncate text-sm text-ink-muted">{said}</span>
+      </Arc>
+    </div>
+  );
+}
+
+/** Something came back from it. `words` when the chat itself says nothing about it. */
 function Back({ line, task, onOpen, words }: LineProps & { words: boolean }) {
   const who = useWho();
   const { items, dialog } = useLineMenu(line, task);
   const { kind, answered } = line;
   const asks = kind === "asked";
-  const told = kind === "told";
   // Only the last thing a task needs is still open, and it's settled where it's shown.
   const open = line.work === "task" && !line.question && !answered && (asks || kind === "failed") && task?.needs && task.done_by === "posty" ? task : null;
-  const name = line.work === "agent" || asks ? who(line) : "";
-  const end = kind === "failed" && line.work === "agent" ? t("work.state.stopped") : kind === "stopped" ? t("work.state.canceled") : noReport(line);
   // The buttons say what's needed, unless they only take a yes to what was found.
-  const shown = line.question ? false : open && !yesStep(open) ? false : asks || told || kind === "said" || line.work === "task" || words;
+  const shown = line.question ? false : open && !yesStep(open) ? false : asks || kind === "said" || line.work === "task" || words;
   return (
-    <div data-testid={told ? "work-told" : "work-returned"} data-kind={kind} className={`flex flex-col gap-2 ${told ? "" : "pt-5"}`}>
+    <div data-testid="work-returned" data-kind={kind} className="flex flex-col gap-3">
       {dialog}
-      <Arc up={!told} title={line.title} items={items} onOpen={onOpen}>
-        <Side asks={asks && !answered}>
-          <span>{asks ? t("work.asks", { agent: name }) : [name, end].filter(Boolean).join(" · ")}</span>
-          {asks && answered ? <Tick /> : null}
-        </Side>
-      </Arc>
-      {shown && line.text ? <div data-testid="work-words" className={told ? "pl-6 text-ink-secondary" : ""}><Markdown text={line.text} sources={line.sources ?? []} /></div> : null}
+      <Trigger mark={<Curve up />} cause={causeOf(line, who(line))} time={line.time} asks={asks && !answered} items={items} onPress={onOpen}>
+        {line.title}{noReport(line) ? <span className="text-ink-muted"> · {noReport(line)}</span> : null}
+      </Trigger>
+      {shown && line.text ? <div data-testid="work-words"><Markdown text={line.text} sources={line.sources ?? []} /></div> : null}
       {line.question ? <QuestionBack id={line.question} session={line.waiting ? line.session ?? null : null} text={line.text ?? ""} answered={line.answered ?? false} answer={line.answer ?? null} /> : null}
       {open ? <TaskFoot task={open} bare {...(onOpen ? { onOpen } : {})} /> : null}
     </div>
@@ -141,9 +159,9 @@ function Together({ lines, onOpen }: { lines: readonly SessionLine[]; onOpen: (l
   const who = useWho();
   const title = t("work.sessions", { count: lines.length });
   return (
-    <div data-testid="work-returned" data-kind="together" className="flex pt-5">
+    <div data-testid="work-returned" data-kind="together" className="mt-2 flex">
       <Popover label={title} align="start" size="menu" trigger={
-        <Pressable className="focus-ring flex items-center gap-2 rounded-md py-1 pl-1 pr-2 text-left transition-colors duration-fast hover:bg-hover data-[state=open]:bg-selected"><Curve up /><span className="text-md text-ink-secondary">{title}</span></Pressable>}>
+        <Pressable className={TRIGGER_BOX}><TriggerWords mark={<Curve up />} cause={t("trigger.back")} time={lines.at(-1)!.time} pressable>{title}</TriggerWords></Pressable>}>
         <ul className="max-h-popover-fit overflow-y-auto p-1">
           {lines.map((line) => {
             const go = onOpen(line);
@@ -169,7 +187,7 @@ export function SessionLines({ lines, chat, full, words = false }: { lines: read
   const onOpen = ({ session }: SessionLine) => (session && go ? () => go(session) : undefined);
   const draw = (line: SessionLine) => {
     const task = line.work === "task" ? taskOf(line.ref) : undefined;
-    return line.kind === "started" ? <Started key={line.id} line={line} task={task} onOpen={onOpen(line)} asked={(all ?? []).some((one) => asksNow(one) && one.work === line.work && one.ref === line.ref)} /> : <Back key={line.id} line={line} task={task} onOpen={onOpen(line)} words={words} />;
+    return line.kind === "started" ? <Started key={line.id} line={line} task={task} onOpen={onOpen(line)} asked={(all ?? []).some((one) => asksNow(one) && one.work === line.work && one.ref === line.ref)} /> : line.kind === "told" ? <Told key={line.id} line={line} task={task} onOpen={onOpen(line)} /> : <Back key={line.id} line={line} task={task} onOpen={onOpen(line)} words={words} />;
   };
   // With nothing said about them, each says its own.
   return <>{groupLines(lines).map((group) => (group.length > 1 && !words ? <Together key={group[0]!.id} lines={group} onOpen={onOpen} /> : group.map(draw)))}</>;

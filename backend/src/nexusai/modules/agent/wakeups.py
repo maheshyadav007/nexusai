@@ -89,6 +89,8 @@ def _view(db: Database, row: Any) -> WakeUp:
     if status == "failed" and row["task_status"] in {"done", "stopped"}:
         # The task is over, so a run of it that failed on the way needs nobody.
         status = "done"
+    from nexusai.modules.agent import task_runs
+
     wait = _wait(row)
     return WakeUp(
         id=row["id"],
@@ -109,6 +111,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         chat=row["chat"] or "",
         task=row["task"],
         task_title=row["task_title"] or "",
+        starts_task=row["task"] is not None and row["purpose"] == task_runs.START,
     )
 
 

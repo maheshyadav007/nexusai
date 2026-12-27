@@ -228,7 +228,7 @@ test("PC-45 several that come back together are one curve, each a press away, an
   await handOut(page, [WORK[1]!, WORK[2]!, { to: "@buying:date-checker", objective: long }]);
   await expect(dock(page).getByTestId("agent-message").filter({ hasText: "The review is ready." }).first()).toBeVisible({ timeout: 30_000 });
   await expect(returned(page)).toHaveCount(1);
-  await expect(returned(page)).toHaveText("3 sessions");
+  await expect(returned(page)).toContainText("3 sessions");
   // A long title is cut, and never widens the chat.
   const log = dock(page).getByRole("log");
   expect(await log.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -244,6 +244,26 @@ test("PC-45 several that come back together are one curve, each a press away, an
   await expect(returned(page)).toHaveCount(1);
   // The agents' names come a moment after the page.
   await expect.poll(() => words(page)).toBe(before);
+});
+
+test("PC-47 what you type is on the right; whatever else sets work going is a box on the left, with what and when", async ({ page }) => {
+  await handOut(page, [WORK[1]!]);
+  const log = dock(page).getByRole("log");
+  const box = returned(page).getByTestId("trigger");
+  await expect(box.getByTestId("trigger-cause")).toHaveText(/^Contract reader replied · .*\d+:\d\d/, { timeout: 30_000 });
+  await expect(box).toContainText("Read the signed contract");
+  const typed = dock(page).getByTestId("user-message").locator("div").first();
+  const [room, mine, theirs] = [await log.boundingBox(), await typed.boundingBox(), await box.locator("button").boundingBox()];
+  expect(theirs!.x - room!.x).toBeLessThan(24);
+  expect(room!.x + room!.width - (mine!.x + mine!.width)).toBeLessThan(40);
+  await shot(page, "PC-47");
+  // A press goes into its session, where the work Posty gave it is a box of the same kind.
+  await box.getByRole("button").click();
+  await expect(whose(page)).toHaveText("Contract reader");
+  const given = dock(page).getByTestId("work-said").first();
+  await expect(given.getByTestId("trigger-cause")).toHaveText(/Posty · .*\d+:\d\d/);
+  await expect(given).toContainText("Read the signed contract");
+  await shot(page, "PC-47-agent");
 });
 
 test("PC-45 a question is answered late, after a reload, while you write in the chat it came to", async ({ page }) => {

@@ -104,7 +104,8 @@ def test_the_time_they_gave_starts_it_and_it_ends_with_their_yes(
     assert len(wakeups(number)) == 1
     # One row for it in what's done and in the day.
     listed = ask(client, "wakeups.list", finished=True)["wakeups"]
-    assert [w["task_title"] for w in listed if w["task"] == number] == ["December spend"]
+    [one] = [w for w in listed if w["task"] == number]
+    assert (one["task_title"], one["starts_task"]) == ("December spend", True)
 
     do(client, "tasks.step", task=number, id=now["steps"][1]["id"], done=True)
     wait(lambda: task(client, number)["status"] == "done", "it to finish")
