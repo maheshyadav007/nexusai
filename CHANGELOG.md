@@ -5,7 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2026-12-27
 
 **Changed**
-- Messages between sessions have a look of their own: one line in a rounder box, with the other session's name on a small arc at its corner. Below the box means it went there, above means it came from there. A click opens that session, where you can read all of it. An agent's own chat shows both ways too: what it was given and what it sent back.
+- Messages between sessions have a look of their own: one line in a rounder box, with the other session's name on a small arc at its corner. Below the box means it went there, above means it came from there. A click opens that session, where you can read all of it. In an agent's own chat, its answers stay plain text, with the arc under them to show where they went.
 - Posty's chat shows everything Posty says to an agent, also a note to carry on and the last word when it closes work as not done. Before, those were only in the agent's chat.
 - The line where work was handed on says what the agent is doing only while it works. How it ended is in the reply.
 - In a chat, only what you type is on the right. Anything else that starts work, a wake-up, a reply, new mail or a task's start, is a grey box on the left that says what it was and when. Posty's work under it looks as before.

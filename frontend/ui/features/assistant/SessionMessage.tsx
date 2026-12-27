@@ -9,8 +9,9 @@ import { Pressable } from "@/ui/primitives/Pressable";
 // What one session sends another. The box is the message; the other session's name stands outside it
 // on a soft arc: at the bottom left when it goes out, at the top left when it comes in, so the side
 // says which way it went. One line of it is enough here, because a press opens the session where it
-// stands whole. What starts work with no session on the other side, such as a wake-up, is a
-// Trigger instead (Mahesh, 2026-12-27).
+// stands whole. What the chat's own agent writes is never in a box: sent on, it has only the arc
+// under it. What starts work with no session on the other side, such as a wake-up, is a Trigger
+// instead (Mahesh, 2026-12-27).
 
 /** One short curve: down from what was sent to the session it went to, or up from what came back to
  *  the session it came from. */

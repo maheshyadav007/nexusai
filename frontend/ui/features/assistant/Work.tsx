@@ -100,15 +100,19 @@ export const MARK: Readonly<Record<WorkState, MarkState>> = { asks: "asks", work
 /** Whoever gave the work: the title of their session, their agent, and the way there. */
 export interface Giver { name?: string | undefined; agent: string; onOpen?: (() => void) | undefined }
 
-/** What this chat's agent sent to the session that gave it the work. */
+/** What this chat's agent wrote and sent to the session that gave it the work: its own words, so
+ *  never in a box, with the arc under them to say where they went. */
 export function SentUp({ giver, children }: { giver: Giver; children: ReactNode }) {
   return (
-    <SessionMessage way="out" name={giver.name || giver.agent} side={giver.name ? <span className="shrink-0 text-sm text-ink-muted">{giver.agent}</span> : null} onOpen={giver.onOpen}>{children}</SessionMessage>
+    <div className="flex min-w-0 flex-col">
+      {children}
+      <SessionMessage way="out" name={giver.name || giver.agent} side={giver.name ? <span className="shrink-0 text-sm text-ink-muted">{giver.agent}</span> : null} onOpen={giver.onOpen} />
+    </div>
   );
 }
 
 /** What was said on the task that the chat doesn't show already: by whoever gave it, a message from
- *  their session, or by its own agent, a message to it.
+ *  their session, or by its own agent, in its own words.
  *  It stands whole here, since this is where a press on its one line leads. `closed`: sent back for
  *  the last time, so nothing follows. */
 export function Said({ message, owner, giver, closed = false }: { message: TeamMessage; owner: string; giver?: Giver | undefined; closed?: boolean }) {

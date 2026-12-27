@@ -277,12 +277,15 @@ test("PC-47 a message between sessions is a box with the other session's name at
   await expect(given).toHaveAttribute("data-way", "in");
   await expect(given.getByTestId("message-session")).toContainText("Get the vendor review ready");
   await expect(given).toContainText("Read the signed contract");
-  // What it sent back goes out to Posty's session, whole. What it only said here stays plain.
+  // Its own words are never in a box. What it sent to Posty's session has only the arc under it.
   const sent = dock(page).locator('[data-testid="session-message"][data-way="out"]');
   await expect(sent).toHaveCount(1);
-  await expect(sent).toContainText("The contract ends on 31 March.");
+  await expect(sent).not.toContainText("The contract ends on 31 March.");
+  await expect(sent.getByTestId("message-line")).toHaveCount(0);
+  const answer = dock(page).getByRole("log").getByText("The contract ends on 31 March.", { exact: true });
+  await expect(answer).toHaveCount(1);
+  expect((await place(sent)).y).toBeGreaterThanOrEqual((await place(answer)).y + (await place(answer)).height);
   await expect(sent.getByTestId("message-session")).toContainText("Get the vendor review ready");
-  await expect(sent).not.toContainText("Opening the contract.");
   await shot(page, "PC-47-agent");
   // And that name leads back to Posty's.
   await given.getByRole("button").click();
