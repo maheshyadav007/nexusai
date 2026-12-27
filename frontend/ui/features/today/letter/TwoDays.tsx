@@ -25,10 +25,10 @@ interface Row {
   at: string;
   name: string;
   tone: "next" | "ahead" | "past";
-  /** A to-do has its circle first and its time at the end. */
+  /** A to-do's circle. Times stand at the end in both columns (2026-12-28). */
   tick?: ReactNode;
   late?: boolean;
-  /** For what's finished: a tick, or the result in words. */
+  /** For what's finished: the result in words, before its time. */
   end?: ReactNode;
   items?: readonly MenuItem[];
   onOpen?: () => void;
@@ -38,17 +38,16 @@ const STANDS: Readonly<Record<Exclude<NonNullable<DayMark["task_state"]>, "open"
 const TONES = { next: "font-medium text-time-now", ahead: "text-ink-muted", past: "text-ink-muted" } as const;
 
 function DayRow({ row }: { row: Row }) {
-  const when = <span className={`shrink-0 whitespace-nowrap text-md tabular-nums ${row.tick ? "" : "w-guide"} ${row.late ? "font-medium text-status-warning" : TONES[row.tone]}`}>{row.at}</span>;
+  const when = <span className={`shrink-0 whitespace-nowrap text-md tabular-nums ${row.late ? "font-medium text-status-warning" : TONES[row.tone]}`}>{row.at}</span>;
   return (
     <ContextMenu items={row.items ?? []}>
       <li className="-mx-2 rounded-md transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover" data-testid="day-line" data-tone={row.tone}>
         <div className="flex items-start gap-3 px-2">
         {row.tick ? <span className="flex h-control shrink-0 items-center">{row.tick}</span> : null}
         <Pressable disabled={!row.onOpen} onClick={row.onOpen} className="flex min-h-control min-w-0 flex-1 items-baseline gap-3 rounded-md py-1 text-left text-lg">
-          {row.tick ? null : when}
           <span className={`min-w-0 flex-1 break-words ${row.tone === "past" ? "text-ink-muted" : "text-ink-primary"}`}>{row.name}</span>
-          {row.tick ? when : null}
           {row.end ? <span className="shrink-0 text-sm text-ink-muted">{row.end}</span> : null}
+          {when}
         </Pressable>
         </div>
       </li>
@@ -101,6 +100,7 @@ export function TwoDays({ agent, now, due, finished, next, todos, onOpenTodo, vi
   return (
     <div data-testid="two-days" className="flex gap-6 border-t border-line-subtle pt-7 max-sm:flex-col">
       <Column title={t("today.day.mine")} rows={mine} open={open} onToggle={toggle} place={t("nav.todo")} href="/planner" />
+      <div aria-hidden data-testid="day-divider" className="w-px shrink-0 bg-line-subtle max-sm:hidden" />
       <Column title={t("today.day.agent", { agent })} rows={theirs} open={open} onToggle={toggle} place={t("nav.schedules")} href="/agent/schedules" />
     </div>
   );
