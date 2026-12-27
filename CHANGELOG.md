@@ -12,6 +12,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - An agent's setup is always there to copy, on its page and its row, for stdio or Streamable HTTP. Before, it was shown once. For an agent connected earlier, it appears after that agent is next used.
 - Today starts with its greeting: the row that only said "Today" is gone. The page uses the window's width, also between the sidebar and the chat. A thin line stands between Your day and Posty's day, and both read the same way: the name first, the time at the end.
 
+**Fixed**
+- After midnight, the seal on Today no longer puts today's date beside last night's time. Its date and time are both of the brief's last update.
+
 ## 2026-12-27
 
 **Changed**

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { isoDay } from "@/ui/client/clock";
 import { useCategories, useDecideCategory } from "@/ui/client/mail";
 import { useDeveloperOptions } from "@/ui/client/settings";
 import type { ChannelMessage, TodayView as TodayData, ToolApproval } from "@/ui/client/contracts.generated";
@@ -467,7 +468,7 @@ export function TodayScreen() {
   const mail = useMailStatus();
   const greeting = useGreeting();
   const lead = useLeadName();
-  const date = useDateOnly();
+  const date = useDateOnly({ bare: true });
   const time = useTimeOnly();
   const { mutate: markSeen } = useMarkTodaySeen();
   // Marked on leaving, so what came in stays marked while the person is reading it. A visit of
@@ -518,7 +519,7 @@ export function TodayScreen() {
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
           <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
           {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
-          {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
+          {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(sealedAt ? isoDay(new Date(sealedAt)) : dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>
         <SetupWelcome />
         {/* Week is kept for developer options while its use is judged (2026-11-29). */}
