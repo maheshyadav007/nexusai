@@ -105,6 +105,31 @@ def test_replies_inside_one_answer_share_its_place(config: Config, company: Comp
         assert [line["kind"] for line in inside] == ["started", "started", "finished", "finished"]
 
 
+def test_everything_the_giver_says_shows_in_its_chat(config: Config, company: Company) -> None:
+    """However it's sent: carrying on with a note, or closing it for the last time."""
+    with started(config) as client:
+        session = post(client, "session.create")["id"]
+        company.say(
+            lead(),
+            [ASSIGN], [TextChunk("On it.")],
+            [closes("c", "reject", "Two are missing")],
+            [ToolCall("n", "continue_work", {"task": 1, "note": "Look in Archive too"})], [TextChunk("Sent back.")],
+            [closes("d", "reject", "Still missing")], [TextChunk("Not done.")],
+        )  # fmt: skip
+        company.say(
+            mail(),
+            [closes("r", "report", "Filed one.")],
+            [closes("s", "report", "Filed one again.")],
+        )  # fmt: skip
+        chat(client, session, "Go")
+        wait(lambda: task_row(1)["state"] == "rejected" and quiet(), "it to end", 40)
+        lines = shown(client, session)
+        assert [line["text"] for line in lines if line["kind"] == "told"] == [
+            "Two are missing", "Look in Archive too", "Still missing",
+        ]  # fmt: skip
+        assert lines[-1]["kind"] == "told" and lines[-1]["turn"] == turns(session)[-1]
+
+
 def test_a_question_its_answer_a_redo_and_a_failure(config: Config, company: Company) -> None:
     with started(config) as client:
         session = post(client, "session.create")["id"]

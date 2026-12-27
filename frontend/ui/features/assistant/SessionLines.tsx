@@ -65,7 +65,8 @@ function Standing({ line, task, where }: { line: SessionLine; task: Task | undef
   const held = state === "working" && Boolean(line.held);
   const working = state === "working" && !held;
   const over = state === "done" || state === "stopped" || state === "notAccepted" || state === "canceled";
-  const ended = over && where.cameBack;
+  // Closing it as not done is itself a message, and says so.
+  const ended = over && (where.cameBack || state === "notAccepted");
   const word = !ended && state && state in STATE_WORDS ? t(STATE_WORDS[state as keyof typeof STATE_WORDS]) : "";
   // What it asks stands where it came back, if it did.
   if (line.waiting && !where.sentAgain && !where.asked) return <Side asks>{t("work.asks", { agent: who(line) })}</Side>;
