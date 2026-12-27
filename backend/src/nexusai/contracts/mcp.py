@@ -1,4 +1,4 @@
-"""NexusAI as an MCP server: which other agents may connect, and what each may read."""
+"""The Front desk, NexusAI's own MCP server: which agents may connect, and what each reads."""
 
 from typing import Any, Literal
 
@@ -11,7 +11,7 @@ MOST_FOLDERS = 200
 
 
 class McpConnection(BaseModel):
-    """Never carries its key: only a hash is kept."""
+    """Never carries its key: only `McpSetup` does."""
 
     id: int
     name: str
@@ -61,10 +61,25 @@ class AddMcpConnection(BaseModel):
 
 class McpConnectionAdded(BaseModel):
     connection: McpConnection
-    # Shown this once. It can't be read back.
     key: str
-    # What to paste into the other agent, the key in it.
+    # What to paste into the other agent for stdio, the key in it.
     setup: str
+
+
+class GetMcpSetup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+
+
+class McpSetup(BaseModel):
+    """What to paste into the other agent, by how it connects."""
+
+    # None when it has none yet, or got it before keys were kept and hasn't been used since. The
+    # lines then have dots in its place.
+    key: str | None
+    stdio: str
+    http: str
 
 
 class PrepareMcpConnection(BaseModel):
@@ -79,6 +94,8 @@ class ConnectMcpConnection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int
+    # A new key for one that has a key. The setup it was given stops working.
+    replace: bool = False
 
 
 class UpdateMcpConnection(BaseModel):

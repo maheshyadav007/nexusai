@@ -2,10 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { command, query } from "./api";
-import type { McpConnections, UpdateMcpConnection } from "./contracts.generated";
+import type { ConnectMcpConnection, McpConnections, UpdateMcpConnection } from "./contracts.generated";
 import { useHomeReady } from "./home";
 
 const CONNECTIONS = ["mcp-connections"];
+const SETUP = ["mcp-setup"];
 
 /** The other agents that read through NexusAI (docs/NEXUSAI_MCP_PLAN.md). */
 export function useMcpConnections() {
@@ -18,6 +19,12 @@ export function useMcpCalls(connection: number) {
   return useQuery({ queryKey: ["mcp-calls", connection], queryFn: () => query("mcp.calls", { connection }), enabled: ready });
 }
 
+/** What to paste into the other agent. It holds the key, so it isn't kept once it's off the screen. */
+export function useMcpSetup(id: number) {
+  const ready = useHomeReady();
+  return useQuery({ queryKey: [...SETUP, id], queryFn: () => query("mcp.setup", { id }), enabled: ready, gcTime: 0 });
+}
+
 /** One more, with the usual limits and a name to change. It has no key yet. */
 export function usePrepareMcpConnection() {
   const client = useQueryClient();
@@ -27,10 +34,10 @@ export function usePrepareMcpConnection() {
 export function useConnectMcpConnection() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => command("mcp.connect", { id }),
-    // The answer holds the key, so it isn't kept once its window is gone.
+    mutationFn: (input: ConnectMcpConnection) => command("mcp.connect", input),
+    // The answer holds the key, so it isn't kept once it's been copied.
     gcTime: 0,
-    onSuccess: () => client.invalidateQueries({ queryKey: CONNECTIONS }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: CONNECTIONS }), client.invalidateQueries({ queryKey: SETUP })]),
   });
 }
 

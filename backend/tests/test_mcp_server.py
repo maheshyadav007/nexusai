@@ -23,9 +23,11 @@ import pytest
 import uvicorn
 from mcp import Client, MCPError, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamable_http_client
 
 from fake_mail import make_mail
 from nexusai.api.app import create_app
+from nexusai.api.mcp_http import McpOverHttp
 from nexusai.api.security import TOKEN_FILE, TOKEN_HEADER
 from nexusai.contracts.agent import GuardRules
 from nexusai.contracts.mail import (
@@ -45,6 +47,7 @@ from nexusai.modules.mail import accounts, rules, store
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.parse import parse_message
 from nexusai.modules.mcp_server import module as mcp_server
+from nexusai.modules.mcp_server.setup import http_setup
 from nexusai.modules.planner import module as planner
 
 PROGRAM = [sys.executable, "-m", "nexusai.api.mcp_program"]
@@ -300,6 +303,97 @@ async def test_it_says_so_when_the_app_is_not_running(tmp_path: Path) -> None:
             await client.list_tools()
 
 
+# Over Streamable HTTP, by the setup as it's copied
+
+
+def over_http(app: App, key: str) -> Client:
+    [server] = json.loads(http_setup(key, app.ctx.config.port))["mcpServers"].values()
+    http = httpx.AsyncClient(headers=server["headers"], trust_env=False)
+    return Client(streamable_http_client(server["url"], http_client=http))
+
+
+async def test_over_http_an_agent_gets_the_same_tools_and_the_same_mail(
+    app: App, tmp_path: Path
+) -> None:
+    app.folder("HR", reads=False)
+    plan, _ = app.email("Launch plan", "The launch is on Friday.")
+    hidden, _ = app.email("Your salary", f"It is {SECRET}.", folder="HR")
+    identifier, key = app.connect()
+    async with over_http(app, key) as http, agent(tmp_path, key) as stdio:
+        assert (await http.list_tools()).tools == (await stdio.list_tools()).tools
+        for tool, arguments in (
+            ("list_folders", {}),
+            ("list_mail", {}),
+            ("search_mail", {"query": SECRET}),
+            ("read_thread", {"thread_id": plan}),
+            ("read_thread", {"thread_id": hidden}),
+            ("list_tasks", {}),
+            ("send_mail", {}),
+        ):
+            answer = await said(http, tool, **arguments)
+            assert answer == await said(stdio, tool, **arguments)
+            assert SECRET not in answer and "salary" not in answer
+        assert "The launch is on Friday" in await said(http, "read_thread", thread_id=plan)
+        # Off holds from the next call.
+        app.person("commands", "mcp.update", id=identifier, tasks=False)
+        assert "no tool" in await said(http, "list_tasks")
+
+
+def test_http_takes_only_a_key_from_this_computer(app: App) -> None:
+    identifier, key = app.connect()
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    accept = {"accept": "application/json, text/event-stream"}
+    good = {**accept, "authorization": f"Bearer {key}"}
+
+    assert app.post("/mcp", ask, **good).status_code == 200
+    for wrong in ({}, {"authorization": "Bearer nxa_wrong"}, {TOKEN_HEADER: app.token}):
+        assert app.post("/mcp", ask, **accept, **wrong).status_code == 401
+    # A page on another site or another machine, and a name made to point here.
+    for origin in ("https://evil.example", "http://192.168.1.9:4000", "null"):
+        assert app.post("/mcp", ask, **good, origin=origin).status_code == 403
+    for host in ("evil.example", "192.168.1.9:4100"):
+        assert app.post("/mcp", ask, **good, host=host).status_code in {403, 421}
+    large = {**ask, "params": {"cursor": "x" * 70_000}}
+    assert app.post("/mcp", large, **good).status_code == 413
+    # It never opens a stream.
+    assert httpx.get(f"{app.url}/mcp", headers=good, trust_env=False).status_code in {401, 405}
+    app.person("commands", "mcp.update", id=identifier, on=False)
+    assert app.post("/mcp", ask, **good).status_code == 403
+
+
+@pytest.mark.parametrize(("client", "status"), [("192.168.1.9", 403), ("127.0.0.1", 409)])
+async def test_http_refuses_another_machine_even_when_the_app_is_open_to_the_network(
+    client: str, status: int
+) -> None:
+    transport = httpx.ASGITransport(app=McpOverHttp(lambda: None, 1000), client=(client, 5000))
+    async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as agent_there:
+        assert (await agent_there.post("/mcp", json={})).status_code == status
+
+
+def test_a_setup_can_be_copied_again_and_one_from_before_heals_when_used(app: App) -> None:
+    identifier, key = app.connect()
+    setup = app.person("queries", "mcp.setup", id=identifier)
+    assert setup["key"] == key and key in setup["stdio"] and key in setup["http"]
+
+    # Given out while only its hash was kept: it still works, and using it brings its setup back.
+    with app.ctx.bus.db.transaction() as tx:
+        tx.execute("UPDATE mcp_connections SET key = NULL")
+    before = app.person("queries", "mcp.setup", id=identifier)
+    assert before["key"] is None and key not in str(before)
+    assert app.ask(key, "list_folders")
+    assert app.person("queries", "mcp.setup", id=identifier) == setup
+
+    # Or a new one is made, and the old stops.
+    fresh = app.person("commands", "mcp.connect", id=identifier, replace=True)["key"]
+    assert app.ask(fresh, "list_folders")
+    old = app.post("/api/mcp", {"name": "list_folders"}, authorization=f"Bearer {key}")
+    assert old.status_code == 401
+    assert app.person("queries", "mcp.setup", id=identifier)["key"] == fresh
+
+    waiting = app.person("commands", "mcp.prepare")
+    assert app.person("queries", "mcp.setup", id=waiting["id"])["key"] is None
+
+
 def test_the_terminal_command_makes_changes_and_removes_a_connection(
     app: App, tmp_path: Path
 ) -> None:
@@ -318,12 +412,16 @@ def test_the_terminal_command_makes_changes_and_removes_a_connection(
 
     added = run("add", "Research", "--folder", "projects", "--days", "90")
     assert added.returncode == 0, added.stderr
-    setup = json.loads(added.stdout[added.stdout.index("{") :])["mcpServers"]["nexusai"]
+    setup = json.loads(added.stdout[added.stdout.index("{") :])["mcpServers"]["front-desk"]
     key = setup["env"]["NEXUSAI_MCP_KEY"]
     assert app.ask(key, "list_folders")
-    # Only a hash is kept, and the key is never shown again.
-    rows = [dict(row) for row in app.ctx.bus.db.fetch_all("SELECT * FROM mcp_connections")]
-    assert key not in str(rows)
+    # The lines can be had again, for either way in. Nothing else shows the key.
+    assert (
+        run("setup", "research").stdout.strip() == added.stdout[added.stdout.index("{") :].strip()
+    )
+    by_http = json.loads(run("setup", "Research", "--http").stdout)["mcpServers"]["front-desk"]
+    assert by_http["headers"] == {"Authorization": f"Bearer {key}"}
+    assert key not in str(app.person("queries", "mcp.connections"))
     listed = run("list").stdout
     assert "Research (on): mail and tasks from Projects, last 90 days, no attachments" in listed
     assert key not in listed
@@ -786,7 +884,7 @@ def test_the_setup_finds_this_nexusai_and_never_names_a_port(
     monkeypatch.setenv("NEXUSAI_PORT", "4999")
     monkeypatch.setenv("NEXUSAI_APP_DATA", str(tmp_path / "app-data"))
     added = app.person("commands", "mcp.add", name="Research")
-    server = json.loads(added["setup"])["mcpServers"]["nexusai"]
+    server = json.loads(added["setup"])["mcpServers"]["front-desk"]
     assert server["env"] == {
         "NEXUSAI_MCP_KEY": added["key"],
         "NEXUSAI_APP_DATA": str(tmp_path / "app-data"),

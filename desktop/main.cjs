@@ -5,7 +5,7 @@ const { randomBytes } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
+const { mayRestart, PYTHON_FLAGS, serviceEnv, freePort, persistentFrontendPort, persistentBackendPort, waitReady, waitExit, isAlive, launchInstaller, runInstaller, waitInstalledServices } = require('./runtime.cjs');
 const { historyKey } = require('./history-keys.cjs');
 const layout = require('./layout.cjs');
 const { createQuickAsk } = require('./quick-ask.cjs');
@@ -529,7 +529,7 @@ async function start() {
   } else {
     await startupStage('Preparing your local services…');
     const frontendPort = await persistentFrontendPort(dataDir, log);
-    let backendPort = await freePort();
+    let backendPort = await persistentBackendPort(dataDir, log);
     while (frontendPort === backendPort) backendPort = await freePort();
     backendUrl = `http://127.0.0.1:${backendPort}`;
     origin = `http://127.0.0.1:${frontendPort}`;

@@ -1,5 +1,5 @@
-"""NexusAI's own MCP server: other agents read through it, each by its own key and limits
-(docs/NEXUSAI_MCP_PLAN.md, MOD-5).
+"""The Front desk, NexusAI's own MCP server: other agents read through it, each by its own key
+and limits (docs/NEXUSAI_MCP_PLAN.md, MOD-5).
 
 `call` is the one door. Whatever tool is asked for, it checks the key and the switch, keeps the
 pace, works out what the connection may read, masks what goes out, marks it as data and records
@@ -25,6 +25,7 @@ from nexusai.contracts.mcp import (
     AddMcpConnection,
     CallMcpTool,
     ConnectMcpConnection,
+    GetMcpSetup,
     ListMcpCalls,
     ListMcpConnections,
     McpAnswer,
@@ -33,6 +34,7 @@ from nexusai.contracts.mcp import (
     McpConnection,
     McpConnectionAdded,
     McpConnections,
+    McpSetup,
     McpTool,
     McpTools,
     Place,
@@ -48,7 +50,7 @@ from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, folders, scope
 from nexusai.modules.mcp_server import mail_tools, task_tools
 from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
-from nexusai.modules.mcp_server.setup import setup
+from nexusai.modules.mcp_server.setup import http_setup, setup
 
 log = structlog.get_logger()
 mcp_server_module = Module(
@@ -88,10 +90,13 @@ INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept, pl
   WHERE NOT EXISTS (SELECT 1 FROM mcp_connections);
 """,
         ),
+        # So a setup can be copied again. The database is encrypted, and the hash still decides.
+        Migration("mcp_server_003", "ALTER TABLE mcp_connections ADD COLUMN key TEXT;"),
     ],
 )
 
 KEY_PREFIX = "nxa_"
+HIDDEN_KEY = KEY_PREFIX + "•" * 8
 # In place of a key's hash until there's a key. No hash looks like it, so no key can match.
 NO_KEY = "none:"
 WINDOW_SECONDS = 60.0
@@ -204,7 +209,7 @@ def list_connections(_: ListMcpConnections, ctx: Context) -> McpConnections:
 def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdded:
     key = _new_key()
     return McpConnectionAdded(
-        connection=_view(ctx, _insert(command, _hash(key), ctx)), key=key, setup=setup(key)
+        connection=_view(ctx, _insert(command, _hash(key), ctx, key)), key=key, setup=setup(key)
     )
 
 
@@ -220,22 +225,32 @@ def connect_connection(command: ConnectMcpConnection, ctx: Context) -> McpConnec
     _view(ctx, command.id)
     key = _new_key()
     with ctx.bus.unit_of_work() as work:
-        # Only one with no key, so a second click never breaks the setup already pasted.
+        # Only one with no key, unless asked, so a second click never breaks a setup in use.
         if not work.tx.execute(
-            "UPDATE mcp_connections SET key_hash = ? WHERE id = ? AND key_hash LIKE ?",
-            (_hash(key), command.id, f"{NO_KEY}%"),
+            "UPDATE mcp_connections SET key_hash = ?, key = ?"
+            " WHERE id = ? AND (? OR key_hash LIKE ?)",
+            (_hash(key), key, command.id, command.replace, f"{NO_KEY}%"),
         ).rowcount:
             raise CommandError("mcp.connected", "This agent is already connected.", 409)
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
     return McpConnectionAdded(connection=_view(ctx, command.id), key=key, setup=setup(key))
 
 
-def _insert(command: AddMcpConnection, key_hash: str, ctx: Context) -> int:
+@mcp_server_module.query("mcp.setup")
+def get_setup(query: GetMcpSetup, ctx: Context) -> McpSetup:
+    _view(ctx, query.id)
+    [row] = ctx.bus.db.fetch_all("SELECT key FROM mcp_connections WHERE id = ?", (query.id,))
+    shown = row["key"] or HIDDEN_KEY
+    return McpSetup(key=row["key"], stdio=setup(shown), http=http_setup(shown, ctx.config.port))
+
+
+def _insert(command: AddMcpConnection, key_hash: str, ctx: Context, key: str | None = None) -> int:
     with ctx.bus.unit_of_work() as work:
         identifier = int(
             work.tx.execute(
                 "INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept,"
-                " places, days, attachments, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " places, days, attachments, created, key)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     _name(work.tx, command.name),
                     key_hash,
@@ -247,6 +262,7 @@ def _insert(command: AddMcpConnection, key_hash: str, ctx: Context) -> int:
                     command.days,
                     int(command.attachments),
                     datetime.now(UTC).isoformat(),
+                    key,
                 ),
             ).lastrowid
             or 0
@@ -329,10 +345,21 @@ def list_calls(query: ListMcpCalls, ctx: Context) -> McpCalls:
 
 def connected(ctx: Context, key: str) -> McpConnection:
     """Whose key this is. The only way in, for every request."""
-    rows = ctx.bus.db.fetch_all("SELECT id FROM mcp_connections WHERE key_hash = ?", (_hash(key),))
+    rows = ctx.bus.db.fetch_all(
+        "SELECT id, key FROM mcp_connections WHERE key_hash = ?", (_hash(key),)
+    )
     if not rows:
         raise CommandError("mcp.key", "NexusAI doesn't accept this key.", 401)
     connection = _view(ctx, rows[0]["id"])
+    if rows[0]["key"] is None:
+        # Given out while only its hash was kept. Now it can be copied again too.
+        with ctx.bus.unit_of_work() as work:
+            work.tx.execute(
+                "UPDATE mcp_connections SET key = ? WHERE key_hash = ?", (key, _hash(key))
+            )
+            work.emit(
+                "mcp.changed", {"id": connection.id}, source="mcp_server", trace_id=ctx.trace_id
+            )
     if not connection.on:
         raise CommandError("mcp.off", "This connection is switched off in NexusAI.", 403)
     return connection
