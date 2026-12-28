@@ -46,12 +46,13 @@ WAKEUP = "wakeup"
 # Their result is the outcome of the run, so clearing it would lose what was decided.
 KEEP_RESULTS_OF = ("record_triage", "find_tools")
 # Starts the id of a note that arrived during a run: part of that run, not the start of a new one.
-# An id rather than a name, because a name would be sent on to the model.
+# An id rather than a name, because a name would be sent on to the model. docs/APP_NOTES.md lists
+# every note the app adds.
 TASK_NOTE = "task-note-"
 FINDINGS_NOTE = "findings-note-"
 FINISH = "finish-"
-# A run that took this many steps found its way to something: worth keeping for next time.
-MANY_STEPS = 4
+# After this many tool calls a run may have found something worth keeping for next time.
+MANY_CALLS = 10
 # Older chats still hold these, which the app no longer sends.
 OLD_NOTES = ("cite-nudge-", "memory-nudge-", "task-hold-")
 # Longer than a sentence or two. "Done, it's filed." needs no citation.
@@ -332,32 +333,28 @@ class TaskOver(AgentMiddleware):
 
 
 class KeepFindings(AgentMiddleware):
-    """Reminds a run that took many steps, once, to keep what would have saved them. It comes with
-    the last tool's result, so it costs no call of its own."""
+    """Reminds a run that made many tool calls, once, to keep what would save them next time. It
+    comes with the last tool's result, so it costs no call of its own. A short answer it had to
+    look up is kept by the app itself (found_answer.py), however few calls it took."""
 
     def before_model(self, state: Any, runtime: Any) -> dict[str, Any] | None:
-        from nexusai.modules.agent.chat_steps import NOT_STEPS
-
-        steps = 0
+        calls = 0
         for message in reversed(state["messages"]):
             if str(message.id or "").startswith(FINDINGS_NOTE):
                 return None
             if isinstance(message, ToolMessage):
                 if message.name in SAVES_MEMORY:
                     return None
-                # Handing work out finds nothing itself.
-                handed = str(message.name or "").startswith("team_")
-                steps += message.name not in NOT_STEPS and not handed
+                calls += 1
             if _starts_run(message):
                 break
-        if steps < MANY_STEPS:
+        if calls < MANY_CALLS:
             return None
         note = (
-            "A note from the app, not the person: this took several steps. Before you finish, if"
-            " you found a link or path, a fact about a project, or the way that worked, and it"
-            " would save these steps next time, keep it with write_memory, kind fact, topic found,"
-            " one sentence with the exact link or steps. If nothing would, just carry on. Don't"
-            " mention this note."
+            "A note from the app, not the person: only if you found something new that will matter"
+            " another day (a link or path, a fact about a project, a way that worked), keep it with"
+            " write_memory, kind fact, topic found, one sentence with the exact link or steps."
+            " Otherwise save nothing. Either way carry on, and don't mention this note."
         )
         return {"messages": [HumanMessage(content=note, id=f"{FINDINGS_NOTE}{uuid.uuid4().hex}")]}
 
