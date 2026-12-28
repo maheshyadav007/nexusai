@@ -116,7 +116,9 @@ def _reads(connection: dict[str, Any]) -> str:
         [
             f"{' and '.join(groups) or 'nothing'} from {' + '.join(folders) or 'no folders'}",
             f"last {days} days" if days else "all dates",
-            "attachments" if connection["attachments"] else "no attachments",
+            "attachments and documents"
+            if connection["attachments"]
+            else "no attachments or documents",
             *(["open to other machines"] if connection["network"] else []),
         ]
     )
@@ -239,7 +241,9 @@ def _parser() -> argparse.ArgumentParser:
         limits.add_argument(f"--{group}", choices=["on", "off"], help=f"let it read {group}")
     limits.add_argument("--days", choices=["30", "90", "365", "all"], help="how far back")
     limits.add_argument(
-        "--attachments", choices=["on", "off"], help="show attachments and read their text"
+        "--attachments",
+        choices=["on", "off"],
+        help="let it list and read attachments and documents",
     )
     limits.add_argument(
         "--machines",

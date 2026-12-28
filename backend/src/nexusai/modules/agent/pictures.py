@@ -134,7 +134,7 @@ def _file(ctx: Context, key: str) -> tuple[str, bytes] | None:
         return None
 
 
-def _open_all(ctx: Context, refs: list[str]) -> dict[str, tuple[Picture | None, str]]:
+def open_all(ctx: Context, refs: list[str]) -> dict[str, tuple[Picture | None, str]]:
     """Each picture, with what to say about it if anything. A file's pages are drawn together."""
     opened: dict[str, tuple[Picture | None, str]] = {}
     pages: dict[str, list[int]] = {}
@@ -194,7 +194,7 @@ def added(
     said in words, so the model doesn't guess at it."""
     call, screen = _screens.get(session or "", ("", b""))
     chosen = _chosen(messages) if sees else set()
-    opened = _open_all(ctx, list(dict.fromkeys(ref for _, ref in sorted(chosen))))
+    opened = open_all(ctx, list(dict.fromkeys(ref for _, ref in sorted(chosen))))
     room = ALL_LARGEST
     out: list[Message] = []
     for at in range(len(messages) - 1, -1, -1):

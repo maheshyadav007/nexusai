@@ -33,7 +33,7 @@ Internal agent ──stdio──> nexusai-mcp ──its own key──> NexusAI o
 | Tasks | On |
 | Folders | Read by Posty, all of it |
 | How far back | Everything. Can be 30, 90 or 365 days |
-| Attachments: names, and their text | Off |
+| Attachments and documents: names, and what they say | Off |
 | The connection itself | On |
 
 **Folders** (the person's call, 2026-12-22): any can be shared, and only Read by Posty is at first.
@@ -69,7 +69,8 @@ Rules:
 | `search_mail` | Words, sender, dates; the search the app already has, best match first. `newest_first` gives only what has every word, newest first. Paged |
 | `list_mail` | Newest first in a folder. Paged |
 | `read_thread` | One conversation, newest first, paged back; attachment names only when attachments are on, each with its number |
-| `read_attachment` | The text of one attached file, in parts. Only with attachments on, and only if its email may be read, by the same check. Scans and pictures say there's no text: a picture can't be masked. Added 2026-12-28 |
+| `list_documents` | The person's own documents and the files attached to mail it may read, newest first, or by words. Only with Attachments and documents on, and Mail on. Added 2026-12-28 |
+| `read_document` | One of them, in parts, read as Posty reads it: scans and pictures go as pictures, which can't be masked. A file from an email opens only if its email may be read, by the same check. The person's own documents have no folder or date limit. Names and inputs are Posty's, so nothing changes for a connected agent when Posty's own tools replace these (`TODO.md` 92). Added 2026-12-28 |
 
 Nothing sends, moves, deletes or marks as read. Lists also carry what NexusAI already worked out about a conversation: its summary, importance and whether it's waiting on the person.
 
