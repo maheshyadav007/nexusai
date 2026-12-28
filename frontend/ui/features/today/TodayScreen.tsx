@@ -517,7 +517,7 @@ export function TodayScreen() {
       <PageBody><div className="px-6 pb-7 pt-6"><div className="mx-auto flex w-full max-w-page flex-col gap-7">
         {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
-          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
+          <h1 className="font-serif text-title text-ink-primary">{greeting}</h1>
           {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
           {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(sealedAt ? isoDay(new Date(sealedAt)) : dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
         </header>

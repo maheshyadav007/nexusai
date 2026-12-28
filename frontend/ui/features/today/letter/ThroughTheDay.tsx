@@ -87,7 +87,7 @@ export function ThroughTheDay({ today }: { today: string }) {
   ];
   return (
     <section aria-label={t("habits.title")} data-testid="through-the-day" className="flex flex-col gap-2">
-      <h2 className="font-serif text-xl text-ink-primary">{t("habits.title")}</h2>
+      <h2 className="text-lg font-medium text-ink-primary">{t("habits.title")}</h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         {habits.data.habits.filter((habit) => habit.today).map((habit) => (
           <ContextMenu key={habit.id} items={items(habit)}>
