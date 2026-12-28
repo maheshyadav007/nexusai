@@ -99,7 +99,7 @@ export function DayLineRow({ name, title, done = false, quiet = false, place, en
         </span>
         <Place place={place} />
         <span className="flex min-w-0 items-center justify-end text-md">
-          <span className={`min-w-0 truncate ${control ? "group-focus-within:hidden group-hover:hidden" : ""}`}>{end}</span>
+          <span className={`min-w-0 truncate text-sm ${control ? "group-focus-within:hidden group-hover:hidden" : ""}`}>{end}</span>
           {/* Kept where the keyboard reaches it: only its look waits for the pointer. */}
           {control ? <span className="sr-only group-focus-within:not-sr-only group-hover:not-sr-only">{control}</span> : null}
         </span>

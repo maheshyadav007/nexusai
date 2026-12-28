@@ -58,7 +58,7 @@ export function AppMenu({ collapsed }: { collapsed: boolean }) {
     ]),
   ];
   return <Menu side="top" variant="account" label={label} items={items} trigger={
-    <Button variant="quiet" data-testid="account-menu-trigger" className={`account-trigger w-full min-w-0 ${collapsed ? "justify-center px-0" : "justify-start !gap-3 !px-2 !text-sm"}`} aria-label={triggerLabel}>
+    <Button variant="quiet" data-testid="account-menu-trigger" className={`account-trigger w-full min-w-0 ${collapsed ? "justify-center px-0" : "justify-start !gap-3 !px-2 !text-xs"}`} aria-label={triggerLabel}>
       <span aria-hidden className="flex w-4 shrink-0 justify-center"><Avatar name={name} size="sm" /></span>{" "}
       {collapsed ? null : <><span className="min-w-0 flex-1 truncate text-left">{name}</span><Icon name="chevronDown" className="account-chevron h-3 w-3 shrink-0 rotate-180 text-ink-muted transition-transform duration-fast" /></>}
     </Button>

@@ -85,7 +85,7 @@ function Drawer({ side, rows, total, searching, fresh, rules, onEdit }: { side: 
     <section aria-label={title} data-testid={`folders-${side}`} className={`flex flex-col rounded-lg p-4 ${kept ? "bg-surface-sunken" : "bg-surface-raised shadow-raised"}`}>
       <header className="flex flex-col gap-1 px-3 pb-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-serif text-xl text-ink-primary">{title}</h2>
+          <h2 className="text-lg font-medium text-ink-primary">{title}</h2>
           <span className="text-sm tabular-nums text-ink-secondary">{total.toLocaleString()}</span>
         </div>
         <p className="text-sm text-ink-muted">{t(kept ? "folders.kept.about" : "folders.reads.about", { agent: lead })}</p>

@@ -57,7 +57,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MR-1 ☑️ Thread in order, old collapsed
 - MR-2 ☑️ Quoted text hidden
 - MR-3 ☑️ Sender, recipients and dates per message
-- MR-4 ☑️ HTML safe, no scripts; images load (off per sender)
+- MR-4 ☑️ HTML safe, no scripts; images load (off per sender); follows Text size
 - MR-5 ☑️ Attachments: open in app, save
 - MR-6 ☑️ Reader: PDF, Office, images (DOCX/HTML poor)
 - MR-7 ☑️ Links open in the right place

@@ -84,7 +84,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MR-1 | All messages of the conversation in order, newest open, older ones collapsed | ☑️ |
 | MR-2 | Quoted text hidden behind "Show quoted text" | ☑️ |
 | MR-3 | Sender, recipients, Cc and date for each message; click a name to see their address | ☑️ |
-| MR-4 | HTML mail shown safely: no scripts; remote images load by default, and can be turned off per sender | ☑️ |
+| MR-4 | HTML mail shown safely: no scripts; remote images load by default, and can be turned off per sender; text the sender gives no size follows Text size in Appearance | ☑️ |
 | MR-5 | Attachments listed with name and size; open in the app's reader; save to disk | ☑️ |
 | MR-6 | PDF, DOCX, XLSX, PPTX, images, HTML and text attachments are readable in the reader | ☑️ |
 | MR-7 | Links open in the browser; links to an email or file NexusAI has open inside the app | ☑️ |

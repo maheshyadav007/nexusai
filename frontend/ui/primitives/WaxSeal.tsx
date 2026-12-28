@@ -19,7 +19,7 @@ export function WaxSeal({ from, day, time, note }: { from: string; day: string; 
           is, round the bottom edge (2026-12-05: no weekday). */}
       {note ? <text className="font-sans" fontSize="6.8" letterSpacing="1.6"><textPath href={`#${bottom}`} startOffset="50%" textAnchor="middle">{note}</textPath></text> : null}
       <text x="60" y={time ? 60 : 66} className="font-serif" fontSize="20" textAnchor="middle">{day}</text>
-      {time ? <text x="60" y="76" className="font-sans" fontSize="11" fontWeight="600" textAnchor="middle">{time}</text> : null}
+      {time ? <text x="60" y="75" className="font-sans" fontSize="13" fontWeight="600" textAnchor="middle">{time}</text> : null}
     </>
   );
   return (

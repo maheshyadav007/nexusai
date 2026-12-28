@@ -1,6 +1,6 @@
 // One sidebar row (12px, smaller than menu rows) for every kind: pages, mail folders, the AI's folders. Words sit pressed into
 // the desk in full ink; the chosen row gets the ink wash (ActiveMark), the hovered one a lighter one.
-export const NAV_ROW = `focus-ring press press-text relative flex h-row items-center gap-3 px-2 text-sm rounded-sm text-ink-primary transition-colors duration-fast`;
+export const NAV_ROW = `focus-ring press press-text relative flex h-row items-center gap-3 px-2 text-xs rounded-sm text-ink-primary transition-colors duration-fast`;
 
 export function navRowState(active: boolean): string {
   return active ? "font-medium" : "hover:bg-hover";

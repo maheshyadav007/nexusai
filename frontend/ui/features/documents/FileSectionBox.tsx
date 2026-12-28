@@ -7,11 +7,11 @@ import { Pressable } from "@/ui/primitives/Pressable";
 
 /** A heading at the page's edge with its files set in under it. A folder's heading has its menu. */
 export function FileSectionBox({ title, rows, count = false, first, menu = [], empty, children }: { title: string; rows: readonly DocumentRow[]; count?: boolean; first?: number; menu?: MenuItem[]; empty?: string; children: (file: DocumentRow) => ReactNode }) {
-  const words = <>{title}{count ? <span className="ml-2 font-sans text-md tabular-nums text-ink-muted">{rows.length.toLocaleString()}</span> : null}</>;
+  const words = <>{title}{count ? <span className="ml-2 text-sm font-normal tabular-nums text-ink-muted">{rows.length.toLocaleString()}</span> : null}</>;
   return (
     <section aria-label={title} data-testid="file-section" className="flex flex-col gap-1">
       <ContextMenu items={menu}>
-        <h2 className="flex min-h-control items-center font-serif text-xl text-ink-primary">
+        <h2 className="flex min-h-control items-center text-lg font-medium text-ink-primary">
           {menu.length ? <Pressable aria-haspopup="menu" className="-ml-2 max-w-full cursor-default truncate rounded-md px-2 py-px text-left transition-colors duration-fast hover:bg-hover">{words}</Pressable> : words}
         </h2>
       </ContextMenu>
