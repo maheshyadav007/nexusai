@@ -5,6 +5,7 @@
 - **It's called the Front desk** on the screen and in the setup (`front-desk`). The program is still `nexusai-mcp`, the key still `NEXUSAI_MCP_KEY` and `/api/mcp` still its route, so setups pasted before keep working.
 - **Streamable HTTP beside stdio**, at `http://127.0.0.1:19573/mcp` with the key as `Authorization: Bearer`. One set of tools and one door for both: `modules/mcp_server/protocol.py` is the MCP side, `http.py` the HTTP one. Only POST, each request on its own.
 - **A port of its own, 19573** (`[mcp] port`; the person's call, 2026-12-28), the same on every computer. `modules/mcp_server/network.py` listens there while an agent that's on has a key, with only `/mcp` on it. An app on another port than 4100 has it as far from 19573, so the test one on 4101 has 19574. It never moves to another port, since the setups name it. If another program has it, that's waited for (3 seconds) when the app starts, then every agent's row and page say so, and choosing Any machine is refused with the port's number. stdio finds the app by itself.
+- **An agent is told what this is when it connects** (`protocol.py`: title, one line about it, instructions): what it's for, which tool to start with, what may be missing and why, and how to read the answers. Under 2,000 characters, since some agents cut the rest off. Each tool and each input has its own description.
 - **This computer only, unless an agent is set to Any machine** (`network` on the connection, off at first; the person's call, 2026-12-28). It listens on 127.0.0.1, and on every address only while an agent that's on allows it. Each agent still needs its key, one set to this computer is refused from elsewhere, and so is anything a web page sends. It isn't encrypted, which the screen says. Its setup names this computer's address, so it has to be copied again if that changes.
 - **The app's own port has it too** (`/mcp`), for setups copied before 19573. There a caller from another machine is refused, even when the app was started open to the network, and so is a page from another site (Host and Origin are checked, as the MCP specification asks).
 - **The setup can be copied any time**, for either way. The key is kept in the encrypted database for that. One given out before has only its hash, so its setup shows after its next use, or a new key is made.
@@ -32,7 +33,7 @@ Internal agent ──stdio──> nexusai-mcp ──its own key──> NexusAI o
 | Tasks | On |
 | Folders | Read by Posty, all of it |
 | How far back | Everything. Can be 30, 90 or 365 days |
-| Attachment names | Off |
+| Attachments: names, and their text | Off |
 | The connection itself | On |
 
 **Folders** (the person's call, 2026-12-22): any can be shared, and only Read by Posty is at first.
@@ -67,7 +68,8 @@ Rules:
 | `list_folders` | The allowed folders, with counts of what's allowed |
 | `search_mail` | Words, sender, dates; the search the app already has, best match first. `newest_first` gives only what has every word, newest first. Paged |
 | `list_mail` | Newest first in a folder. Paged |
-| `read_thread` | One conversation, newest first, paged back; attachment names only when attachments are on |
+| `read_thread` | One conversation, newest first, paged back; attachment names only when attachments are on, each with its number |
+| `read_attachment` | The text of one attached file, in parts. Only with attachments on, and only if its email may be read, by the same check. Scans and pictures say there's no text: a picture can't be masked. Added 2026-12-28 |
 
 Nothing sends, moves, deletes or marks as read. Lists also carry what NexusAI already worked out about a conversation: its summary, importance and whether it's waiting on the person.
 

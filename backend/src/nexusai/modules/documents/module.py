@@ -541,6 +541,16 @@ def part_text(ctx: Context, message: int, index: int) -> str:
     return found.text
 
 
+def part_read(ctx: Context, message: int, index: int) -> tuple[str, str | None]:
+    """The attachment's text, and why there's none or not all of it."""
+    text = part_text(ctx, message, index)
+    [row] = ctx.bus.db.fetch_all(
+        "SELECT extraction_reason FROM message_parts WHERE message = ? AND part_index = ?",
+        (message, index),
+    )
+    return text, row["extraction_reason"]
+
+
 def _save_part(tx: sqlite3.Connection, message: int, index: int, found: Extraction) -> None:
     tx.execute(
         "UPDATE message_parts SET text = ?, extraction = ?, extraction_reason = ?, reader_version = ?"

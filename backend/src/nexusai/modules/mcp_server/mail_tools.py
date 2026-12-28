@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nexusai.contracts.mail import SearchMail
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import clock, paging, summaries
+from nexusai.modules.documents import module as documents
 from nexusai.modules.mail import scope, store
 from nexusai.modules.mail.scope import Reach
 
@@ -36,6 +37,7 @@ class Answer:
     # For a long text read in parts: where to start, and what the next call must repeat.
     offset: int | None = None
     again: str = ""
+    tool: str = "read_thread"
 
 
 class Args(BaseModel):
@@ -84,6 +86,16 @@ class SearchMailArgs(Args):
 
 class ReadThread(Args):
     thread_id: int = Field(description="The conversation's number, from a list or search.")
+    offset: int = Field(
+        default=0, ge=0, description="Where to start, in characters. The answer gives the next."
+    )
+
+
+class ReadAttachment(Args):
+    file: str = Field(
+        pattern=r"^\d{1,12}:\d{1,12}$",
+        description="The file's number, as read_thread gives it: 12:3 for [file 12:3].",
+    )
     offset: int = Field(
         default=0, ge=0, description="Where to start, in characters. The answer gives the next."
     )
@@ -222,7 +234,8 @@ def read_thread(ctx: Context, within: Reach, asked: ReadThread) -> Answer:
                 shown = ", ".join(people[:PEOPLE_SHOWN]) + (f" and {rest} more" if rest > 0 else "")
                 lines.append(f"{label}: {shown}")
         if email.files:
-            lines.append(f"Attached: {', '.join(email.files)}")
+            named = (f"{file.name} [file {file.message}:{file.part}]" for file in email.files)
+            lines.append(f"Attached: {', '.join(named)}")
         pieces.append("\n".join([*lines, "", email.text]))
     return Answer(
         pieces,
@@ -234,26 +247,67 @@ def read_thread(ctx: Context, within: Reach, asked: ReadThread) -> Answer:
     )
 
 
+def read_attachment(ctx: Context, within: Reach, asked: ReadAttachment) -> Answer:
+    message, part = map(int, asked.file.split(":"))
+    found = scope.file(ctx.bus.db, within, message, part)
+    if found is None:
+        raise Refused(f"There's no file {asked.file}. read_thread gives a conversation's files.")
+    file, thread = found
+    if file.risky:
+        raise Refused("NexusAI doesn't open this kind of file, since it can run something.")
+    text, reason = documents.part_read(ctx, message, part)
+    # Written for the person, whose own AI can also look at pictures. Here there are only words.
+    reason = (reason or "").split(" The AI can")[0]
+    if not text:
+        why = reason or "No text was found in this file."
+        return Answer([f"File: {one_line(file.name)}", f"[Nothing to read: {why}]"], 0)
+    note = f"[Not all of it is here: {reason}]" if reason else ""
+    return Answer(
+        ["\n".join([f"File: {one_line(file.name)}", *([note] if note else [])]), text],
+        1,
+        opened=[thread],
+        separator="\n\n",
+        offset=asked.offset,
+        again=f'file="{asked.file}"',
+        tool="read_attachment",
+    )
+
+
 TOOLS = {
     "list_folders": Tool(
-        "List the mail folders you can read, with how many conversations each has.",
+        "List the person's mail folders you can read, with how many conversations each has. Use it"
+        " to get a folder's exact name for list_mail or search_mail.",
         ListFolders,
         list_folders,
     ),
     "list_mail": Tool(
-        "List conversations, newest first, in one folder or in all the mail. Each line starts with"
-        " the number read_thread takes, and says what NexusAI already worked out about it.",
+        "List the person's email conversations, newest first, in one folder or in all the mail: for"
+        " what's new. To find something, use search_mail. Each line starts with the number"
+        " read_thread takes, and may say it's important, who it's waiting on, and a summary.",
         ListMail,
         list_mail,
     ),
     "search_mail": Tool(
-        "Find conversations by words, sender and dates, best match first or newest first.",
+        "Find the person's email conversations by words, sender, dates or folder. Best match first,"
+        " or newest first for the latest about something. Each line starts with the number"
+        " read_thread takes.",
         SearchMailArgs,
         search_mail,
     ),
     "read_thread": Tool(
-        "Read one conversation's emails, newest first. A long one comes in parts.",
+        "Read the full emails of one conversation, newest first, with who sent them and to whom."
+        " Use it before you answer from a conversation. A long one comes in parts.",
         ReadThread,
         read_thread,
+    ),
+}
+# Offered beside those only with the attachments switch on.
+FILE_TOOLS = {
+    "read_attachment": Tool(
+        "Read the text of a file attached to an email, such as a PDF, Word or Excel file. Its"
+        " number comes from read_thread. A long one comes in parts. Scans and pictures have no"
+        " text to give.",
+        ReadAttachment,
+        read_attachment,
     ),
 }

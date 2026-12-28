@@ -7,6 +7,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Added**
 - An agent that uses NexusAI can connect from another machine. On its page, choose Streamable HTTP, then Any machine, and copy the setup. It still needs its key, and only the Front desk is open to the network. The connection isn't encrypted, so use it only on a network you trust.
 - Other AI apps on this computer can also connect to NexusAI over Streamable HTTP, not only stdio. They get the same tools and the same limits. It has a port of its own, 19573, and if another program is using that, the agent's row and page say so.
+- With Attachments on, an agent that uses NexusAI can also read the text of files attached to the mail it may read. Before, it saw only their names. Scans and pictures aren't given, since the details in them can't be masked.
+- An agent that connects is told what NexusAI's Front desk is for, which tool to start with, and that some mail may not be shared with it.
 
 **Changed**
 - In Integrations, Uses NexusAI is now called Front desk. Agents you already connected keep working.

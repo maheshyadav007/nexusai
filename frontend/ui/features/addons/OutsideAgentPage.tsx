@@ -41,6 +41,7 @@ function said(call: McpCall): { icon: IconName; what: string } {
     case "list_mail": return { icon: "allMail", what: asked.folder ? t("outside.log.list_mail.in", { name: String(asked.folder), count }) : t("outside.log.list_mail", { count }) };
     case "search_mail": return { icon: "search", what: t("outside.log.search_mail", { words: String(asked.query ?? "…"), count }) };
     case "read_thread": return { icon: "allMail", what: call.subject ? t("outside.log.read_thread", { subject: call.subject }) : t("outside.log.read_thread.gone") };
+    case "read_attachment": return { icon: "file", what: call.subject ? t("outside.log.read_attachment", { subject: call.subject }) : t("outside.log.read_attachment.none") };
     case "list_tasks": return { icon: "tasks", what: t(asked.status === "done" ? "outside.log.tasks.done" : "outside.log.tasks.open", { count }) };
     default: return { icon: "agent", what: call.tool };
   }

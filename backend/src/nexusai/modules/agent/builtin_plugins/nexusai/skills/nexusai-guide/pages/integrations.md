@@ -54,7 +54,7 @@ This is the other way round: an agent outside NexusAI, on this computer, reads t
 - Streamable HTTP uses port 19573, on every computer. If another program is using it, the agents' rows and pages say so: close that program, then switch the agent off and on. stdio isn't affected.
 - Add makes one more the same way ("Agent 2") and opens its page. Clicking the name on its page renames it, connected or not.
 - Folders, on its page, lists Read by {{agent.session.name}}, Kept private, Sent, Drafts and More (Archive, Spam, Trash), each with a tick; pointing at one with an arrow opens its folders beside it, as in the sidebar. A ticked folder brings the ones inside it, and a dash means only some are ticked.
-- A connected agent has a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachment names (off at first), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
+- A connected agent has a switch; off stops it at once. Its page has switches for Mail and Tasks, its folders, how far back (30 days, 90 days, a year or everything), attachments (off at first; on, it sees their names and reads their text, but not scans or pictures), and Recent: what it asked for, kept 30 days. Remove, under ⋯, ends its key for good.
 - With Mail off, the folders and dates still decide which tasks it sees.
 - Kept private wins: a conversation in a Kept private folder that isn't shared stays hidden, wherever else it is, and so do its tasks.
 - It also lists tasks, each marked as accepted by the person or only suggested. One that came from mail the agent can't read isn't shown, nor one from a room or one an agent made without a source.

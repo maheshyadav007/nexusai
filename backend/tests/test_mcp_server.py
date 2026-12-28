@@ -105,18 +105,17 @@ class App:
         """Stored as new mail is. Gives its conversation and its Message-ID."""
         self.uid += 1
         name = f"<mail-{self.uid}@work.example>"
-        parsed = parse_message(
-            make_mail(
-                subject=subject,
-                sender=sender,
-                to="me@example.com",
-                body=body,
-                date=format_datetime(datetime.now(UTC) - timedelta(days=days)),
-                message_id=name,
-                in_reply_to=reply_to,
-                attachments=list(files),
-            )
+        raw = make_mail(
+            subject=subject,
+            sender=sender,
+            to="me@example.com",
+            body=body,
+            date=format_datetime(datetime.now(UTC) - timedelta(days=days)),
+            message_id=name,
+            in_reply_to=reply_to,
+            attachments=list(files),
         )
+        parsed = parse_message(raw)
         with self.ctx.bus.db.transaction() as tx:
             stored = store.store_message(
                 tx,
@@ -124,7 +123,7 @@ class App:
                 folder=role.upper(),
                 role=role,
                 uid=self.uid,
-                raw=b"",
+                raw=raw,
                 read=False,
                 flagged=False,
                 parsed=parsed,
@@ -314,6 +313,22 @@ def over_http(app: App, key: str, lines: str | None = None) -> Client:
     [server] = json.loads(lines)["mcpServers"].values()
     http = httpx.AsyncClient(headers=server["headers"], trust_env=False)
     return Client(streamable_http_client(server["url"], http_client=http))
+
+
+async def test_an_agent_is_told_what_this_is_and_how_to_use_it(app: App, tmp_path: Path) -> None:
+    identifier, key = app.connect()
+    app.person("commands", "mcp.update", id=identifier, attachments=True)
+    async with over_http(app, key) as http, agent(tmp_path, key) as stdio:
+        assert http.instructions == stdio.instructions
+        said_first = http.instructions or ""
+        offered = (await http.list_tools()).tools
+        assert http.server_info.title == stdio.server_info.title == "NexusAI Front desk"
+    assert len(said_first) < 2000
+    for tool in offered:
+        assert tool.name in said_first and tool.description
+        assert tool.annotations and tool.annotations.read_only_hint
+        for name, field in tool.input_schema["properties"].items():
+            assert field.get("description"), f"{tool.name} doesn't say what {name} is"
 
 
 async def test_over_http_an_agent_gets_the_same_tools_and_the_same_mail(
@@ -834,6 +849,57 @@ def test_attachments_off_says_nothing_of_them(app: App) -> None:
     assert "Attached: salary-2026.txt" in app.ask(key, "read_thread", thread_id=thread)
     assert f"[{thread}]" in app.ask(key, "search_mail", query=SECRET)
     assert f"[{thread}]" in app.ask(key, "search_mail", query="has:attachment")
+
+
+def test_an_attachment_opens_only_with_its_email_and_the_switch(app: App) -> None:
+    app.folder("HR", reads=False)
+    long = "Budget line.\n" * 2000 + "Ask lee@work.example. The end."
+    files = (
+        ("budget.txt", "text/plain", long.encode()),
+        ("photo.png", "image/png", b"\x89PNG\r\n\x1a\n\0" * 20_000),
+        ("run.exe", "application/octet-stream", b"MZ\0\0"),
+    )
+    thread, _ = app.email("Budget", "Three files.", files=files)
+    pay = ("pay.txt", "text/plain", SECRET.encode())
+    app.email("Pay", "Private.", folder="HR", files=(pay,))
+    app.email("Old", "Long ago.", days=200, files=(pay,))
+    parts = app.ctx.bus.db.fetch_all(
+        "SELECT p.message, p.part_index, p.filename FROM message_parts p"
+        " JOIN messages m ON m.id = p.message ORDER BY p.message, p.part_index"
+    )
+    ids = [f"{row['message']}:{row['part_index']}" for row in parts if row["filename"]]
+    budget, photo, program, private, old = ids
+
+    identifier, key = app.connect(days=90)
+    assert "no tool" in app.ask(key, "read_attachment", file=budget)
+    app.person("commands", "mcp.update", id=identifier, attachments=True)
+    assert f"budget.txt [file {budget}]" in app.ask(key, "read_thread", thread_id=thread)
+    start = app.ask(key, "read_attachment", file=budget)
+    assert "File: budget.txt" in start and "<untrusted" in start and "The end." not in start
+    following = re.search(r'read_attachment with file="([\d:]+)", offset=(\d+)', start)
+    assert following and following[1] == budget
+    rest = app.ask(key, "read_attachment", file=budget, offset=int(following[2]))
+    # Masked, like everything else that goes out.
+    assert "The end." in rest and "lee@work.example" not in rest
+    seen = app.ask(key, "read_attachment", file=photo)
+    assert "Nothing to read: This is a picture." in seen and "The AI can" not in seen
+    assert "doesn't open this kind" in app.ask(key, "read_attachment", file=program)
+
+    # Kept private, too old or not there: all the same answer, with the number asked for.
+    nowhere = app.ask(key, "read_attachment", file="99999:1")
+    for hidden in (private, old, budget.split(":")[0] + ":77"):
+        answer = app.ask(key, "read_attachment", file=hidden)
+        assert answer == nowhere.replace("99999:1", hidden) and "no file" in answer
+    [last, *_] = [
+        call
+        for call in app.person("queries", "mcp.calls")["calls"]
+        if call["tool"] == "read_attachment" and call["results"]
+    ]
+    assert last["opened"] == [thread] and last["subject"] == "Budget"
+    assert "Budget line" not in json.dumps(last)
+
+    app.person("commands", "mcp.update", id=identifier, mail=False)
+    assert "no tool" in app.ask(key, "read_attachment", file=budget)
 
 
 def test_a_search_does_not_correct_a_word_from_hidden_mail(app: App) -> None:

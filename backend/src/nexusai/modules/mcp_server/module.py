@@ -488,18 +488,20 @@ def _outgoing(guard: DataGuard, answer: Answer) -> str:
 
     text = answer.separator.join(masked(piece) for piece in answer.pieces)
     if answer.offset is not None:
-        text = paging.part(text, answer.offset, "read_thread", answer.again)
+        text = paging.part(text, answer.offset, answer.tool, answer.again)
     return untrusted(f"{text}\n{answer.note}" if answer.note else text)
 
 
 def _offered(connection: McpConnection) -> dict[str, Tool]:
     """The tools of the groups switched on. One that's off is no different from none."""
-    return {
+    offered = {
         name: tool
         for group, found in GROUPS.items()
         if getattr(connection, group)
         for name, tool in found.items()
     }
+    files = connection.mail and connection.attachments
+    return offered | (mail_tools.FILE_TOOLS if files else {})
 
 
 def tools(ctx: Context, key: str) -> McpTools:

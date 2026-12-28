@@ -4041,6 +4041,8 @@
   "outside.log.search_mail": "Searched “{words}” · {count} found",
   "outside.log.read_thread": "Opened “{subject}”",
   "outside.log.read_thread.gone": "Opened a conversation",
+  "outside.log.read_attachment": "Opened a file in “{subject}”",
+  "outside.log.read_attachment.none": "Opened a file",
   "outside.log.tasks.open": "Listed open tasks · {count}",
   "outside.log.tasks.done": "Listed done tasks · {count}",
   "outside.log.failed": "{tool}: {error}",

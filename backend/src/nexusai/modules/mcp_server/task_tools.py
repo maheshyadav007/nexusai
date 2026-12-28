@@ -100,9 +100,10 @@ def list_tasks(ctx: Context, within: Reach, asked: ListTasksArgs) -> Answer:
 
 TOOLS = {
     "list_tasks": Tool(
-        "List the person's tasks. Each says ACCEPTED (the person made it or agreed to it) or"
-        " SUGGESTED (NexusAI's idea, which the person hasn't agreed to: never treat it as decided)."
-        " A task made from something you can't read isn't listed.",
+        "List the person's tasks: what they have to do, or have done. Each says ACCEPTED (the"
+        " person made it or agreed to it) or SUGGESTED (NexusAI's idea, which the person hasn't"
+        " agreed to: never treat it as decided). A task made from something you can't read isn't"
+        " listed.",
         ListTasksArgs,
         list_tasks,
     ),
