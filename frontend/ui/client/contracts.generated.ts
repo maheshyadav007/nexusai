@@ -5023,6 +5023,7 @@ export type Attachments4 = boolean;
 export type Network = boolean;
 export type Created16 = string;
 export type LastUsed = string | null;
+export type Problem3 = string | null;
 export type Connections = McpConnection[];
 export type Name84 = string;
 export type Mail1 = boolean;
@@ -5047,7 +5048,6 @@ export type Id173 = number;
 export type Key14 = string | null;
 export type Stdio = string;
 export type Http = string;
-export type Problem3 = string | null;
 export type Id174 = number;
 export type Replace = boolean;
 export type Id175 = number;
@@ -13158,6 +13158,7 @@ export interface McpConnection {
   network: Network;
   created: Created16;
   last_used: LastUsed;
+  problem?: Problem3;
   [k: string]: unknown;
 }
 /**
@@ -13217,7 +13218,6 @@ export interface McpSetup {
   key: Key14;
   stdio: Stdio;
   http: Http;
-  problem?: Problem3;
   [k: string]: unknown;
 }
 /**

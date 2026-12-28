@@ -148,6 +148,7 @@ def _views(ctx: Context) -> list[McpConnection]:
             network=bool(row["network"]),
             created=row["created"],
             last_used=row["last_used"],
+            problem=_problem(ctx, row),
         )
         for row in db.fetch_all(
             "SELECT c.*, (SELECT MAX(time) FROM mcp_calls l WHERE l.connection = c.id) AS last_used"
@@ -219,7 +220,7 @@ def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdde
     try:
         added = _insert(command, _hash(key), ctx, key)
     finally:
-        _follow_network(ctx)
+        _follow(ctx)
     return McpConnectionAdded(connection=_view(ctx, added), key=key, setup=setup(key))
 
 
@@ -243,6 +244,7 @@ def connect_connection(command: ConnectMcpConnection, ctx: Context) -> McpConnec
         ).rowcount:
             raise CommandError("mcp.connected", "This agent is already connected.", 409)
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    _follow(ctx)
     return McpConnectionAdded(connection=_view(ctx, command.id), key=key, setup=setup(key))
 
 
@@ -254,39 +256,53 @@ def get_setup(query: GetMcpSetup, ctx: Context) -> McpSetup:
     return McpSetup(
         key=row["key"],
         stdio=setup(shown),
-        http=http_setup(shown, network.port(ctx), network.address())
-        if connection.network
-        else http_setup(shown, ctx.config.port),
-        problem=_port_taken(ctx)
-        if connection.network and connection.on and not network.is_open()
-        else None,
+        http=http_setup(
+            shown,
+            ctx.config.front_desk_port,
+            network.address() if connection.network else network.THIS_COMPUTER,
+        ),
     )
+
+
+def _problem(ctx: Context, row: sqlite3.Row) -> str | None:
+    if not row["enabled"] or row["key_hash"].startswith(NO_KEY) or network.is_open():
+        return None
+    return _port_taken(ctx)
 
 
 def _port_taken(ctx: Context) -> str:
     return (
-        f"Other machines can't connect: another program uses port {network.port(ctx)}."
-        " Close it, then switch this agent off and on."
+        "Streamable HTTP can't connect: another program uses port"
+        f" {ctx.config.front_desk_port}. Close it, then switch this agent off and on."
     )
 
 
 def _open_to_network(ctx: Context) -> None:
     try:
-        network.open_up(ctx, DOOR)
+        network.open_up(ctx, DOOR, network.ANY_MACHINE)
     except OSError as error:
-        log.warning("front_desk_port_taken", error=str(error))
         raise CommandError("mcp.port_taken", _port_taken(ctx), 409) from error
 
 
-def _follow_network(ctx: Context) -> None:
-    """Open to other machines only while a connection that's on allows them."""
-    if ctx.bus.db.fetch_all("SELECT 1 FROM mcp_connections WHERE network = 1 AND enabled = 1"):
-        try:
-            _open_to_network(ctx)
-        except CommandError:
-            return  # Its setup says so.
-    else:
+def _follow(ctx: Context, wait: float = 0) -> None:
+    """Listens while an agent that's on has a key, to other machines only while one allows it."""
+    [found] = ctx.bus.db.fetch_all(
+        "SELECT MAX(network) AS any FROM mcp_connections WHERE enabled = 1 AND key_hash NOT LIKE ?",
+        (f"{NO_KEY}%",),
+    )
+    if found["any"] is None:
         network.close()
+        return
+    try:
+        host = network.ANY_MACHINE if found["any"] else network.THIS_COMPUTER
+        network.open_up(ctx, DOOR, host, wait)
+    except OSError as error:
+        log.warning("front_desk_port_taken", error=str(error))  # Its agents say so.
+
+
+def _start(ctx: Context) -> None:
+    # An app that's just closing can still have the port.
+    _follow(ctx, wait=3)
 
 
 def _insert(command: AddMcpConnection, key_hash: str, ctx: Context, key: str | None = None) -> int:
@@ -347,7 +363,7 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
     try:
         _change(command, changes, all_read, all_kept, ctx)
     finally:
-        _follow_network(ctx)
+        _follow(ctx)
     return _view(ctx, command.id)
 
 
@@ -380,7 +396,7 @@ def remove_connection(command: RemoveMcpConnection, ctx: Context) -> McpConnecti
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM mcp_connections WHERE id = ?", (command.id,))
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
-    _follow_network(ctx)
+    _follow(ctx)
     return McpConnections(connections=_views(ctx))
 
 
@@ -545,5 +561,5 @@ def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
 
 
 DOOR = Door(connected=connected, tools=tools, call=call)
-mcp_server_module.on_start.append(_follow_network)
+mcp_server_module.on_start.append(_start)
 mcp_server_module.on_stop.append(network.close)

@@ -40,7 +40,7 @@ async function stablePort(attempts = 50) {
 /** The same port every launch keeps browser storage, but only conveniences live there (panel
  * state, recent searches, theme), so a port that's taken or reserved is replaced, not fatal. */
 const persistentFrontendPort = (directory, log) => persistentPort(directory, 'frontend-port', log);
-/** Other agents' Streamable HTTP setups name this one. */
+/** Setups copied before the Front desk had a port of its own name this one. */
 const persistentBackendPort = (directory, log) => persistentPort(directory, 'service-port', log);
 
 async function persistentPort(directory, name, log = () => {}) {
@@ -51,7 +51,7 @@ async function persistentPort(directory, name, log = () => {}) {
   if (Number.isInteger(saved) && saved >= 1024 && saved <= 65535) {
     const refused = await canListen(saved);
     if (!refused) return saved;
-    log(`Saved local port ${saved} can't be used (${refused}); choosing another. ${name === 'frontend-port' ? 'Panel state, recent searches and theme start fresh' : 'Agents set up over HTTP need their setup copied again'}.`);
+    log(`Saved local port ${saved} can't be used (${refused}); choosing another. ${name === 'frontend-port' ? 'Panel state, recent searches and theme start fresh' : 'Agents set up over HTTP before the Front desk had its own port need their setup copied again'}.`);
   } else if (saved !== undefined) {
     log('The saved local port was unreadable; choosing another.');
   }

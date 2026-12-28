@@ -39,7 +39,7 @@ from nexusai.contracts.mail import (
     SetThreadCategory,
     UpdateCategory,
 )
-from nexusai.kernel.config import Config
+from nexusai.kernel.config import Config, load_config
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import app_commands, guard
 from nexusai.modules.mail import accounts, rules, store
@@ -169,7 +169,9 @@ def free_port() -> int:
 @pytest.fixture
 def app(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[App]:
     monkeypatch.setattr(accounts, "current_account", lambda _: "test")
-    secured = replace(config, port=free_port(), require_install_token=True)
+    secured = replace(
+        config, port=free_port(), front_desk_port=free_port(), require_install_token=True
+    )
     made = create_app(secured)
     server = uvicorn.Server(
         uvicorn.Config(made, host="127.0.0.1", port=secured.port, log_config=None)
@@ -308,7 +310,7 @@ async def test_it_says_so_when_the_app_is_not_running(tmp_path: Path) -> None:
 
 
 def over_http(app: App, key: str, lines: str | None = None) -> Client:
-    lines = lines or http_setup(key, app.ctx.config.port)
+    lines = lines or http_setup(key, app.ctx.config.front_desk_port)
     [server] = json.loads(lines)["mcpServers"].values()
     http = httpx.AsyncClient(headers=server["headers"], trust_env=False)
     return Client(streamable_http_client(server["url"], http_client=http))
@@ -377,7 +379,7 @@ async def test_http_refuses_another_machine_even_when_the_app_is_open_to_the_net
 def desk(app: App, path: str = "/mcp", **headers: str) -> httpx.Response:
     """A call from another machine: by this one's own address on the network, not 127.0.0.1."""
     ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
-    url = f"http://{network.address()}:{network.port(app.ctx)}{path}"
+    url = f"http://{network.address()}:{app.ctx.config.front_desk_port}{path}"
     accept = {"accept": "application/json, text/event-stream"}
     return httpx.post(url, json=ask, headers={**accept, **headers}, trust_env=False, timeout=5)
 
@@ -388,14 +390,15 @@ async def test_another_machine_reads_only_through_an_agent_that_allows_it(app: A
     app.email("Your salary", SECRET, folder="HR")
     identifier, key = app.connect()
     _, other = app.connect("Only here")
-    # Nothing listens until one allows it.
-    assert not network.is_open()
+    # Nothing listens to the network until one allows it.
+    assert network.is_open(network.THIS_COMPUTER)
     with pytest.raises(httpx.ConnectError):
         desk(app, authorization=f"Bearer {key}")
 
     app.person("commands", "mcp.update", id=identifier, network=True)
     lines = app.person("queries", "mcp.setup", id=identifier)
-    assert "127.0.0.1" not in lines["http"] and lines["problem"] is None
+    assert "127.0.0.1" not in lines["http"]
+    assert app.person("queries", "mcp.connections")["connections"][-1]["problem"] is None
     async with over_http(app, key, lines["http"]) as there:
         assert "Launch plan" in await said(there, "list_mail")
         assert "Nothing found" in await said(there, "search_mail", query=SECRET)
@@ -411,35 +414,75 @@ async def test_another_machine_reads_only_through_an_agent_that_allows_it(app: A
     for path in ("/", "/api/health", "/api/mcp", "/api/queries/mcp.connections"):
         assert desk(app, path, **good, **{TOKEN_HEADER: app.token}).status_code == 404
 
-    # Off, back to this computer or removed, it closes again.
+    # Off, back to this computer or removed, it's closed to the network again.
     app.person("commands", "mcp.update", id=identifier, on=False)
-    assert not network.is_open()
+    assert network.is_open(network.THIS_COMPUTER)
     app.person("commands", "mcp.update", id=identifier, on=True)
     assert desk(app, **good).status_code == 200
     app.person("commands", "mcp.update", id=identifier, network=False)
-    assert not network.is_open()
+    assert network.is_open(network.THIS_COMPUTER)
     assert "127.0.0.1" in app.person("queries", "mcp.setup", id=identifier)["http"]
     app.person("commands", "mcp.update", id=identifier, network=True)
     app.person("commands", "mcp.remove", id=identifier)
+    assert network.is_open(network.THIS_COMPUTER)
+
+
+def test_the_front_desk_has_a_port_of_its_own(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The same on every computer, and another for an app that runs beside the usual one.
+    monkeypatch.delenv("NEXUSAI_PORT", raising=False)
+    monkeypatch.delenv("NEXUSAI_FRONT_DESK_PORT", raising=False)
+    assert load_config().front_desk_port == 19573
+    monkeypatch.setenv("NEXUSAI_PORT", "4101")
+    assert load_config().front_desk_port == 19574
+    monkeypatch.setenv("NEXUSAI_PORT", "60000")
+    monkeypatch.setenv("NEXUSAI_FRONT_DESK_PORT", "19573")
+    assert load_config().front_desk_port == 19573
+
+    # Open only while an agent that's on has a key.
+    assert not network.is_open()
+    app.person("commands", "mcp.prepare")
+    assert not network.is_open()
+    identifier, key = app.connect()
+    url = json.loads(app.person("queries", "mcp.setup", id=identifier)["http"])["mcpServers"][
+        "front-desk"
+    ]["url"]
+    assert url == f"http://127.0.0.1:{app.ctx.config.front_desk_port}/mcp"
+    ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+    good = {
+        "accept": "application/json, text/event-stream",
+        "authorization": f"Bearer {key}",
+    }
+
+    def status(**headers: str) -> int:
+        return httpx.post(url, json=ask, headers={**good, **headers}, trust_env=False).status_code
+
+    assert status() == 200
+    assert status(authorization="Bearer nxa_wrong") == 401
+    assert status(origin="https://evil.example") == 403
+    # One open to other machines leaves this one reachable from here.
+    other, _ = app.connect("Elsewhere")
+    app.person("commands", "mcp.update", id=other, network=True)
+    assert network.is_open(network.ANY_MACHINE) and status() == 200
+    app.person("commands", "mcp.remove", id=other)
+    app.person("commands", "mcp.update", id=identifier, on=False)
     assert not network.is_open()
 
 
-def test_a_taken_port_is_said_and_changes_nothing(app: App) -> None:
-    identifier, _ = app.connect()
+@pytest.mark.parametrize("host", ["127.0.0.1", "0.0.0.0"])  # noqa: S104
+def test_a_taken_port_is_said_and_changes_nothing(app: App, host: str) -> None:
     with socket.socket() as taken:
-        taken.bind(("0.0.0.0", network.port(app.ctx)))  # noqa: S104
+        taken.bind((host, app.ctx.config.front_desk_port))
         taken.listen()
+        identifier, _ = app.connect()
         body = {"id": identifier, "network": True}
         refused = app.post("/api/commands/mcp.update", body, **{TOKEN_HEADER: app.token})
         assert refused.status_code == 409 and "another program" in refused.json()["message"]
         [now] = app.person("queries", "mcp.connections")["connections"]
         assert not now["network"]
-        # Allowed before, and taken when the app starts: its setup says why.
-        with app.ctx.bus.db.transaction() as tx:
-            tx.execute("UPDATE mcp_connections SET network = 1")
-        assert "port" in app.person("queries", "mcp.setup", id=identifier)["problem"]
-    app.person("commands", "mcp.update", id=identifier, network=True)
-    assert app.person("queries", "mcp.setup", id=identifier)["problem"] is None
+        assert str(app.ctx.config.front_desk_port) in now["problem"]
+    # As it says: off and on again.
+    app.person("commands", "mcp.update", id=identifier, on=False)
+    assert app.person("commands", "mcp.update", id=identifier, on=True)["problem"] is None
 
 
 def test_a_setup_can_be_copied_again_and_one_from_before_heals_when_used(app: App) -> None:

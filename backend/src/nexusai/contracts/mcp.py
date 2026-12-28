@@ -35,6 +35,8 @@ class McpConnection(BaseModel):
     network: bool
     created: str
     last_used: str | None
+    # Why it can't connect, and what to do.
+    problem: str | None = None
 
 
 class McpConnections(BaseModel):
@@ -83,8 +85,6 @@ class McpSetup(BaseModel):
     key: str | None
     stdio: str
     http: str
-    # Why other machines can't connect, though this one lets them.
-    problem: str | None = None
 
 
 class PrepareMcpConnection(BaseModel):

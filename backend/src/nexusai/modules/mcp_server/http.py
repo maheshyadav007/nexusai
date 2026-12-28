@@ -1,5 +1,5 @@
-"""The Front desk over Streamable HTTP (docs/NEXUSAI_MCP_PLAN.md): for this computer beside the
-app's own routes, and for other machines on a server of its own that has nothing else on it.
+"""The Front desk over Streamable HTTP (docs/NEXUSAI_MCP_PLAN.md): on a port of its own, and beside
+the app's own routes for setups copied before it had one.
 
 The tools, limits, masking and log are the same door `nexusai-mcp` goes through. Each request
 stands alone, with its connection's key, so switching one off holds from the next one."""
@@ -30,7 +30,7 @@ THIS_COMPUTER = TransportSecuritySettings(
     allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
 )
 # Other machines come by whatever name or address this one has. `_refusal` stops web pages there.
-ANY_MACHINE = TransportSecuritySettings(enable_dns_rebinding_protection=False)
+ANY_NAME = TransportSecuritySettings(enable_dns_rebinding_protection=False)
 
 
 @dataclass(frozen=True)
@@ -56,11 +56,11 @@ def _here(request: Request) -> bool:
 
 class McpOverHttp:
     def __init__(
-        self, context: Callable[[], Context | None], door: Door, *, network: bool = False
+        self, context: Callable[[], Context | None], door: Door, *, own_port: bool = False
     ) -> None:
         self._context = context
         self._door = door
-        self._network = network
+        self._own_port = own_port
         self._manager: StreamableHTTPSessionManager | None = None
 
     async def _ask[T](self, work: Callable[..., T], request: Any, *asked: Any) -> T:
@@ -85,7 +85,7 @@ class McpOverHttp:
             server(self._tools, self._call),
             json_response=True,
             stateless=True,
-            security_settings=ANY_MACHINE if self._network else THIS_COMPUTER,
+            security_settings=ANY_NAME if self._own_port else THIS_COMPUTER,
             max_request_body_size=MOST_BYTES,
         )
         async with self._manager.run():
@@ -94,10 +94,10 @@ class McpOverHttp:
     async def _refusal(self, request: Request) -> CommandError | None:
         """Before the body is read, so only a key that's accepted gets that far."""
         elsewhere = CommandError("mcp.elsewhere", "This agent is for the same computer only.", 403)
-        # Agents aren't web pages, so on the network anything a browser page sends is refused.
-        if self._network and "origin" in request.headers:
+        # Agents aren't web pages, so on its own port anything a browser page sends is refused.
+        if self._own_port and "origin" in request.headers:
             return CommandError("request.refused", "Web pages can't connect.", 403)
-        if not self._network and not _here(request):
+        if not self._own_port and not _here(request):
             return elsewhere
         ctx = self._context()
         if ctx is None or self._manager is None:
@@ -106,7 +106,7 @@ class McpOverHttp:
             connection = await asyncio.to_thread(self._door.connected, ctx, bearer(request))
         except CommandError as error:
             return error
-        return elsewhere if self._network and not connection.network else None
+        return None if connection.network or _here(request) else elsewhere
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if refused := await self._refusal(Request(scope)):
