@@ -1479,6 +1479,13 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** halves one above the other (the likely reading, since the line it's about is horizontal) or side by side; what a brief longer than its half does; whether the line for a failed attempt goes too.
 **Done when:** the divider stays at the half whatever the brief's length, the line is gone, and the person has approved the look.
 
+## 94. A bigger search window (asked 2026-12-28)
+
+**What:** the window Search opens (`features/search/SearchBox.tsx`, `Palette`) can be bigger.
+**Today:** it's as wide as a small dialog, 480px (`w-dialog` in the `palette` shape of `primitives/Dialog.tsx`).
+**Approach:** a width of its own in the theme, so other dialogs stay as they are, with room for more results and longer lines. Mockup first, as a still picture.
+**Done when:** the person has approved the size, and it still fits a small window.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
