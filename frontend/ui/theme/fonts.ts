@@ -19,10 +19,10 @@ const literata = Literata({ subsets: ["latin"], axes: ["opsz"], variable: "--fon
 const youngSerif = Young_Serif({ subsets: ["latin"], weight: "400", variable: "--font-young-serif", preload: false });
 const onest = Onest({ subsets: ["latin"], variable: "--font-onest", preload: false });
 // The brief's letter fonts (2026-12-05). Cormorant also numbers the brief's lines and signs it.
-const playpenSans = Playpen_Sans({ subsets: ["latin"], weight: ["300", "400"], variable: "--font-playpen-sans", preload: false });
-const kalam = Kalam({ subsets: ["latin"], weight: ["300", "400"], variable: "--font-kalam", preload: false });
-const shantellSans = Shantell_Sans({ subsets: ["latin"], weight: ["300", "400"], variable: "--font-shantell-sans", preload: false });
-const merienda = Merienda({ subsets: ["latin"], weight: ["300", "400"], variable: "--font-merienda", preload: false });
+const playpenSans = Playpen_Sans({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-playpen-sans", preload: false });
+const kalam = Kalam({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-kalam", preload: false });
+const shantellSans = Shantell_Sans({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-shantell-sans", preload: false });
+const merienda = Merienda({ subsets: ["latin"], weight: ["400", "600"], variable: "--font-merienda", preload: false });
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "500", style: "italic", variable: "--font-cormorant", preload: false });
 
 const loaded: Record<FontId, { variable: string }> = {

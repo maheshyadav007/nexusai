@@ -41,10 +41,10 @@ export function useRemembered(id: string, initial: boolean): [boolean, (value: b
 export function Section({ title, count, end, heading, fold, folded = false, mark, compact = false, children }: { title: string; count?: number | undefined; end?: ReactNode; heading?: (title: ReactNode) => ReactNode; fold?: string; folded?: boolean; mark?: ReactNode; compact?: boolean; children: ReactNode }) {
   const [open, setOpen] = useRemembered(fold ?? "", !folded);
   const shown = !fold || open;
-  const number = count === undefined || (fold && open) ? null : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>;
+  const number = count === undefined || (fold && open) ? null : <span className="text-sm font-normal tabular-nums text-ink-muted">{count}</span>;
   const Heading = compact ? "h3" : "h2";
   const name = (
-    <Heading className={`font-serif text-ink-primary ${compact ? "text-lg" : "text-xl"}`}>
+    <Heading className="text-lg font-medium text-ink-primary">
       {fold ? (
         <Pressable aria-expanded={open} onClick={() => setOpen(!open)} className="group/fold relative flex h-control items-center gap-2 rounded-sm">
           {/* In the margin before the name, so every arrow on a page is in one place, whatever the

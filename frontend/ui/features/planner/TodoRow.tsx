@@ -71,7 +71,7 @@ export function TodoRow({ todo, twins = [], under, moment, now, next = false, on
         trailing={
           <span className="flex items-center gap-3">
             <span className="hidden w-field md:flex">{source && pins.length ? <ContextMenu items={pins}>{source}</ContextMenu> : source}</span>
-            <span className={`flex w-guide items-center justify-end gap-2 whitespace-nowrap text-md tabular-nums ${late ? "font-medium text-status-warning" : next ? "font-medium text-time-now" : "text-ink-muted"}`}>
+            <span className={`flex w-guide items-center justify-end gap-2 whitespace-nowrap text-sm tabular-nums ${late ? "font-medium text-status-warning" : next ? "font-medium text-time-now" : "text-ink-muted"}`}>
               {todo.repeats && !done ? <Icon name="repeat" className="h-4 w-4 shrink-0 text-ink-muted" /> : null}
               {word}
             </span>

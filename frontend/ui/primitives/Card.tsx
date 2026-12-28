@@ -5,7 +5,7 @@ export function Card({ title, description, aside, children, bare = false, hideTi
     <section aria-label={hideTitle ? title : undefined} className={bare ? "py-1" : hideTitle ? "group-box group-box-whole" : "group-box"}>
       <header className={hideTitle ? "sr-only" : bare ? "mb-4 flex items-start justify-between gap-4" : "flex items-start justify-between gap-4"}>
         <div>
-          <h2 className={bare ? "text-xl text-ink-primary" : "text-lg font-medium text-ink-primary"}>{title}</h2>
+          <h2 className="text-lg font-medium text-ink-primary">{title}</h2>
           {description ? <p className="mt-1 text-sm text-ink-muted">{description}</p> : null}
         </div>
         {aside}

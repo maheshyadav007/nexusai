@@ -12,9 +12,9 @@ export function Panel({ id, icon, title, count, urgent = false, hint, action, ba
       {headless ? (action ? <div className="flex justify-end">{action}</div> : null) : <header className="flex flex-wrap items-start gap-3">
         <Icon name={icon} className={`mt-1 h-5 w-5 shrink-0 ${urgent ? "text-accent-default" : "text-ink-secondary"}`} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="flex items-center gap-2 text-xl text-ink-primary">
+          <h2 className="flex items-center gap-2 text-lg font-medium text-ink-primary">
             {title}
-            {count ? (urgent ? <AttentionCount value={count} /> : <span className="font-sans text-md tabular-nums text-ink-muted">{count}</span>) : null}
+            {count ? (urgent ? <AttentionCount value={count} /> : <span className="text-sm font-normal tabular-nums text-ink-muted">{count}</span>) : null}
           </h2>
           {hint ? <p className="text-sm text-ink-secondary">{hint}</p> : null}
         </div>

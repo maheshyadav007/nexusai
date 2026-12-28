@@ -28,7 +28,7 @@ function Starters({ onPick }: { onPick: (template: Template) => void }) {
   return (
     <Section title={t("routines.start")} end={<AskAgent context={[]} title={t("schedules.ask.title")} label={t("schedules.ask")} />}>
       <ul className="flex flex-col">
-        {TEMPLATES.map((item) => <ListRow key={item.title} plain testid="routine-starter" title={t(item.title)} trailing={<span className="text-md tabular-nums text-ink-muted">{cadence(item)}</span>} onOpen={() => onPick(item)} />)}
+        {TEMPLATES.map((item) => <ListRow key={item.title} plain testid="routine-starter" title={t(item.title)} trailing={<span className="text-sm tabular-nums text-ink-muted">{cadence(item)}</span>} onOpen={() => onPick(item)} />)}
       </ul>
     </Section>
   );

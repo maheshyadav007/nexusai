@@ -44,6 +44,13 @@ test("MR-4 HTML mail shows safely: no scripts; images load, and can be turned of
   await open(page, await threadId(request, answers.html.subject));
   await expect(page.frameLocator("iframe").first().getByText("Photos from the launch.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Don't load images from this sender" })).toBeVisible();
+  // Text the sender gives no size follows Text size in Appearance, like the rest of the app (2026-12-28).
+  const textSize = () => page.frameLocator("iframe").first().locator("body").evaluate((body) => getComputedStyle(body).fontSize);
+  expect(await textSize()).toBe("13px");
+  await post(request, "/api/commands/settings.update", { text_size: "large" });
+  await page.reload();
+  await expect.poll(textSize).toBe("14px");
+  await post(request, "/api/commands/settings.update", { text_size: "medium" });
   await shot(page, "MR-4");
 });
 

@@ -87,11 +87,11 @@ export function ThroughTheDay({ today }: { today: string }) {
   ];
   return (
     <section aria-label={t("habits.title")} data-testid="through-the-day" className="flex flex-col gap-2">
-      <h2 className="font-serif text-xl text-ink-primary">{t("habits.title")}</h2>
+      <h2 className="text-lg font-medium text-ink-primary">{t("habits.title")}</h2>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         {habits.data.habits.filter((habit) => habit.today).map((habit) => (
           <ContextMenu key={habit.id} items={items(habit)}>
-            <Pressable data-testid="habit" onClick={() => { if (habit.done < habit.of) step.mutate({ id: habit.id }, failed); }} className="-mx-2 flex min-h-header select-none items-center gap-3 rounded-md px-2 text-lg text-ink-primary transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover">
+            <Pressable data-testid="habit" onClick={() => { if (habit.done < habit.of) step.mutate({ id: habit.id }, failed); }} className="-mx-2 flex min-h-header select-none items-center gap-3 rounded-md px-2 text-md text-ink-primary transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover">
               <HabitMark icon={habit.icon} done={habit.done} of={habit.of} />
               {habit.name}
               <span className="text-sm tabular-nums text-ink-muted">{t("habits.count", { done: habit.done, of: habit.of })}</span>

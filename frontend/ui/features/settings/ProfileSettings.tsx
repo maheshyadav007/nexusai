@@ -104,7 +104,7 @@ function TextRow({ label, value, shown, multiline = false, placeholder, onSave, 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col">
-      <h2 className="mb-2 font-serif text-xl text-ink-primary">{title}</h2>
+      <h2 className="mb-2 text-lg font-medium text-ink-primary">{title}</h2>
       {children}
     </section>
   );

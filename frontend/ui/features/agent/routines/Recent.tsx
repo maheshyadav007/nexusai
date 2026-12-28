@@ -21,7 +21,7 @@ const FIRST = 8;
 /** When a run was, in the column every run's time is in. */
 export function RunTime({ time }: { time: string }) {
   const said = useRunTime();
-  return <span className="w-full text-left text-md tabular-nums text-ink-muted">{said(time, t("routines.section.today"))}</span>;
+  return <span className="w-full text-left text-sm tabular-nums text-ink-muted">{said(time, t("routines.section.today"))}</span>;
 }
 
 function RunRow({ run, fresh, again: retry }: { run: RoutineRunRow; fresh: boolean; again: boolean }) {
@@ -41,7 +41,7 @@ function RunRow({ run, fresh, again: retry }: { run: RoutineRunRow; fresh: boole
         lead={<RunTime time={run.time} />}
         title={<span title={run.summary ?? undefined} className="flex min-w-0 items-center gap-3"><StateMark state={runMark(run)} /><span className="truncate">{run.summary || runWord(run)}</span></span>}
         trailing={
-          <span className="flex items-center gap-3 text-md">
+          <span className="flex items-center gap-3 text-sm">
             {/* A run with nothing to say shows its word in its place already. */}
             {word && run.summary ? <span className={bad ? "font-medium text-status-warning" : "text-ink-muted"}>{word}</span> : null}
             {fresh ? <NewMark /> : null}

@@ -427,7 +427,8 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 
 /* Posty's brief, written like a letter (2026-12-05): the font picked in Appearance, straight on the
    page like everything else (no sheet of its own). The numerals are Cormorant italic. */
-.font-letter { font-weight: 300; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
+.font-letter { font-weight: 400; font-family: var(--type-family-letter); font-style: var(--type-letter-style, normal); font-variation-settings: "SOFT" var(--type-letter-soft, 0); }
+.font-letter strong { font-weight: 600; }
 /* The sidebar's room beside the page opens and closes smoothly; put away, the sidebar itself waits
    off the left edge and slides in over the page, under the top bar (on Windows, the caption, as tall). */
 /* Today's row is two rows tall, and its icon goes with it. */
@@ -459,7 +460,7 @@ h1, .font-serif { font-family: var(--type-family-serif); font-variation-settings
 .seal-wax { stop-color: theme(colors.seal.wax); }
 .seal-shade { stop-color: theme(colors.seal.shade); }
 /* What stands beside a line of the letter is as tall as one line of it, so both share a middle. */
-.letter-line { min-height: var(--type-line-letter); }
+.letter-line { min-height: var(--type-line-lg); }
 /* A pen drawn through a finished line, over every row it takes. */
 .pen p { display: inline; background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.2px no-repeat; transition: background-size var(--motion-slow) var(--motion-easing), color var(--motion-slow) var(--motion-easing); }
 .pen[data-done="true"] p { color: theme(colors.ink.muted); background-size: 100% 1.2px; }

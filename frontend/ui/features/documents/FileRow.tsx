@@ -63,14 +63,14 @@ export const FileRow = memo(function FileRow({ row, when, words, items, onOpen, 
             <Checkbox label={t("files.select", { name })} hideLabel checked={ticked} onChange={(checked) => pick.onTick(row, checked, shift.current)} />
           </span>
           <span className="flex items-center gap-3 text-md text-ink-muted">
-            {problem ? <span data-testid="document-status" className="font-medium text-status-warning">{t(problem)}</span> : row.status === "pending" ? <span data-testid="document-status">{t("documents.status.pending")}</span> : null}
+            {problem ? <span data-testid="document-status" className="text-sm font-medium text-status-warning">{t(problem)}</span> : row.status === "pending" ? <span data-testid="document-status" className="text-sm">{t("documents.status.pending")}</span> : null}
             {row.thread_id ? (
               <Pressable aria-label={`${t("files.openMail")}: ${from}`} title={t("files.openMail")} onClick={() => sources.openFull(mailSource(row.thread_id as number))} className="file-from flex min-w-0 items-center gap-2 rounded-sm text-left transition-colors duration-fast hover:text-ink-primary">{source}</Pressable>
             ) : (
               <span className="file-from flex min-w-0 items-center gap-2">{source}</span>
             )}
             <span className="file-type truncate text-sm">{type}</span>
-            <time dateTime={row.date} className="w-guide text-right tabular-nums">{when}</time>
+            <time dateTime={row.date} className="w-guide text-right text-sm tabular-nums">{when}</time>
           </span>
           </>
         }
