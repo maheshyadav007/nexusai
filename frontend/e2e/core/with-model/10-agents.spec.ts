@@ -25,6 +25,8 @@ const company: Record<string, { about: string; lead?: string[]; script: Record<s
   "quote-finder": { about: "Finds quotes.", script: { first: "Looking for the quotes.", wait: 4, result: "Contoso is lowest at 3,85,000, then Northwind.", again: { "Fabrikam too": "Fabrikam asks 4,60,000." } } },
   "terms-reader": { about: "Reads payment terms.", script: { first: "Reading the terms.", wait: 6, result: "Contoso pays in 45 days, Northwind in 30." } },
   "contract-reader": { about: "Reads contracts.", script: { first: "Opening the contract.", wait: 6, result: "The contract ends on 31 March." } },
+  // Still at work whenever it is stopped, however busy the computer is.
+  "archive-reader": { about: "Reads old contracts.", script: { first: "Opening the archive.", wait: 20, result: "Nothing older." } },
   "letter-writer": { about: "Writes letters.", script: { first: "Writing it.", wait: 3, result: "The letter to Contoso is ready." } },
   "price-asker": { about: "Settles prices.", script: { first: "Reading both quotes.", asks: "Fabrikam sent two quotes. Which one counts?", result: "", again: { "The new one": "Then Fabrikam is 4,60,000." } } },
   "date-checker": { about: "Checks dates.", script: { first: "Checking the dates.", wait: 2, result: "All three deliver before Holi." } },
@@ -313,7 +315,7 @@ test("PC-45 a question is answered late, after a reload, while you write in the 
 });
 
 test("PC-45 work you stop says so where it was given, and stays after a reload", async ({ page }) => {
-  await handOut(page, [WORK[1]!]);
+  await handOut(page, [{ to: "@buying:archive-reader", objective: "Read the signed contract" }]);
   await work(page, "Read the signed contract").getByRole("button").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Stop" }).click();
   await expect(work(page, "Read the signed contract")).toHaveAttribute("data-state", "canceled");
