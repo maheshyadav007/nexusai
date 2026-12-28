@@ -5081,8 +5081,11 @@ export type Name87 = string;
 export type Description17 = string;
 export type Tools5 = McpTool[];
 export type Name88 = string;
+export type Mime1 = string;
+export type Data1 = string;
 export type Text47 = string;
 export type IsError = boolean;
+export type Pictures = McpPicture[];
 export type Code = string;
 export type Message7 = string;
 export type TraceId2 = string | null;
@@ -5967,6 +5970,7 @@ export interface Contracts {
   McpTool?: McpTool;
   McpTools?: McpTools;
   CallMcpTool?: CallMcpTool;
+  McpPicture?: McpPicture;
   McpAnswer?: McpAnswer;
   ApiError?: ApiError;
   AppEvent?: AppEvent;
@@ -13334,11 +13338,21 @@ export interface Arguments4 {
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "McpPicture".
+ */
+export interface McpPicture {
+  mime: Mime1;
+  data: Data1;
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "McpAnswer".
  */
 export interface McpAnswer {
   text: Text47;
   is_error?: IsError;
+  pictures?: Pictures;
   [k: string]: unknown;
 }
 /**

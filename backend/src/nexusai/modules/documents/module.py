@@ -388,6 +388,21 @@ def list_documents(query: ListDocuments, ctx: Context) -> DocumentLibrary:
     )
 
 
+def shared(
+    ctx: Context, words: str, mail: tuple[str, tuple[object, ...]] | None
+) -> list[DocumentRow]:
+    """What an agent outside the app is shown: the person's own documents, and the files that came
+    with the messages `mail` selects. Best match first, or newest first without words."""
+    documents = [*_uploads(ctx), *_home_rows(ctx)]
+    if mail is not None:
+        documents += _email_parts(ctx, f"AND m.id IN ({mail[0]})", mail[1], LISTED_KINDS)
+    ranks = _search_keys(ctx, words) if words.strip() else None
+    if ranks is not None:
+        documents = [d for d in documents if d.key in ranks]
+    documents.sort(key=lambda d: ((ranks or {}).get(d.key, 0), d.date), reverse=True)
+    return documents
+
+
 def _own_text(ctx: Context, key: str) -> str:
     """What an uploaded file, or one made in Home, says."""
     kind, identifier = key.split(":")
@@ -643,6 +658,8 @@ def get_document(query: GetDocument, ctx: Context) -> DocumentPreview:
     else:
         _, message, index = query.key.split(":")
         text = part_text(ctx, int(message), int(index))
+        # Read just now, it may say why there is no text or not all of it.
+        document = _find(ctx, query.key)
     return DocumentPreview(document=document, text=text)
 
 

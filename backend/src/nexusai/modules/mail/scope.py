@@ -11,6 +11,7 @@ from mail follows it (`sources`).
 """
 
 import json
+import re
 from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
@@ -145,13 +146,25 @@ class Card:
 
 
 @dataclass(frozen=True)
+class File:
+    message: int
+    part: int
+    name: str
+
+    @property
+    def key(self) -> str:
+        """How documents name it."""
+        return f"m:{self.message}:{self.part}"
+
+
+@dataclass(frozen=True)
 class Email:
     sender: str
     to: list[str]
     cc: list[str]
     date: str
     text: str
-    files: list[str]
+    files: list[File]
 
 
 @dataclass(frozen=True)
@@ -352,7 +365,7 @@ def emails(db: Database, within: Reach, thread: int) -> list[Email]:
             cc=json.loads(row["cc_json"]),
             date=row["date"],
             text="[Encrypted: can't be read]" if row["encrypted"] else row["own_text"],
-            files=file_names(db, row["id"]) if within.attachments else [],
+            files=files(db, row["id"]) if within.attachments else [],
         )
         for row in reversed(once.values())
     ]
@@ -411,20 +424,45 @@ def subjects(db: Database, threads: Collection[int]) -> dict[int, str]:
     return {row["id"]: row["subject"] for row in rows}
 
 
-def file_names(db: Database, message: int) -> list[str]:
+def files(db: Database, message: int) -> list[File]:
     return [
-        row["filename"]
+        File(message, row["part_index"], row["filename"])
         for row in db.fetch_all(
-            "SELECT filename FROM message_parts WHERE message = ?"
+            "SELECT part_index, filename FROM message_parts WHERE message = ?"
             " AND kind IN ('attachment', 'calendar', 'risky') ORDER BY part_index",
             (message,),
         )
     ]
 
 
+def messages(within: Reach) -> tuple[str, tuple[object, ...]] | None:
+    """The emails whose files may be seen, as a query for their ids."""
+    if not (within.attachments and within.opens_mail):
+        return None
+    where, params = within.where()
+    return f"SELECT m.id {FROM} WHERE {where}", tuple(params)  # noqa: S608
+
+
+def file(db: Database, within: Reach, key: str) -> tuple[File, int] | None:
+    """One file and its conversation, if the email it came with may be read."""
+    named = re.fullmatch(r"m:(\d{1,12}):(\d{1,12})", key)
+    if not named:
+        return None
+    message, part = int(named[1]), int(named[2])
+    where, params = within.where()
+    rows = db.fetch_all(
+        f"SELECT m.thread_id {FROM} WHERE {where} AND m.id = ?",  # noqa: S608
+        (*params, message),
+    )
+    if not rows or not within.attachments:
+        return None
+    found = next((file for file in files(db, message) if file.part == part), None)
+    return (found, rows[0]["thread_id"]) if found else None
+
+
 def thread_file_names(db: Database, thread: int) -> list[str]:
     ids = db.fetch_all("SELECT id FROM messages WHERE thread_id = ?", (thread,))
-    return [name for row in ids for name in file_names(db, row["id"]) if name]
+    return [file.name for row in ids for file in files(db, row["id"]) if file.name]
 
 
 def _person(name: str, address: str) -> str:

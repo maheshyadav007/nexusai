@@ -175,6 +175,14 @@ class CallMcpTool(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
+class McpPicture(BaseModel):
+    mime: str
+    # Base64.
+    data: str
+
+
 class McpAnswer(BaseModel):
     text: str
     is_error: bool = False
+    # Pages and pictures the answer shows.
+    pictures: list[McpPicture] = Field(default_factory=list)

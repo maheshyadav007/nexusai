@@ -174,7 +174,7 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   await row.getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Release agent" })).toBeVisible();
   await expect(page.getByTestId("outside-call")).toHaveText([/^Searched “zephyr” · 0 found/, new RegExp(`^Opened “(Re: )?${answers.vendor.subject}”`), /^Listed mail · 1/]);
-  await expect(page.getByRole("switch", { name: "Attachments" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Attachments and documents" })).not.toBeChecked();
   await page.getByRole("button", { name: /^Folders/ }).click();
   // By keyboard: the right arrow opens what's beside a row.
   await picks.getByRole("checkbox", { name: /^Kept private/ }).focus();

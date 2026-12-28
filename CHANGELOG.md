@@ -7,6 +7,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Added**
 - An agent that uses NexusAI can connect from another machine. On its page, choose Streamable HTTP, then Any machine, and copy the setup. It still needs its key, and only the Front desk is open to the network. The connection isn't encrypted, so use it only on a network you trust.
 - Other AI apps on this computer can also connect to NexusAI over Streamable HTTP, not only stdio. They get the same tools and the same limits. It has a port of its own, 19573, and if another program is using that, the agent's row and page say so.
+- An agent that uses NexusAI can find and read files: the ones attached to mail it may read, and your own documents. Scans and pictures are shown to it as they are, so private details in them aren't masked. The switch is on its page, now called Attachments and documents, and starts off. An agent that already had Attachments on can read your documents too.
+- An agent that connects is told what NexusAI's Front desk is for, which tool to start with, and that some mail may not be shared with it.
 
 **Changed**
 - In Integrations, Uses NexusAI is now called Front desk. Agents you already connected keep working.
@@ -17,6 +19,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The time on Today's seal is larger.
 
 **Fixed**
+- A file in old mail that has no text to read now says why the first time it's opened, not only the second.
 - After midnight, the seal on Today no longer puts today's date beside last night's time. Its date and time are both of the brief's last update.
 
 ## 2026-12-27

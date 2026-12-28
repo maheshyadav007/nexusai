@@ -1458,6 +1458,15 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Approach:** run the train memory samples again on the newest code (ask first, it spends allowance); give the benchmark search by meaning; trace the misses nobody has explained. Belongs with 80, 81 and 84.
 **Done when:** the train memory samples pass three times in a row, and nothing was changed because of the test set.
 
+## 92. Posty's own tools for other agents, by group (parked 2026-12-28)
+
+**What:** the Front desk offers Posty's own tools in place of its own, in groups the person switches on for each agent. Its page shows only the groups, each opening to a tick per tool.
+**Why:** the person's aim (2026-12-28): later NexusAI is fully driven over MCP, with the same tools Posty uses.
+**Today:** the Front desk has its own mail and task tools, with folder and date limits. `list_documents` and `read_document` already have Posty's names and inputs, so connected agents won't notice the move.
+**Built, not merged:** branch `claude/front-desk-posty-tools`, only on the Mac, not on GitHub, with Mail and Messenger. `modules/agent/outside.py` runs a tool as a chat would, `GROUPS` in `modules/mcp_server/module.py` names each group's tools, and `docs/NEXUSAI_MCP_PLAN.md` there says how it works. Reading tools come on with their group; those that change or send something start off, and ticking one is the person's yes. Claude Code used it over stdio and HTTP on made-up mail. The picture of its page is `docs/design/front-desk-tools.png` on that branch. Its full tests weren't run, and its migration (`mcp_server_005`) must be numbered again if another came first.
+**Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; Documents, tasks, reminders and matters as further groups.
+**Done when:** another agent does with mail and messenger rooms what Posty can, by the switches on its page, and the old mail and task tools are gone.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

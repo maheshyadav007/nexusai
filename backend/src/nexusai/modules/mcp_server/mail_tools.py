@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nexusai.contracts.mail import SearchMail
 from nexusai.kernel.module import Context
 from nexusai.modules.agent import clock, paging, summaries
+from nexusai.modules.agent.providers import Picture
 from nexusai.modules.mail import scope, store
 from nexusai.modules.mail.scope import Reach
 
@@ -36,6 +37,10 @@ class Answer:
     # For a long text read in parts: where to start, and what the next call must repeat.
     offset: int | None = None
     again: str = ""
+    tool: str = "read_thread"
+    # Said before a text read in parts, and not counted in where a part starts.
+    before: str = ""
+    pictures: list[Picture] = field(default_factory=list)
 
 
 class Args(BaseModel):
@@ -222,7 +227,8 @@ def read_thread(ctx: Context, within: Reach, asked: ReadThread) -> Answer:
                 shown = ", ".join(people[:PEOPLE_SHOWN]) + (f" and {rest} more" if rest > 0 else "")
                 lines.append(f"{label}: {shown}")
         if email.files:
-            lines.append(f"Attached: {', '.join(email.files)}")
+            named = (f"{file.name} [doc:{file.key}]" for file in email.files)
+            lines.append(f"Attached: {', '.join(named)}")
         pieces.append("\n".join([*lines, "", email.text]))
     return Answer(
         pieces,
@@ -236,23 +242,28 @@ def read_thread(ctx: Context, within: Reach, asked: ReadThread) -> Answer:
 
 TOOLS = {
     "list_folders": Tool(
-        "List the mail folders you can read, with how many conversations each has.",
+        "List the person's mail folders you can read, with how many conversations each has. Use it"
+        " to get a folder's exact name for list_mail or search_mail.",
         ListFolders,
         list_folders,
     ),
     "list_mail": Tool(
-        "List conversations, newest first, in one folder or in all the mail. Each line starts with"
-        " the number read_thread takes, and says what NexusAI already worked out about it.",
+        "List the person's email conversations, newest first, in one folder or in all the mail: for"
+        " what's new. To find something, use search_mail. Each line starts with the number"
+        " read_thread takes, and may say it's important, who it's waiting on, and a summary.",
         ListMail,
         list_mail,
     ),
     "search_mail": Tool(
-        "Find conversations by words, sender and dates, best match first or newest first.",
+        "Find the person's email conversations by words, sender, dates or folder. Best match first,"
+        " or newest first for the latest about something. Each line starts with the number"
+        " read_thread takes.",
         SearchMailArgs,
         search_mail,
     ),
     "read_thread": Tool(
-        "Read one conversation's emails, newest first. A long one comes in parts.",
+        "Read the full emails of one conversation, newest first, with who sent them and to whom."
+        " Use it before you answer from a conversation. A long one comes in parts.",
         ReadThread,
         read_thread,
     ),

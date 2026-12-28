@@ -2005,8 +2005,18 @@ def _may_look(ctx: Context, session: str, key: str, judging: bool) -> bool:
 def document_said(
     ctx: Context, key: str, offset: int = 0, pages: list[int] | None = None, *, looks: bool = True
 ) -> tuple[str, list[str]]:
-    """A document as the model is told it, with what it's shown as pictures. Whatever couldn't be
-    read is always said, with why."""
+    """A document as the model is told it, with what it's shown as pictures."""
+    said, text, shown = document_read(ctx, key, offset, pages, looks=looks)
+    if text:
+        said.append(paging.part(text, offset, "read_document", f'key="{key}"'))
+    return "\n".join(said), shown
+
+
+def document_read(
+    ctx: Context, key: str, offset: int = 0, pages: list[int] | None = None, *, looks: bool = True
+) -> tuple[list[str], str, list[str]]:
+    """What to say about a document, its whole text, and what is shown as pictures. Whatever
+    couldn't be read is always said, with why."""
     preview = get_document(GetDocument(key=key), ctx)
     document, text = preview.document, preview.text
     note = ""
@@ -2027,9 +2037,7 @@ def document_said(
             " if the answer may be in it.]"
         )
     # Looking at pages again doesn't need the words again.
-    if text and not pages:
-        said.append(paging.part(text, offset, "read_document", f'key="{key}"'))
-    return "\n".join(said), shown
+    return said, "" if pages else text, shown
 
 
 def _connector_tool(ctx: Context, session: str, tool: connectors.AgentTool) -> StructuredTool:

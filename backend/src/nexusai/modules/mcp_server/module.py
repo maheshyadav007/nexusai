@@ -34,6 +34,7 @@ from nexusai.contracts.mcp import (
     McpConnection,
     McpConnectionAdded,
     McpConnections,
+    McpPicture,
     McpSetup,
     McpTool,
     McpTools,
@@ -48,7 +49,7 @@ from nexusai.modules.agent import paging
 from nexusai.modules.agent.guard import DataGuard, GuardBlocked, load_rules
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, folders, scope
-from nexusai.modules.mcp_server import mail_tools, network, task_tools
+from nexusai.modules.mcp_server import document_tools, mail_tools, network, task_tools
 from nexusai.modules.mcp_server.http import Door
 from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
 from nexusai.modules.mcp_server.setup import http_setup, setup
@@ -488,18 +489,21 @@ def _outgoing(guard: DataGuard, answer: Answer) -> str:
 
     text = answer.separator.join(masked(piece) for piece in answer.pieces)
     if answer.offset is not None:
-        text = paging.part(text, answer.offset, "read_thread", answer.again)
-    return untrusted(f"{text}\n{answer.note}" if answer.note else text)
+        text = paging.part(text, answer.offset, answer.tool, answer.again)
+    whole = [masked(answer.before), text, answer.note]
+    return untrusted("\n".join(part for part in whole if part))
 
 
 def _offered(connection: McpConnection) -> dict[str, Tool]:
     """The tools of the groups switched on. One that's off is no different from none."""
-    return {
+    offered = {
         name: tool
         for group, found in GROUPS.items()
         if getattr(connection, group)
         for name, tool in found.items()
     }
+    files = connection.mail and connection.attachments
+    return offered | (document_tools.TOOLS if files else {})
 
 
 def tools(ctx: Context, key: str) -> McpTools:
@@ -557,7 +561,10 @@ def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
         _record(ctx, connection, asked, error="Something went wrong in NexusAI.")
         return McpAnswer(text="Something went wrong in NexusAI.", is_error=True)
     _record(ctx, connection, asked, results=answer.results, opened=answer.opened)
-    return McpAnswer(text=text)
+    return McpAnswer(
+        text=text,
+        pictures=[McpPicture(mime=shown.mime, data=shown.data) for shown in answer.pictures],
+    )
 
 
 DOOR = Door(connected=connected, tools=tools, call=call)
