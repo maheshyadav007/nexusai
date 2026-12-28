@@ -145,6 +145,8 @@ def test_the_person_asking_posty_and_naming_others_starts_one_run(
         settle()
         assert tags("q1") == ["from_me", "mentions_posty"]
         assert [d["decision"] for d in decisions()] == ["run"]
+        wait(lambda: script.requests, "the model")
+        settle()
         assert len(script.requests) == 1
         # Naming yourself in your own message doesn't tell you about it.
         assert not [n for n in notifications(client) if "mentioned you" in n["title"]]

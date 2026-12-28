@@ -108,7 +108,8 @@ async function prepareResources(resources) {
   await run(uv, ['python', 'install', pins.python, '--no-bin', '--no-registry']);
   const sourcePython = capture(uv, ['python', 'find', '--managed-python', pins.python]);
   const backendTests = ['test_desktop', 'test_home', 'test_agent_sessions', 'test_api', 'test_scheduler_timezone', 'test_email_reliability', 'test_agent_work', 'test_cockpit', 'test_network_trust', 'test_mcp_server'].map(name => `tests/${name}.py`);
-  const pytest = (...options) => run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', '-o', 'faulthandler_timeout=300', ...options, ...backendTests], { cwd: backendRoot });
+  // A test that hangs ends its worker, so the run fails with that test's name instead of running out of time.
+  const pytest = (...options) => run(uv, ['run', '--locked', '--python', sourcePython, 'pytest', '-q', '-o', 'faulthandler_timeout=300', '-o', 'faulthandler_exit_on_timeout=true', ...options, ...backendTests], { cwd: backendRoot });
   await pytest('-n', 'auto', '-m', 'not commands and not speed');
   // While the others run, PowerShell takes up to minutes to start on Windows, so tests that run a command go alone.
   await pytest('-m', 'commands');

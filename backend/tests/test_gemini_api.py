@@ -11,10 +11,12 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.messages import AIMessage, HumanMessage
 
 from nexusai import __version__
 from nexusai.kernel.config import GEMINI_MODELS, Config
-from nexusai.modules.agent import cli_sign_in, gateway, gemini_api
+from nexusai.modules.agent import cli_sign_in, context, gateway, gemini_api
+from nexusai.modules.agent.model import to_messages
 from nexusai.modules.agent.module import current
 from nexusai.modules.agent.providers import (
     Message,
@@ -22,6 +24,7 @@ from nexusai.modules.agent.providers import (
     ModelNotConfigured,
     ModelRateLimited,
     ModelRequest,
+    Picture,
     ReasoningChunk,
     TextChunk,
     ToolCall,
@@ -353,6 +356,61 @@ def test_a_tool_call_and_its_result_go_back_with_its_signature(
         {"functionResponse": {"name": "list_tasks", "response": {"output": "No tasks."}}},
         {"functionResponse": {"name": "list_tasks", "response": {"output": "None."}}},
     ]
+
+
+def _after_a_result(*said: Message, model: str = gemini_api.DEFAULT_MODEL) -> list[dict[str, Any]]:
+    return gemini_api._contents(
+        [
+            Message("user", "What's due?"),
+            Message("assistant", "", tool_calls=[ToolCall("a", "list_tasks", {})]),
+            Message("tool", "No tasks.", tool_call_id="a"),
+            *said,
+        ],
+        model,
+    )
+
+
+def test_what_is_said_after_a_tools_result_goes_inside_it() -> None:
+    """Beside the result, Gemini refused the request as "ending with a model turn", and the chat
+    with it from then on (Mahesh, 2026-12-28)."""
+    contents = _after_a_result(Message("user", "A note."), Message("user", "And tomorrow?"))
+    assert [c["role"] for c in contents] == ["user", "model", "user"]
+    assert contents[-1]["parts"] == [
+        {
+            "functionResponse": {
+                "name": "list_tasks",
+                "response": {"output": "No tasks.\n\nA note.\n\nAnd tomorrow?"},
+            }
+        }
+    ]
+
+
+def test_a_picture_sent_after_a_tools_result_goes_inside_it_too() -> None:
+    sent = Message("user", "This one?", pictures=[Picture("image/png", "AAAA")])
+    shown = {"inlineData": {"mimeType": "image/png", "data": "AAAA"}}
+    [part] = _after_a_result(sent)[-1]["parts"]
+    assert part["functionResponse"]["parts"] == [shown]
+    assert part["functionResponse"]["response"]["output"].endswith("\n\nThis one?")
+    # Gemini 2 takes no pictures inside a result.
+    parts = _after_a_result(sent, model="gemini-2.5-pro")[-1]["parts"]
+    assert parts[1:] == [shown] and "parts" not in parts[0]["functionResponse"]
+
+
+def test_a_chat_stopped_during_a_tool_goes_on() -> None:
+    """The saved chat has a call with no result, then what the person wrote next."""
+    call = {"name": "list_tasks", "args": {}, "id": "a"}
+    saved = [HumanMessage("What's due?"), AIMessage("", tool_calls=[call]), HumanMessage("Go on")]
+    contents = gemini_api._contents(to_messages(context.mend(saved))[0])
+    [part] = contents[-1]["parts"]
+    assert part["functionResponse"]["response"]["output"] == f"{context.UNFINISHED}\n\nGo on"
+
+
+def test_a_request_never_ends_with_the_models_words() -> None:
+    chat = [Message("user", "Hi"), Message("assistant", "Hello."), Message("user", " ")]
+    assert gemini_api._contents(chat)[-1] == {
+        "role": "user",
+        "parts": [{"text": gemini_api.CARRY_ON}],
+    }
 
 
 def test_an_ended_token_is_renewed_once(client: TestClient, google: FakeGoogle) -> None:
