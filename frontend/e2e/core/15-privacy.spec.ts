@@ -138,7 +138,7 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   const other = createServer();
   await new Promise<void>((done) => { other.listen(Number(new URL(far).port), "127.0.0.1", done); });
   await use.click();
-  const taken = "another program uses port";
+  const taken = "is taken by another program. Close it, then switch off and on.";
   await expect(page.getByRole("alert").filter({ hasText: taken })).toBeVisible();
   await page.goto("/addons");
   await expect(page.getByTestId("integration-outside")).toContainText(taken);

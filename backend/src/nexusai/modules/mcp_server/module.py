@@ -272,8 +272,8 @@ def _problem(ctx: Context, row: sqlite3.Row) -> str | None:
 
 def _port_taken(ctx: Context) -> str:
     return (
-        "Streamable HTTP can't connect: another program uses port"
-        f" {ctx.config.front_desk_port}. Close it, then switch this agent off and on."
+        f"HTTP port {ctx.config.front_desk_port} is taken by another program."
+        " Close it, then switch off and on."
     )
 
 
