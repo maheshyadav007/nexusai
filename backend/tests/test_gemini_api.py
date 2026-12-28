@@ -5,6 +5,7 @@
 import json
 from collections.abc import Iterator
 from dataclasses import replace
+from itertools import pairwise
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -39,6 +40,7 @@ from test_agent_work import (
     fake,  # noqa: F401
     script,  # noqa: F401
 )
+from test_chat_engine import chat, new_session, status
 
 TASKS = ToolSpec(
     "list_tasks",
@@ -64,6 +66,7 @@ ANSWER = [
         },
     },
 ]
+ENDS_WITH_MODEL = "Requests ending with a model turn are not supported."
 CALL = [
     {
         "candidates": [
@@ -89,8 +92,34 @@ def sse(replies: list[dict[str, Any]]) -> bytes:
     return "".join(f"data: {json.dumps({'response': r})}\n\n" for r in replies).encode()
 
 
+def refused(body: dict[str, Any]) -> str | None:
+    """What Google's guide says it answers with a 400, from Gemini 3 on."""
+    contents = body["request"]["contents"]
+    if contents[-1]["role"] == "model":
+        return ENDS_WITH_MODEL
+    for asked, turn in pairwise(contents):
+        calls = sum("functionCall" in part for part in asked["parts"])
+        results = ["functionResponse" in part for part in turn["parts"]]
+        if sum(results) != calls:
+            return "The number of function response parts must match the function call parts."
+        if calls and not all(results):
+            return ENDS_WITH_MODEL
+    return None
+
+
+def said(*parts: dict[str, Any]) -> list[dict[str, Any]]:
+    content = {"role": "model", "parts": list(parts)}
+    return [{"candidates": [{"content": content, "finishReason": "STOP"}]}]
+
+
+def use(name: str) -> dict[str, Any]:
+    return {"functionCall": {"name": name, "args": {}}, "thoughtSignature": f"sig-{name}"}
+
+
 class FakeGoogle:
     def __init__(self) -> None:
+        # Replies in order, before the usual one.
+        self.next: list[list[dict[str, Any]]] = []
         self.replies: list[dict[str, Any]] = ANSWER
         self.error: tuple[int, dict[str, Any]] | None = None
         self.requests: list[tuple[str, Any]] = []
@@ -144,8 +173,12 @@ class FakeGoogle:
         if method == "streamGenerateContent":
             if self.error:
                 return httpx.Response(self.error[0], json=self.error[1])
+            why = None if body["model"].startswith("gemini-2") else refused(body)
+            if why:
+                return httpx.Response(400, json={"error": {"code": 400, "message": why}})
+            replies = self.next.pop(0) if self.next else self.replies
             return httpx.Response(
-                200, content=sse(self.replies), headers={"content-type": "text/event-stream"}
+                200, content=sse(replies), headers={"content-type": "text/event-stream"}
             )
         return httpx.Response(404)
 
@@ -403,6 +436,33 @@ def test_a_chat_stopped_during_a_tool_goes_on() -> None:
     contents = gemini_api._contents(to_messages(context.mend(saved))[0])
     [part] = contents[-1]["parts"]
     assert part["functionResponse"]["response"]["output"] == f"{context.UNFINISHED}\n\nGo on"
+
+
+def turns(google: FakeGoogle) -> list[list[dict[str, Any]]]:
+    return [body["request"]["contents"] for body in google.calls("streamGenerateContent")]
+
+
+@pytest.mark.parametrize("last", [{"text": "Two things."}, {"text": "Hm", "thought": True}])
+@pytest.mark.parametrize("together", [False, True])
+def test_many_tool_calls_in_a_row_are_never_refused(
+    client: TestClient, google: FakeGoogle, last: dict[str, Any], together: bool
+) -> None:
+    """After four steps the app adds a note of its own beside the last result, with nobody
+    stopping or steering (Mahesh's Windows PC, "what's waiting on me", 2026-12-28)."""
+    sign_in(client)
+    session = new_session(client)
+    client.post("/api/commands/session.setModel", json={"id": session, "model": "gemini"})
+    steps = [use(n) for n in ("list_tasks", "list_reminders", "search_mail", "list_tasks")]
+    # An answer that is only a thought leaves nothing to send back as the model's.
+    google.next = [*([said(*steps)] if together else map(said, steps)), said(last)]
+    chat(client, session, "What's waiting on me?")
+    assert status(client, session) == "done"
+    noted = turns(google)[-1][-1]["parts"][-1]["functionResponse"]["response"]["output"]
+    assert "A note from the app" in noted
+
+    chat(client, session, "And tomorrow?")
+    assert status(client, session) == "done"
+    assert not any(refused(body) for body in google.calls("streamGenerateContent"))
 
 
 def test_a_request_never_ends_with_the_models_words() -> None:
