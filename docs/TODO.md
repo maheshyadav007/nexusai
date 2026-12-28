@@ -1467,6 +1467,18 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; Documents, tasks, reminders and matters as further groups.
 **Done when:** another agent does with mail and messenger rooms what Posty can, by the switches on its page, and the old mail and task tools are gone.
 
+## 93. Today: two halves, no "last successful brief" line, better dividing lines (asked 2026-12-28)
+
+**What:** three changes to the Today page, for later:
+1. No "Last successful brief. A newer brief is not available yet." line at the top.
+2. The page in two halves, with the divider at the half: the brief in the first, the tasks and Through the day in the second.
+3. Dividing lines, horizontal and vertical, in the tasks part that look more beautiful, perhaps in another modern style.
+**Why:** the person's words: the second half's separator now sits at a random place.
+**Today:** `today/TodayScreen.tsx` shows the line from `prep_freshness`. `letter/TwoDays.tsx` draws the horizontal line (`border-t`) right after the brief, so its place moves with the brief's length, and the vertical one (`day-divider`) between Your day and Posty's day.
+**Approach:** mockup first, as still pictures: the halves, with a short and a long brief, and a few styles for the lines. Build only the one the person picks.
+**Open questions:** halves one above the other (the likely reading, since the line it's about is horizontal) or side by side; what a brief longer than its half does; whether the line for a failed attempt goes too.
+**Done when:** the divider stays at the half whatever the brief's length, the line is gone, and the person has approved the look.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
