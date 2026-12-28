@@ -208,21 +208,25 @@ def test_a_search_also_brings_suggestions_said_to_be_unconfirmed_but_not_setups(
     assert "Falcon bot mail" not in told
 
 
-def test_posty_is_reminded_once_after_many_steps(client: TestClient, script: Script) -> None:
-    looks = [
-        [ToolCall(f"s{n}", "search_mail", {"query": f"falcon {n}"})]
-        for n in range(context.MANY_STEPS + 1)
+@pytest.mark.parametrize("together", [False, True])
+def test_posty_is_reminded_once_after_many_tool_calls(
+    client: TestClient, script: Script, together: bool
+) -> None:
+    """Calls are counted, not steps, so many made at once count too."""
+    calls = [ToolCall(f"s{n}", "search_mail", {"query": f"falcon {n}"}) for n in range(11)]
+    script.replies = [
+        *([calls[:9], calls[9:]] if together else [[c] for c in calls]),
+        [TextChunk("ok")],
     ]
-    script.replies = [*looks, [TextChunk("ok")]]
     session = client.post("/api/commands/session.create", json={}).json()["id"]
     with client.stream("POST", "/api/sessions/chat", json={"id": session, "text": "go"}) as r:
         list(r.iter_lines())
     reminded = [
-        sum("this took several steps" in m.text for m in request.messages)
+        sum("A note from the app" in m.text for m in request.messages)
         for request in script.requests
     ]
-    assert reminded[: context.MANY_STEPS] == [0] * context.MANY_STEPS
-    assert reminded[-2:] == [1, 1]
+    assert context.MANY_CALLS == 10
+    assert reminded == ([0, 0, 1] if together else [0] * 10 + [1, 1])
 
 
 WRITE = found_answer.write

@@ -112,8 +112,8 @@ def said(*parts: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"candidates": [{"content": content, "finishReason": "STOP"}]}]
 
 
-def use(name: str) -> dict[str, Any]:
-    return {"functionCall": {"name": name, "args": {}}, "thoughtSignature": f"sig-{name}"}
+def use(name: str, **args: Any) -> dict[str, Any]:
+    return {"functionCall": {"name": name, "args": args}, "thoughtSignature": f"sig-{name}"}
 
 
 class FakeGoogle:
@@ -447,12 +447,13 @@ def turns(google: FakeGoogle) -> list[list[dict[str, Any]]]:
 def test_many_tool_calls_in_a_row_are_never_refused(
     client: TestClient, google: FakeGoogle, last: dict[str, Any], together: bool
 ) -> None:
-    """After four steps the app adds a note of its own beside the last result, with nobody
+    """After ten calls the app adds a note of its own beside the last result, with nobody
     stopping or steering (Mahesh's Windows PC, "what's waiting on me", 2026-12-28)."""
     sign_in(client)
     session = new_session(client)
     client.post("/api/commands/session.setModel", json={"id": session, "model": "gemini"})
-    steps = [use(n) for n in ("list_tasks", "list_reminders", "search_mail", "list_tasks")]
+    looks = [use("search_mail", query=f"waiting {n}") for n in range(8)]
+    steps = [use("list_tasks"), use("list_reminders"), *looks]
     # An answer that is only a thought leaves nothing to send back as the model's.
     google.next = [*([said(*steps)] if together else map(said, steps)), said(last)]
     chat(client, session, "What's waiting on me?")

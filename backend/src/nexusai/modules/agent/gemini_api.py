@@ -478,7 +478,9 @@ def _contents(messages: list[Message], model: str = DEFAULT_MODEL) -> list[dict[
     What's said right after a tool's result (the next message after a Stop, a steer, the app's own
     notes) goes inside that result, as Google asks. Beside it, Gemini refuses the whole request
     with "Requests ending with a model turn are not supported", though it ends with the user's
-    (2026-12-28).
+    (2026-12-28). Only Google's company services do, this one and Vertex AI, from 3.6 on; the public
+    Gemini API took it from 3.6 Flash, so a free key can't show the error.
+    github.com/google-gemini/gemini-cli/issues/30229 (this service, 3.8 Flash)
     docs.cloud.google.com/gemini/platform/models/guides/gemini-3-5-flash-lite
     """
     names = {call.id: call.name for m in messages for call in m.tool_calls}
