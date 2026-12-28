@@ -463,6 +463,7 @@ def _oauth_reason(response: httpx.Response) -> str:
 # Gemini 3 must get back the signature of each function call it made; kept by call id.
 _signatures: dict[str, str] = {}
 SIGNATURES_KEPT = 2000
+CARRY_ON = "Carry on."
 
 
 def model_of(name: str, default: str | None = None) -> str:
@@ -472,7 +473,14 @@ def model_of(name: str, default: str | None = None) -> str:
 
 def _contents(messages: list[Message], model: str = DEFAULT_MODEL) -> list[dict[str, Any]]:
     """Our conversation as Gemini's: the assistant is `model`, tool results go back as the user's
-    `functionResponse` parts, and turns in a row from one side are joined."""
+    `functionResponse` parts, and turns in a row from one side are joined.
+
+    What's said right after a tool's result (the next message after a Stop, a steer, the app's own
+    notes) goes inside that result, as Google asks. Beside it, Gemini refuses the whole request
+    with "Requests ending with a model turn are not supported", though it ends with the user's
+    (2026-12-28).
+    docs.cloud.google.com/gemini/platform/models/guides/gemini-3-5-flash-lite
+    """
     names = {call.id: call.name for m in messages for call in m.tool_calls}
     contents: list[dict[str, Any]] = []
     for message in messages:
@@ -492,7 +500,7 @@ def _contents(messages: list[Message], model: str = DEFAULT_MODEL) -> list[dict[
         else:
             role = "model" if message.role == "assistant" else "user"
             parts += shown
-            if message.text:
+            if message.text.strip():
                 parts.append({"text": message.text})
             for call in message.tool_calls:
                 parts.append(
@@ -503,10 +511,23 @@ def _contents(messages: list[Message], model: str = DEFAULT_MODEL) -> list[dict[
                 )
         if not parts:
             continue
-        if contents and contents[-1]["role"] == role:
-            contents[-1]["parts"].extend(parts)
+        joined = contents[-1]["parts"] if contents and contents[-1]["role"] == role else None
+        results = [p["functionResponse"] for p in joined or [] if "functionResponse" in p]
+        if results and message.role == "user":
+            if message.text.strip():
+                results[-1]["response"]["output"] += f"\n\n{message.text}"
+            parts = shown
+            if shown and not model.startswith("gemini-2"):
+                results[-1].setdefault("parts", []).extend(shown)
+                parts = []
+        if joined is not None:
+            joined.extend(parts)
         else:
             contents.append({"role": role, "parts": parts})
+    # Nothing we know of leaves the model's own words last (a blank message would), but Gemini
+    # refuses it, and the chat with it.
+    if contents and contents[-1]["role"] == "model":
+        contents.append({"role": "user", "parts": [{"text": CARRY_ON}]})
     return contents
 
 

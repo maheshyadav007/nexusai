@@ -19,6 +19,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The time on Today's seal is larger.
 
 **Fixed**
+- With Gemini, a chat no longer gets stuck on "Requests ending with a model turn are not supported". It happened when something was said right after Posty used a tool, such as your next message after a Stop. Chats already stuck work again with your next message.
 - A file in old mail that has no text to read now says why the first time it's opened, not only the second.
 - After midnight, the seal on Today no longer puts today's date beside last night's time. Its date and time are both of the brief's last update.
 
