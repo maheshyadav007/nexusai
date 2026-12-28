@@ -31,6 +31,8 @@ class McpConnection(BaseModel):
     # None is everything.
     days: DaysBack | None
     attachments: bool
+    # Whether other machines may use it, over HTTP. Off, only this computer.
+    network: bool
     created: str
     last_used: str | None
 
@@ -57,6 +59,7 @@ class AddMcpConnection(BaseModel):
     places: list[Place] = Field(default_factory=list)
     days: DaysBack | None = None
     attachments: bool = False
+    network: bool = False
 
 
 class McpConnectionAdded(BaseModel):
@@ -80,6 +83,8 @@ class McpSetup(BaseModel):
     key: str | None
     stdio: str
     http: str
+    # Why other machines can't connect, though this one lets them.
+    problem: str | None = None
 
 
 class PrepareMcpConnection(BaseModel):
@@ -115,6 +120,7 @@ class UpdateMcpConnection(BaseModel):
     places: list[Place] | None = None
     days: DaysBack | None = None
     attachments: bool | None = None
+    network: bool | None = None
 
 
 class RemoveMcpConnection(BaseModel):

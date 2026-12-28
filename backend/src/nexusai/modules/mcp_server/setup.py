@@ -38,11 +38,11 @@ def setup(key: str) -> str:
     return _lines({**started, "env": {KEY_NAME: key, **found_by}})
 
 
-def http_setup(key: str, port: int) -> str:
+def http_setup(key: str, port: int, host: str = "127.0.0.1") -> str:
     return _lines(
         {
             "type": "http",
-            "url": f"http://127.0.0.1:{port}{HTTP_PATH}",
+            "url": f"http://{host}:{port}{HTTP_PATH}",
             "headers": {"Authorization": f"Bearer {key}"},
         }
     )

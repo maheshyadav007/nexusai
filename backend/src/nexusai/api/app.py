@@ -16,7 +16,6 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import ValidationError
 from starlette.routing import Route
 
-from nexusai.api.mcp_http import McpOverHttp, bearer
 from nexusai.api.security import MCP_PATH, LocalOnlyMiddleware, install_token
 from nexusai.api.sse import sse_stream
 from nexusai.contracts.agent import SessionChat
@@ -60,6 +59,7 @@ from nexusai.modules.mail import outgoing, pst_upload
 from nexusai.modules.mail import store as mail_store
 from nexusai.modules.mail.module import FOLDER_TREE_UPGRADE, KINDS_SORTED, mail_module
 from nexusai.modules.mcp_server import module as mcp_server
+from nexusai.modules.mcp_server.http import MOST_BYTES, McpOverHttp, bearer
 from nexusai.modules.mcp_server.module import mcp_server_module
 from nexusai.modules.mcp_server.setup import HTTP_PATH
 from nexusai.modules.messages.module import messages_module
@@ -105,7 +105,6 @@ BLOCKED_MESSAGES = {
     " Try again, or go on with the version you had.",
 }
 # A tool call from another agent is a few words.
-MOST_MCP_BYTES = 64 * 1024
 
 
 def _error(status: int, code: str, message: str, trace_id: str | None = None) -> JSONResponse:
@@ -704,7 +703,7 @@ def create_app(config: Config | None = None) -> FastAPI:
             body = bytearray()
             async for chunk in request.stream():
                 body += chunk
-                if len(body) > MOST_MCP_BYTES:
+                if len(body) > MOST_BYTES:
                     return _error(413, "request.too_large", "That call is too large.")
             asked = CallMcpTool.model_validate_json(bytes(body))
             answer = await asyncio.to_thread(mcp_server.call, ctx, key, asked)
@@ -715,7 +714,7 @@ def create_app(config: Config | None = None) -> FastAPI:
         return JSONResponse(answer.model_dump(mode="json"))
 
     # The same tools for agents that connect by address. It never opens a stream, so only POST.
-    mcp_over_http = McpOverHttp(bare_context, MOST_MCP_BYTES)
+    mcp_over_http = McpOverHttp(bare_context, mcp_server.DOOR)
     app.router.routes.append(Route(HTTP_PATH, mcp_over_http, methods=["POST"]))
 
     @app.get("/api/logs/stream")

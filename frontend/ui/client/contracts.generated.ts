@@ -5020,6 +5020,7 @@ export type KeptFolders = string[];
 export type Places1 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days4 = (30 | 90 | 365) | null;
 export type Attachments4 = boolean;
+export type Network = boolean;
 export type Created16 = string;
 export type LastUsed = string | null;
 export type Connections = McpConnection[];
@@ -5039,12 +5040,14 @@ export type KeptFolders1 = string[];
 export type Places2 = ("sent" | "archive" | "drafts" | "spam" | "trash")[];
 export type Days5 = (30 | 90 | 365) | null;
 export type Attachments5 = boolean;
+export type Network1 = boolean;
 export type Key13 = string;
 export type Setup = string;
 export type Id173 = number;
 export type Key14 = string | null;
 export type Stdio = string;
 export type Http = string;
+export type Problem3 = string | null;
 export type Id174 = number;
 export type Replace = boolean;
 export type Id175 = number;
@@ -5059,6 +5062,7 @@ export type KeptFolders2 = string[] | null;
 export type Places3 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | null;
 export type Days6 = (30 | 90 | 365) | null;
 export type Attachments6 = boolean | null;
+export type Network2 = boolean | null;
 export type Id176 = number;
 export type Connection = number | null;
 export type Limit10 = number;
@@ -5192,7 +5196,7 @@ export type Parent6 = string | null;
 export type Folders9 = string[];
 export type Files6 = string[];
 export type Drives = string[];
-export type Problem3 = string | null;
+export type Problem4 = string | null;
 export type Path18 = string;
 export type Ok7 = boolean;
 export type Problems1 = string[];
@@ -13151,6 +13155,7 @@ export interface McpConnection {
   places: Places1;
   days: Days4;
   attachments: Attachments4;
+  network: Network;
   created: Created16;
   last_used: LastUsed;
   [k: string]: unknown;
@@ -13183,6 +13188,7 @@ export interface AddMcpConnection {
   places?: Places2;
   days?: Days5;
   attachments?: Attachments5;
+  network?: Network1;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13211,6 +13217,7 @@ export interface McpSetup {
   key: Key14;
   stdio: Stdio;
   http: Http;
+  problem?: Problem3;
   [k: string]: unknown;
 }
 /**
@@ -13249,6 +13256,7 @@ export interface UpdateMcpConnection {
   places?: Places3;
   days?: Days6;
   attachments?: Attachments6;
+  network?: Network2;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13746,7 +13754,7 @@ export interface FolderListing {
   folders: Folders9;
   files?: Files6;
   drives?: Drives;
-  problem?: Problem3;
+  problem?: Problem4;
   [k: string]: unknown;
 }
 /**
