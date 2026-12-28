@@ -5,7 +5,7 @@ const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 const size = z.string().regex(/^\d+(\.\d+)?(px|rem)$/);
 // A size in whole pixels: a fraction lands text and lines between pixels, and they blur or jitter.
 const pixels = z.string().regex(/^\d+px$/, "Whole pixels only, like 13px");
-const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, letter: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
+const typeSizes = z.strictObject({ xs: pixels, sm: pixels, md: pixels, lg: pixels, xl: pixels, title: pixels, display: pixels, hero: pixels });
 // One step of type: each size with its own line, and the line long text is read on.
 const typeStep = z.strictObject({ size: typeSizes, line: typeSizes, reading: pixels });
 const spaceStep = z.record(z.string(), pixels).refine((space) => "heading" in space && "closing" in space && "control" in space && "row" in space && "header" in space, "A theme needs the heading, closing, control, row and header spaces");

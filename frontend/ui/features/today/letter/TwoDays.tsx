@@ -38,13 +38,13 @@ const STANDS: Readonly<Record<Exclude<NonNullable<DayMark["task_state"]>, "open"
 const TONES = { next: "font-medium text-time-now", ahead: "text-ink-muted", past: "text-ink-muted" } as const;
 
 function DayRow({ row }: { row: Row }) {
-  const when = <span className={`shrink-0 whitespace-nowrap text-md tabular-nums ${row.late ? "font-medium text-status-warning" : TONES[row.tone]}`}>{row.at}</span>;
+  const when = <span className={`shrink-0 whitespace-nowrap text-sm tabular-nums ${row.late ? "font-medium text-status-warning" : TONES[row.tone]}`}>{row.at}</span>;
   return (
     <ContextMenu items={row.items ?? []}>
       <li className="-mx-2 rounded-md transition-colors duration-fast hover:bg-hover data-[state=open]:bg-hover" data-testid="day-line" data-tone={row.tone}>
         <div className="flex items-start gap-3 px-2">
         {row.tick ? <span className="flex h-control shrink-0 items-center">{row.tick}</span> : null}
-        <Pressable disabled={!row.onOpen} onClick={row.onOpen} className="flex min-h-control min-w-0 flex-1 items-baseline gap-3 rounded-md py-1 text-left text-lg">
+        <Pressable disabled={!row.onOpen} onClick={row.onOpen} className="flex min-h-control min-w-0 flex-1 items-baseline gap-3 rounded-md py-1 text-left text-md">
           <span className={`min-w-0 flex-1 break-words ${row.tone === "past" ? "text-ink-muted" : "text-ink-primary"}`}>{row.name}</span>
           {row.end ? <span className="shrink-0 text-sm text-ink-muted">{row.end}</span> : null}
           {when}
@@ -60,7 +60,7 @@ function Column({ title, rows, open, onToggle, place, href }: { title: string; r
   return (
     <section aria-label={title} className="flex min-w-0 flex-1 flex-col">
       <h2 className="pb-3 font-serif text-xl text-ink-primary">{title}</h2>
-      {rows.length ? <ul>{first.map((row) => <DayRow key={row.key} row={row} />)}</ul> : <p className="flex h-control items-center text-lg text-ink-muted">{t("today.day.none")}</p>}
+      {rows.length ? <ul>{first.map((row) => <DayRow key={row.key} row={row} />)}</ul> : <p className="flex h-control items-center text-md text-ink-muted">{t("today.day.none")}</p>}
       <div className="-mx-2">
         <Reveal open={open}>
           <div className="px-2">

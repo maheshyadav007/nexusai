@@ -514,7 +514,7 @@ export function TodayScreen() {
   return (
     // No header row here: the greeting is the page's name, and the left bar says Today (2026-12-28).
     <section data-page aria-label={t("nav.today")} className="page-frame">
-      <PageBody><div className="px-5 pb-7 pt-6"><div className="mx-auto flex w-full max-w-page flex-col gap-7">
+      <PageBody><div className="px-6 pb-7 pt-6"><div className="mx-auto flex w-full max-w-page flex-col gap-7">
         {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
         <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
           <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
