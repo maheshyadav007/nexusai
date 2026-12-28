@@ -48,7 +48,8 @@ from nexusai.modules.agent import paging
 from nexusai.modules.agent.guard import DataGuard, GuardBlocked, load_rules
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.mail import accounts, folders, scope
-from nexusai.modules.mcp_server import mail_tools, task_tools
+from nexusai.modules.mcp_server import mail_tools, network, task_tools
+from nexusai.modules.mcp_server.http import Door
 from nexusai.modules.mcp_server.mail_tools import Answer, Refused, Tool
 from nexusai.modules.mcp_server.setup import http_setup, setup
 
@@ -92,6 +93,10 @@ INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept, pl
         ),
         # So a setup can be copied again. The database is encrypted, and the hash still decides.
         Migration("mcp_server_003", "ALTER TABLE mcp_connections ADD COLUMN key TEXT;"),
+        Migration(
+            "mcp_server_004",
+            "ALTER TABLE mcp_connections ADD COLUMN network INTEGER NOT NULL DEFAULT 0;",
+        ),
     ],
 )
 
@@ -140,8 +145,10 @@ def _views(ctx: Context) -> list[McpConnection]:
             places=json.loads(row["places"]),
             days=row["days"],
             attachments=bool(row["attachments"]),
+            network=bool(row["network"]),
             created=row["created"],
             last_used=row["last_used"],
+            problem=_problem(ctx, row),
         )
         for row in db.fetch_all(
             "SELECT c.*, (SELECT MAX(time) FROM mcp_calls l WHERE l.connection = c.id) AS last_used"
@@ -208,9 +215,13 @@ def list_connections(_: ListMcpConnections, ctx: Context) -> McpConnections:
 @mcp_server_module.command("mcp.add")
 def add_connection(command: AddMcpConnection, ctx: Context) -> McpConnectionAdded:
     key = _new_key()
-    return McpConnectionAdded(
-        connection=_view(ctx, _insert(command, _hash(key), ctx, key)), key=key, setup=setup(key)
-    )
+    if command.network:
+        _open_to_network(ctx)
+    try:
+        added = _insert(command, _hash(key), ctx, key)
+    finally:
+        _follow(ctx)
+    return McpConnectionAdded(connection=_view(ctx, added), key=key, setup=setup(key))
 
 
 @mcp_server_module.command("mcp.prepare")
@@ -233,15 +244,65 @@ def connect_connection(command: ConnectMcpConnection, ctx: Context) -> McpConnec
         ).rowcount:
             raise CommandError("mcp.connected", "This agent is already connected.", 409)
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    _follow(ctx)
     return McpConnectionAdded(connection=_view(ctx, command.id), key=key, setup=setup(key))
 
 
 @mcp_server_module.query("mcp.setup")
 def get_setup(query: GetMcpSetup, ctx: Context) -> McpSetup:
-    _view(ctx, query.id)
+    connection = _view(ctx, query.id)
     [row] = ctx.bus.db.fetch_all("SELECT key FROM mcp_connections WHERE id = ?", (query.id,))
     shown = row["key"] or HIDDEN_KEY
-    return McpSetup(key=row["key"], stdio=setup(shown), http=http_setup(shown, ctx.config.port))
+    return McpSetup(
+        key=row["key"],
+        stdio=setup(shown),
+        http=http_setup(
+            shown,
+            ctx.config.front_desk_port,
+            network.address() if connection.network else network.THIS_COMPUTER,
+        ),
+    )
+
+
+def _problem(ctx: Context, row: sqlite3.Row) -> str | None:
+    if not row["enabled"] or row["key_hash"].startswith(NO_KEY) or network.is_open():
+        return None
+    return _port_taken(ctx)
+
+
+def _port_taken(ctx: Context) -> str:
+    return (
+        f"HTTP port {ctx.config.front_desk_port} is taken by another program."
+        " Close it, then switch off and on."
+    )
+
+
+def _open_to_network(ctx: Context) -> None:
+    try:
+        network.open_up(ctx, DOOR, network.ANY_MACHINE)
+    except OSError as error:
+        raise CommandError("mcp.port_taken", _port_taken(ctx), 409) from error
+
+
+def _follow(ctx: Context, wait: float = 0) -> None:
+    """Listens while an agent that's on has a key, to other machines only while one allows it."""
+    [found] = ctx.bus.db.fetch_all(
+        "SELECT MAX(network) AS any FROM mcp_connections WHERE enabled = 1 AND key_hash NOT LIKE ?",
+        (f"{NO_KEY}%",),
+    )
+    if found["any"] is None:
+        network.close()
+        return
+    try:
+        host = network.ANY_MACHINE if found["any"] else network.THIS_COMPUTER
+        network.open_up(ctx, DOOR, host, wait)
+    except OSError as error:
+        log.warning("front_desk_port_taken", error=str(error))  # Its agents say so.
+
+
+def _start(ctx: Context) -> None:
+    # An app that's just closing can still have the port.
+    _follow(ctx, wait=3)
 
 
 def _insert(command: AddMcpConnection, key_hash: str, ctx: Context, key: str | None = None) -> int:
@@ -249,8 +310,8 @@ def _insert(command: AddMcpConnection, key_hash: str, ctx: Context, key: str | N
         identifier = int(
             work.tx.execute(
                 "INSERT INTO mcp_connections (name, key_hash, mail, tasks, all_read, all_kept,"
-                " places, days, attachments, created, key)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " places, days, attachments, created, key, network)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     _name(work.tx, command.name),
                     key_hash,
@@ -263,6 +324,7 @@ def _insert(command: AddMcpConnection, key_hash: str, ctx: Context, key: str | N
                     int(command.attachments),
                     datetime.now(UTC).isoformat(),
                     key,
+                    int(command.network),
                 ),
             ).lastrowid
             or 0
@@ -286,6 +348,7 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
         "mail": command.mail,
         "tasks": command.tasks,
         "attachments": command.attachments,
+        "network": command.network,
         "all_read": all_read,
         "all_kept": all_kept,
     }
@@ -295,6 +358,22 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
     # Here None is a choice: everything.
     if "days" in given:
         changes["days"] = command.days
+    if command.network:
+        _open_to_network(ctx)
+    try:
+        _change(command, changes, all_read, all_kept, ctx)
+    finally:
+        _follow(ctx)
+    return _view(ctx, command.id)
+
+
+def _change(
+    command: UpdateMcpConnection,
+    changes: dict[str, object],
+    all_read: bool | None,
+    all_kept: bool | None,
+    ctx: Context,
+) -> None:
     with ctx.bus.unit_of_work() as work:
         if command.name is not None:
             changes["name"] = _name(work.tx, command.name, command.id)
@@ -308,7 +387,6 @@ def update_connection(command: UpdateMcpConnection, ctx: Context) -> McpConnecti
         if all_kept or command.kept_folders is not None:
             _share(work.tx, command.id, [] if all_kept else command.kept_folders or [], True)
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
-    return _view(ctx, command.id)
 
 
 @mcp_server_module.command("mcp.remove")
@@ -318,6 +396,7 @@ def remove_connection(command: RemoveMcpConnection, ctx: Context) -> McpConnecti
     with ctx.bus.unit_of_work() as work:
         work.tx.execute("DELETE FROM mcp_connections WHERE id = ?", (command.id,))
         work.emit("mcp.changed", {"id": command.id}, source="mcp_server", trace_id=ctx.trace_id)
+    _follow(ctx)
     return McpConnections(connections=_views(ctx))
 
 
@@ -479,3 +558,8 @@ def call(ctx: Context, key: str, asked: CallMcpTool) -> McpAnswer:
         return McpAnswer(text="Something went wrong in NexusAI.", is_error=True)
     _record(ctx, connection, asked, results=answer.results, opened=answer.opened)
     return McpAnswer(text=text)
+
+
+DOOR = Door(connected=connected, tools=tools, call=call)
+mcp_server_module.on_start.append(_start)
+mcp_server_module.on_stop.append(network.close)

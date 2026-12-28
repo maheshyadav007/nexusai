@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { BACKEND } from "../ports";
 import { answers, openCoreHome, post, shot } from "./mailbox";
@@ -117,6 +118,40 @@ test("PV-6 an agent is ready to connect, renamed, narrowed to some folders, swit
   const { url, headers } = await copied();
   const listed = await request.post(url, { headers: { ...headers, accept: "application/json, text/event-stream" }, data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
   expect(await listed.text()).toContain("list_mail");
+  // Any machine: the setup then has this computer's network address, and only the Front desk is there.
+  await page.getByRole("radio", { name: "Any machine" }).click();
+  await expect(page.getByText("Not encrypted")).toBeVisible();
+  await expect(lines).not.toContainText("127.0.0.1");
+  await both(page, "PV-6-any-machine");
+  await page.getByRole("button", { name: "Copy setup" }).click();
+  await expect.poll(async () => (await copied()).url).not.toContain("127.0.0.1");
+  const far = (await copied()).url;
+  const there = await request.post(far, { headers: { ...headers, accept: "application/json, text/event-stream" }, data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} } });
+  expect(await there.text()).toContain("list_mail");
+  expect((await request.get(new URL("/api/health", far).href)).status()).toBe(404);
+  // Its port taken by another program: said on its page and its row, with what to do.
+  const use = page.getByRole("switch", { name: "Use Release agent" });
+  await use.click();
+  await expect(use).not.toBeChecked();
+  // Switched off, it lets go of the port a moment later.
+  await expect.poll(() => request.get(far).then(() => true, () => false)).toBe(false);
+  const other = createServer();
+  await new Promise<void>((done) => { other.listen(Number(new URL(far).port), "127.0.0.1", done); });
+  await use.click();
+  const taken = "is taken by another program. Close it, then switch off and on.";
+  await expect(page.getByRole("alert").filter({ hasText: taken })).toBeVisible();
+  await page.goto("/addons");
+  await expect(page.getByTestId("integration-outside")).toContainText(taken);
+  await both(page, "PV-6-port-taken");
+  await new Promise((done) => { other.close(done); });
+  const again = page.getByTestId("integration-outside").getByRole("switch");
+  await again.click();
+  await expect(again).not.toBeChecked();
+  await again.click();
+  await expect(page.getByTestId("integration-outside")).not.toContainText(taken);
+  await page.getByTestId("integration-outside").getByRole("link").click();
+  await page.getByRole("radio", { name: "This computer only" }).click();
+  await expect(lines).toContainText("127.0.0.1");
   // And from its row.
   await page.goto("/addons");
   await page.getByTestId("integration-outside").getByRole("button", { name: "Copy setup" }).click();

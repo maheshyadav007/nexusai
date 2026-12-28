@@ -41,7 +41,8 @@ export function useOutsideAgents(): Item[] {
     key: `outside-${item.id}`,
     kind: "outside",
     title: item.name,
-    sub: `${reads(item)} · ${used(item)}`,
+    sub: item.problem ?? `${reads(item)} · ${used(item)}`,
+    ...(item.problem ? { dot: "failed" as const } : {}),
     badges: [],
     active: item.on,
     icon: "agent",
@@ -61,7 +62,8 @@ export function AgentSetup({ agent }: { agent: McpConnection }) {
   const toast = useToast();
   const setup = useMcpSetup(agent.id);
   const connect = useConnectMcpConnection();
-  const [way, setWay] = useState<Way>("stdio");
+  const update = useUpdateMcpConnection();
+  const [way, setWay] = useState<Way>(agent.network ? "http" : "stdio");
   const [shown, setShown] = useState(false);
   const failed = (error: Error) => toast({ title: error.message, tone: "danger" });
   if (setup.isError) return <ErrorState title={t("outside.setup.failed")} onRetry={() => void setup.refetch()} />;
@@ -79,10 +81,17 @@ export function AgentSetup({ agent }: { agent: McpConnection }) {
   };
   return (
     <div className="flex flex-col gap-3">
+      {agent.problem ? <p role="alert" className="text-sm text-status-danger">{agent.problem}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented label={t("outside.way")} hideLabel value={way} options={[{ value: "stdio", label: t("outside.way.stdio") }, { value: "http", label: t("outside.way.http") }]} onChange={setWay} />
-        <Button variant={agent.connected ? "secondary" : "primary"} loading={connect.isPending} onClick={() => void copy()}><Icon name="copy" className="h-4 w-4" />{t(lost ? "outside.newKey" : "outside.copy")}</Button>
+        <Button variant={agent.connected ? "secondary" : "primary"} loading={connect.isPending} disabled={update.isPending || setup.isFetching} onClick={() => void copy()}><Icon name="copy" className="h-4 w-4" />{t(lost ? "outside.newKey" : "outside.copy")}</Button>
       </div>
+      {way === "http" ? (
+        <div className="flex flex-col gap-1">
+          <Segmented label={t("outside.from")} value={agent.network ? "any" : "this"} options={[{ value: "this", label: t("outside.from.this") }, { value: "any", label: t("outside.from.any") }]} onChange={(from) => update.mutate({ id: agent.id, network: from === "any" }, { onError: failed })} />
+          {agent.network ? <p className="text-sm text-ink-muted">{t("outside.from.warning")}</p> : null}
+        </div>
+      ) : null}
       {lost ? <p className="text-sm text-ink-muted">{t("outside.lost")}</p> : null}
       <pre aria-label={t("outside.setup")} className="whitespace-pre-wrap break-all rounded-md border border-line-subtle bg-surface-raised p-4 font-mono text-sm text-ink-primary">{key && !shown ? setup.data[way].replace(key, HIDDEN) : setup.data[way]}</pre>
     </div>

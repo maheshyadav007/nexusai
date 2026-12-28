@@ -535,7 +535,7 @@ async function start() {
     origin = `http://127.0.0.1:${frontendPort}`;
     const env = { ...serviceEnv(process.env, app.isPackaged), NEXUSAI_APP_DATA: dataDir, NEXUSAI_HOST: '127.0.0.1',
       TZ: process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone,
-      NEXUSAI_PORT: String(backendPort), NEXUSAI_ALLOWED_ORIGINS: `${origin},${backendUrl}`,
+      NEXUSAI_PORT: String(backendPort), NEXUSAI_FRONT_DESK_PORT: '19573', NEXUSAI_ALLOWED_ORIGINS: `${origin},${backendUrl}`,
       NEXUSAI_ENV_FILE: path.join(dataDir, 'company.env'),
       NEXUSAI_ENV_DEFAULTS_FILE: path.join(resources, 'deployment.env'),
       // The built-in integrations the installer carries, and the node that runs the Browser one.

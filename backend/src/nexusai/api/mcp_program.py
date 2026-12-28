@@ -117,6 +117,7 @@ def _reads(connection: dict[str, Any]) -> str:
             f"{' and '.join(groups) or 'nothing'} from {' + '.join(folders) or 'no folders'}",
             f"last {days} days" if days else "all dates",
             "attachment names" if connection["attachments"] else "no attachments",
+            *(["open to other machines"] if connection["network"] else []),
         ]
     )
 
@@ -149,6 +150,8 @@ def _limits(args: argparse.Namespace) -> dict[str, Any]:
         body["days"] = None if args.days == "all" else int(args.days)
     if args.attachments:
         body["attachments"] = args.attachments == "on"
+    if args.machines:
+        body["network"] = args.machines == "any"
     return body
 
 
@@ -236,6 +239,11 @@ def _parser() -> argparse.ArgumentParser:
         limits.add_argument(f"--{group}", choices=["on", "off"], help=f"let it read {group}")
     limits.add_argument("--days", choices=["30", "90", "365", "all"], help="how far back")
     limits.add_argument("--attachments", choices=["on", "off"], help="show attachment names")
+    limits.add_argument(
+        "--machines",
+        choices=["this", "any"],
+        help="over HTTP, this computer only or any machine (not encrypted: a trusted network only)",
+    )
 
     way = argparse.ArgumentParser(add_help=False)
     way.add_argument("--http", action="store_true", help="for Streamable HTTP instead of stdio")

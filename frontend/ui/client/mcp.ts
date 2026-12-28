@@ -53,7 +53,7 @@ export function useUpdateMcpConnection() {
       client.setQueryData<McpConnections>(CONNECTIONS, (now) => now && { connections: now.connections.map((item) => (item.id === input.id ? ({ ...item, ...input } as typeof item) : item)) });
     },
     onSettled: () => {
-      if (client.isMutating({ mutationKey: CONNECTIONS }) === 1) return client.invalidateQueries({ queryKey: CONNECTIONS });
+      if (client.isMutating({ mutationKey: CONNECTIONS }) === 1) return Promise.all([client.invalidateQueries({ queryKey: CONNECTIONS }), client.invalidateQueries({ queryKey: SETUP })]);
     },
   });
 }

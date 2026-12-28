@@ -173,6 +173,7 @@ class Config:
     backup_interval_hours: int
     max_upload_bytes: int
     log_retention_days: int
+    front_desk_port: int
     mcp_calls_per_minute: int
     network_check_timeout_seconds: float
     chatgpt: ChatGptConfig
@@ -298,9 +299,15 @@ def load_config(home_dir: Path | None = None) -> Config:
     extra_origins = _extra_origins()
     # What's really set wins over the file.
     env = {**_env_file(), **os.environ}
+    port = int(os.environ.get("NEXUSAI_PORT", server["port"]))
     return Config(
         host=os.environ.get("NEXUSAI_HOST", server["host"]),
-        port=int(os.environ.get("NEXUSAI_PORT", server["port"])),
+        port=port,
+        front_desk_port=int(
+            os.environ.get(
+                "NEXUSAI_FRONT_DESK_PORT", raw["mcp"]["port"] + port - int(server["port"])
+            )
+        ),
         allowed_hosts=frozenset(server["allowed_hosts"]) | {_host_of(o) for o in extra_origins},
         allowed_origins=frozenset(server["allowed_origins"]) | extra_origins,
         # Normally None: the user's choice is read from the pointer file at startup.

@@ -224,6 +224,9 @@ retention_days = 30
 
 # Other agents reading through NexusAI's own MCP server (docs/NEXUSAI_MCP_PLAN.md).
 [mcp]
+# The Front desk's own port, the same on every computer so a copied setup keeps working. Uncommon,
+# and below those a system hands out. An app on another port than the usual has it as far from this.
+port = 19573
 # For each connection, so one that loops can't slow the app.
 calls_per_minute = 60
 
