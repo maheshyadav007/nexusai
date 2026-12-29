@@ -1511,6 +1511,22 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** does a to-do leave Your day when it's handed over (suggested: yes, so it's in one place); what a drop does when Posty needs to ask first (suggested: the chat opens, as from the menu); routines, single wake-ups and finished lines (suggested: they can't be dragged, since there's no to-do to take over).
 **Done when:** a to-do dropped on Posty's day is Posty's and shows there, one dropped on Your day is the person's again with its steps kept, both have Undo, and it has a row and a check in the core list.
 
+## 97. Messenger: Posty answers as a reply, and a reply to it wakes Posty without a tag (asked 2026-12-29)
+
+**What:** in a room, Posty's answer is posted as a reply to the message that asked. When the person replies to that answer, Posty carries on without "@posty". It stays silent when the reply is meant for others, such as "somebody check this answer".
+**Why:** the person's words: "if i again reply to it without tag then we can allow posty trigger to work", but "posty should be so intelligent that it should not reply based on the context". They called it tricky.
+**Today** (read in the code 2026-12-29, not tried on the real messenger):
+- **Sending a reply is half there:** `messages_reply` takes `reply_to`, and it goes out as a Matrix reply (`matrix.py`). But it asks for the message's source id, and Posty is only shown numbers ("#42", `store.line`), so nothing makes its answer a reply.
+- **Only a tag wakes it:** the person's own message starting with "@posty" or "posty", or anything in a bot room (`tags.py`, `tags_for`). What a message replies to isn't looked at.
+- **What it can build on:** what Posty sent is known once it comes back (`chat_outbox`, `echoes.py`), and a reply's target is stored (`chat_messages.reply_to`). An open task already finds a colleague's answer that way (`task_runs.py`). A short yes-or-no question to the model is there too (`wait_checks.py`).
+**Approach:**
+1. The app itself makes the answer a reply to the message that started the run, so the model has no id to fill in. If Posty answers another message, it gives its number.
+2. The person's own reply to a message Posty sent is noticed in code. A tag still always works. Someone else's reply never wakes the person's Posty, as now (MG-15).
+3. For a reply without a tag, one short question to the model: "Is this meant for Posty?", with Posty's message and the reply. When it's unsure or the question fails, Posty stays silent, since a tag always works (the coordinator's suggestion, not the person's).
+**Open questions:** does the company messenger show replies and hand back which message was answered (to check first; without it, step 2 can't work); does a reply without a tag follow the room's @posty switch (suggested: yes); does Posty's silence show in the room's chat in NexusAI (suggested: a quiet "Not for Posty" line, so a wrong guess can be seen).
+**Watch for:** Posty sends as the person, so its own reply coming back must never count as one of theirs (75).
+**Done when:** on the fake server, Posty's answer is a reply to the ask; the person's follow-up without a tag starts one run in the same chat; "somebody check this answer", a thank-you, a colleague's reply and Posty's own message coming back start none; and a set of made-up replies measures how often the question is right (ask first before running it on the real model).
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
