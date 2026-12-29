@@ -1486,6 +1486,18 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Approach:** a width of its own in the theme, so other dialogs stay as they are, with room for more results and longer lines. Mockup first, as a still picture.
 **Done when:** the person has approved the size, and it still fits a small window.
 
+## 95. Posty knows its wake-ups and can open the chats they ran in (asked 2026-12-29)
+
+**What:** in a fresh chat, Posty knows which wake-ups it has, and when it needs what one of them did, it can open that chat and read it.
+**Why:** the person's words: "so that posty really knows what's happening".
+**Today** (read in the code 2026-12-29, not tried on a model):
+- **It can see:** wake-ups still to come, running, missed or failed, from every chat: time, purpose, status and the chat's title (`list_wakeups` with `all_chats`, `work_tools.py`). A routine's last five runs with their summaries (`list_routines` with its id). A task and its steps (`read_item`). Chat titles and status (`read_database`, table `agent_sessions`).
+- **It isn't told:** nothing about wake-ups comes with a new chat. `list_wakeups` isn't among the tools Posty starts with (`LEAD_SHOWN`, `tools.py`), so it has to think of looking for it with `find_tools`.
+- **Missing:** a finished wake-up is left out of the all-chats list, though the Routines page has them (`wakeups.finished`). The list gives a chat's title but no id to open. No tool reads another chat's words: `read_chat_steps` reads only its own chat, and `read_database` can't see `agent_turns` or `agent_parts`. What a chat found reaches a new one only if it was saved to memory, a task or a file.
+**Approach:** let `list_wakeups` show the last finished ones too, each with its chat's address; let `read_item` open a chat by that address, giving what was asked and the final answers, not every step; and one short line in a new chat when something is waiting or ran lately. The same reading then serves routine runs and task chats.
+**Open questions:** any past chat, or only those of wake-ups, routines and tasks (any is suggested, since a wake-up runs in an ordinary chat). Room chats hold other people's words: they shouldn't reach past themselves, as now, and what's read from any chat comes back as untrusted data.
+**Done when:** in a new chat, "what did the 9 o'clock check find?" is answered from the chat it ran in, with a link to it; a room's chat can't read the others; and scripted tests cover both.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
