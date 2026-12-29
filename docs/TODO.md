@@ -1535,11 +1535,16 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 - **The daily limit for all agents is still there,** but well hidden: the name at the bottom left › Back office › Usage › Daily limit, under the meters. It works: past it, every model call stops until the next day (`gateway.daily_cap`). It stood at 50,000,000 on 4000 and 4,000,000 on 4001.
 - **The Budgets card is gone** from Posty › Agents › How they think: tokens for a task, for a long task in all, and for a long task a day. Taken out on purpose on 2026-12-14 (`9946a725`), when tasks stopped having a budget of their own.
 - **Left behind by that:** a daily budget for long tasks saved on the card before then still goes on every new long task that names none (`team._insert`), with no screen to see or change it. The saving, the client hooks and the `budgets.*` words are still in the code, unused by any screen.
-- **Never on a screen:** 10,000,000 tokens a day for each agent's background work (`agent_tokens_per_day` in `defaults.toml`).
+- **A second limit no screen shows, and it stops subagents** (the person, 2026-12-29: "the daily limit is off, still subagents were not running and said 10M budget is over"). Each agent's background work may use 10,000,000 tokens a day (`agent_tokens_per_day` in `defaults.toml`, was 0 until `9946a725`). It's apart from the daily limit, so that switch doesn't touch it, and there's no setting or environment variable for it. Read in the code, not reproduced:
+  - Past it: "Posty has used its 10,000,000 tokens for today. Background work waits until tomorrow." (`monitor.over_daily_cap`). A subagent is the same agent, so all of Posty's subagents share Posty's 10,000,000, and Posty's own chats use it up too. Every step counts the whole context again, cached or not.
+  - Only what the person types still goes. Subagents, tasks, routines and wake-ups wait. "Tomorrow" is midnight UTC, 5:30 in the morning in India.
+  - The held run also holds other agents' background work, tried again after 1 to 15 minutes (`triggers.hold_for_model`), though they have tokens left.
+  - The notice for it is off by default (`token_alerts`), and its hint says such alerts are "always on the agent map", but no screen draws them.
 - **Wrong words:** the switch's hint says "Off." while it's on; the message at the limit says "Raise it in Settings"; the guide (`pages/agents.md`) still sends people to the Budgets card, and `pages/settings.md` says the daily limit is off by default, though it starts at 50,000,000.
 **Approach** (a suggestion): keep the daily limit in one place that's easy to reach, let Settings search find it by "token", "budget" and "limit", and link to it from the message at the limit. Remove what's left of the Budgets card, the saved daily budget included, or bring the card back. Put the words right. Mockup first.
-**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no); whether the limit for each agent shows too.
-**Done when:** the person finds the limit without being told where, no saved budget applies unseen, and the app's words and the guide say the right place and state.
+For the limit for each agent: off unless the person sets one, shown beside the daily limit; one agent at its limit holds only itself; the message says where to raise it, and raising it lets the waiting work carry on at once.
+**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no); whether the limit for each agent stays at all (suggested: yes, off by default).
+**Done when:** the person finds both limits without being told where, with the daily limit off and none set for an agent its subagents run past 10,000,000 tokens (a scripted test), no saved budget applies unseen, and the app's words and the guide say the right place and state.
 
 ## To try
 
