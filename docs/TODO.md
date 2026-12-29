@@ -1527,9 +1527,11 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Watch for:** Posty sends as the person, so its own reply coming back must never count as one of theirs (75).
 **Done when:** on the fake server, Posty's answer is a reply to the ask; the person's follow-up without a tag starts one run in the same chat; "somebody check this answer", a thank-you, a colleague's reply and Posty's own message coming back start none; and a set of made-up replies measures how often the question is right (ask first before running it on the real model).
 
-## 98. HIGH PRIORITY, bug: Posty says sending is off, but its message went out (reported 2026-12-29, for later)
+## 98. HIGH PRIORITY, bug: a room has two AI settings that disagree, and Posty says sending is off when its message went out (reported 2026-12-29, for later)
 
-**What:** what Posty is told after using `messages_reply` must match what happened: sent, waiting, or not sent and why.
+**What:** two bugs to fix together:
+1. **One AI setting per room.** Today there are two that don't know about each other: the switches the person sees (On @Posty, On @you) and an older hidden "AI in this room" level. Keep one, which the screen shows and every check uses. The person confirmed this as a bug to fix, high priority (2026-12-29).
+2. **Posty knows what its send did.** What it's told after using `messages_reply` matches what happened: sent, waiting, or not sent and why.
 **Why:** the person had YOLO, tagging Posty, on behalf and the sending option all on. Posty's message went into the room, yet Posty said sending is turned off. The note it got was, in the person's words, "AI is off in group, so work that starts by itself can't read it. The person can switch it on in the room, or ask you there." Seen on the office PC with the company messenger; nothing can be copied out of there.
 **Today** (read in the code 2026-12-29; not recreated, so the cause isn't proven):
 - **Where the note comes from:** `rooms.readable` (`agent/rooms.py`). It's about reading a room, but `messages_reply` (`agent/tools.py`) asks it first and hands the same words back, so Posty takes it for "sending is off".
@@ -1541,9 +1543,9 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 - **Being tagged looks right:** the person's own @posty counts as asked by hand, and a mention's run may use the room it's in. In any other room with AI off, a mention's run gets the note.
 - **The opposite mistake is there too:** `messages_reply` answers "Sent" once the message is in the outbox. If delivery then fails (`matrix.deliver`), that run isn't told.
 - **Sent twice:** retrying the same outbox message is safe in Matrix (its id is the transaction id). A second `messages_reply` call is a new message, so a wrong "not sent" can lead to a second one.
-**Approach:** one answer to "is Posty on in this room", the same for the screen, for starting a run and for reading (`waits.posty_on` is nearly that); one rule for whether a run goes back to the person's ask, which a task's runs follow too; sending and reading a room each with their own reason in words; and the send tool's answer taken from what really happened to the message. Then check the other tools that change something for a "failed" or "not allowed" answer after the change was made.
-**Open questions:** should the AI level stop Posty from sending in a room at all when sending and the room's Posty switches are on (suggested: no, those switches decide)?
-**Done when:** the case is recreated with made-up rooms and the fake model, and tests cover a typed ask, an @posty, a mention, a wake-up and a task's run: each time Posty's answer matches the outbox, and no message goes out twice.
+**Approach:** one setting per room, read in one place by the screen, starting a run, reading, searching, listing rooms and waiting for a message (`waits.posty_on` is nearly that), with the older level gone from every screen and check; one rule for whether a run goes back to the person's ask, which a task's runs follow too; sending and reading a room each with their own reason in words; and the send tool's answer taken from what really happened to the message. Then check the other tools that change something for a "failed" or "not allowed" answer after the change was made.
+**Open questions:** messengers without the newer switches have only the older level: do they get the switches too (suggested: yes, so there's one kind of setting); what a room set by hand to the older level becomes, so nobody's choice is lost; should a room that's off stop Posty from sending there when the person asked for it (suggested: no).
+**Done when:** a room that shows as on is on for every check, and one that shows as off is off for all of them, with a test that goes through each; the case is recreated with made-up rooms and the fake model, and tests cover a typed ask, an @posty, a mention, a wake-up and a task's run: each time Posty's answer matches the outbox, and no message goes out twice.
 
 ## 99. HIGH PRIORITY, bug: the person's own deleted message still shows in Messenger (reported 2026-12-29, for later)
 
