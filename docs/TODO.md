@@ -1527,6 +1527,20 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Watch for:** Posty sends as the person, so its own reply coming back must never count as one of theirs (75).
 **Done when:** on the fake server, Posty's answer is a reply to the ask; the person's follow-up without a tag starts one run in the same chat; "somebody check this answer", a thank-you, a colleague's reply and Posty's own message coming back start none; and a set of made-up replies measures how often the question is right (ask first before running it on the real model).
 
+## 101. The token limits are hard to find, and the budgets card is gone (asked 2026-12-29)
+
+**What:** the person can find and change what the agents may spend, in one place.
+**Why:** the person's words: "Where did the token budget adjustment go? I cannot find it".
+**Today** (read in the code and looked at on 4000 and 4001, 2026-12-29):
+- **The daily limit for all agents is still there,** but well hidden: the name at the bottom left › Back office › Usage › Daily limit, under the meters. It works: past it, every model call stops until the next day (`gateway.daily_cap`). It stood at 50,000,000 on 4000 and 4,000,000 on 4001.
+- **The Budgets card is gone** from Posty › Agents › How they think: tokens for a task, for a long task in all, and for a long task a day. Taken out on purpose on 2026-12-14 (`9946a725`), when tasks stopped having a budget of their own.
+- **Left behind by that:** a daily budget for long tasks saved on the card before then still goes on every new long task that names none (`team._insert`), with no screen to see or change it. The saving, the client hooks and the `budgets.*` words are still in the code, unused by any screen.
+- **Never on a screen:** 10,000,000 tokens a day for each agent's background work (`agent_tokens_per_day` in `defaults.toml`).
+- **Wrong words:** the switch's hint says "Off." while it's on; the message at the limit says "Raise it in Settings"; the guide (`pages/agents.md`) still sends people to the Budgets card, and `pages/settings.md` says the daily limit is off by default, though it starts at 50,000,000.
+**Approach** (a suggestion): keep the daily limit in one place that's easy to reach, let Settings search find it by "token", "budget" and "limit", and link to it from the message at the limit. Remove what's left of the Budgets card, the saved daily budget included, or bring the card back. Put the words right. Mockup first.
+**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no); whether the limit for each agent shows too.
+**Done when:** the person finds the limit without being told where, no saved budget applies unseen, and the app's words and the guide say the right place and state.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
