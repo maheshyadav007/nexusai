@@ -42,7 +42,7 @@ from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.agent.providers import CONTEXT_HELP, Message
-from nexusai.modules.mail import accounts, mentions
+from nexusai.modules.mail import accounts, mentions, quotes
 from nexusai.modules.mail import rules as mail_rules
 from nexusai.modules.mail import store as mail_store
 from nexusai.modules.mail.rules import FILED_BY_RULE, NO_REPLY
@@ -312,16 +312,20 @@ def _thread_text(
         (thread, limit_messages),
     )
     own = signals.own_addresses(ctx)
+    quoted = mail_store.quoted_mail(ctx.bus.db, thread)
+    said = {
+        row["id"]: quotes.joined(row["clean_text"] or "", quoted.get(row["id"])) for row in rows
+    }
     blocks: list[str] = []
     used = 0
     # A reminder that repeats an earlier email word for word is said once: the oldest in full,
     # the rest as a pointer to it.
     first_with: dict[str, int] = {}
     for row in reversed(rows):
-        first_with.setdefault(" ".join(str(row["clean_text"] or "").split()), row["id"])
+        first_with.setdefault(" ".join(said[row["id"]].split()), row["id"])
     for row in rows:
-        body = "[Encrypted: can't be read]" if row["encrypted"] else row["clean_text"]
-        earlier = first_with.get(" ".join(str(row["clean_text"] or "").split()))
+        body = "[Encrypted: can't be read]" if row["encrypted"] else said[row["id"]]
+        earlier = first_with.get(" ".join(said[row["id"]].split()))
         if not row["encrypted"] and body and earlier is not None and earlier != row["id"]:
             body = f"[The same text as message {earlier}]"
         block = f"{_header(ctx, row, own)}\n{body}"

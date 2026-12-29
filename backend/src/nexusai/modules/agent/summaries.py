@@ -10,6 +10,7 @@ from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import clock, gateway, guard, prompts_builder, providers
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.mail import quotes, store
 
 MIGRATION = Migration(
     "agent_summary_sources_001",
@@ -34,9 +35,14 @@ def _sources(ctx: Context, thread: int) -> list[dict[str, Any]]:
         "SELECT MIN(id) id,from_name,from_addr,date,subject,clean_text,encrypted FROM messages WHERE thread_id=? GROUP BY message_id ORDER BY date,id",
         (thread,),
     )
+    quoted = store.quoted_mail(ctx.bus.db, thread)
     sources = []
     for row in rows:
-        body = "[Encrypted: content unavailable]" if row["encrypted"] else row["clean_text"]
+        body = (
+            "[Encrypted: content unavailable]"
+            if row["encrypted"]
+            else quotes.joined(row["clean_text"], quoted.get(row["id"]))
+        )
         text = f"[message {row['id']}] From {row['from_name']} <{row['from_addr']}> on {clock.local(row['date'])}\nSubject: {row['subject']}\n{body}"
         sources.append(
             dict(

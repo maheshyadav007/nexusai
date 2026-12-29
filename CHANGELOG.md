@@ -2,6 +2,15 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2026-12-29
+
+**Fixed**
+- Posty reads all of a forwarded email. Before, it saw only what was typed on top, such as "FYI", and not the mail below it. The same goes for mail quoted in a reply when you were added to the conversation late. Earlier mail the conversation already has still isn't repeated.
+- Sorting and summaries read the forwarded part too, so new mail that only says "FYI" is judged by what it's about.
+- Search finds words inside a forwarded email. Mail you already have is added in the background after the update, which can take a few minutes in a large mailbox.
+- The Front desk reads and finds forwarded mail the same way. If part of a conversation isn't shared with an agent, the quoted mail in it is left out and the agent is told so.
+- When an email is too long for Posty to read in one go, it's told that the rest is missing.
+
 ## 2026-12-28
 
 **Added**

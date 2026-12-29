@@ -91,8 +91,12 @@ def own_text(text: str) -> str:
 
 def clean_text(text: str) -> str:
     """What the agent reads: own text without the signature and legal footer."""
+    return without_footer(own_text(text))
+
+
+def without_footer(text: str) -> str:
     kept: list[str] = []
-    for line in own_text(text).splitlines():
+    for line in text.splitlines():
         stripped = line.strip()
         if any(pattern.match(stripped) for pattern in SIGNATURE_STARTS):
             break

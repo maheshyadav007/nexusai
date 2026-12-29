@@ -11,7 +11,7 @@ from nexusai.contracts.documents import GetDocument
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import citations, matters, paging, pictures, tools, web
-from nexusai.modules.mail import store
+from nexusai.modules.mail import quotes, store
 from nexusai.modules.mail.store import hidden_from_ai
 from nexusai.modules.messages import store as messages
 
@@ -144,8 +144,9 @@ def resolve(ctx: Context, ref: str, limit: int | None = None) -> str:
         if view is None:
             return ""
         most = min(limit or ctx.config.agent.max_thread_chars, ctx.config.agent.max_thread_chars)
+        quoted = quotes.kept((m.id, m.text) for m in view.messages if not m.encrypted)
         said = [
-            f"From {m.from_name} <{m.from_addr}>\n{m.own_text}"
+            f"From {m.from_name} <{m.from_addr}>\n{quotes.joined(m.own_text, quoted.get(m.id))}"
             for m in view.messages[-ctx.config.agent.max_recent_thread_messages :]
         ]
         # The newest are what's usually asked about, so the oldest go first.
