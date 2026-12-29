@@ -1542,9 +1542,24 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
   - The notice for it is off by default (`token_alerts`), and its hint says such alerts are "always on the agent map", but no screen draws them.
 - **Wrong words:** the switch's hint says "Off." while it's on; the message at the limit says "Raise it in Settings"; the guide (`pages/agents.md`) still sends people to the Budgets card, and `pages/settings.md` says the daily limit is off by default, though it starts at 50,000,000.
 **Approach** (a suggestion): keep the daily limit in one place that's easy to reach, let Settings search find it by "token", "budget" and "limit", and link to it from the message at the limit. Remove what's left of the Budgets card, the saved daily budget included, or bring the card back. Put the words right. Mockup first.
-For the limit for each agent: off unless the person sets one, shown beside the daily limit; one agent at its limit holds only itself; the message says where to raise it, and raising it lets the waiting work carry on at once.
-**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no); whether the limit for each agent stays at all (suggested: yes, off by default).
+For the limit for each agent (decided by the person, 2026-12-29): off by default, and shown beside the daily limit. The rest is suggested: one agent at its limit holds only itself; the message says where to raise it, and raising it lets the waiting work carry on at once.
+**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no).
 **Done when:** the person finds both limits without being told where, with the daily limit off and none set for an agent its subagents run past 10,000,000 tokens (a scripted test), no saved budget applies unseen, and the app's words and the guide say the right place and state.
+
+## 102. Clean up dead code and leftovers of earlier versions (asked 2026-12-29, for later)
+
+**What:** find what earlier versions left behind, such as code nothing uses, settings no screen shows and old ways of doing what a newer one does, and take it out.
+**Why:** the person's words: "i think there are lot of dead or prev code still left out to cleanup". It isn't only untidy: some leftovers still act, so the app does things no screen explains.
+**Found so far** (examples from other items, not a full search):
+- **Still acting, with no screen:** the daily budget for long tasks saved on the removed Budgets card, and the limit of 10,000,000 tokens a day for each agent (both in 101).
+- **An older setting beside its newer one:** the room's "AI in this room" level (`ai_level`), next to the On @Posty and On @you switches (98).
+- **No longer used by any screen:** the Budgets card's client hooks (`useBudgetSettings`, `useSaveBudgetSettings`) and words (`budgets.*`), and the old agent map's words (`map.*`) in `en.json`.
+**Approach:** a list first, for the person to look at, in three groups: used by nothing, still acting unseen, and two ways of doing one thing. Then small steps, one area at a time. 98 and 101 fix their own leftovers; this item is for the rest.
+**Watch for:**
+- Check that nothing uses a piece before removing it: screens, the backend, agents' tools and prompts, plugins, the Front desk, the desktop app, scripts, tests, and names put together while running, which a plain search misses.
+- Existing people's data and settings survive. Database migrations stay, since they only go forward. A saved choice moves to the setting that replaces it, and old links and old Homes still open.
+- `archive/` is old work kept on purpose; it isn't part of this.
+**Done when:** the person has seen the list, what they agreed to is gone, every setting that acts can be seen and changed on a screen, a Home from an older version opens with its data and choices kept (a test), and `make check` and the core checks pass.
 
 ## To try
 
