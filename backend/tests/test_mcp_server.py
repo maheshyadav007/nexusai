@@ -10,7 +10,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -28,6 +27,7 @@ from mcp.client.streamable_http import streamable_http_client
 from PIL import Image
 
 from fake_mail import make_mail
+from nexusai.api import mcp_program
 from nexusai.api.app import create_app
 from nexusai.api.security import TOKEN_FILE, TOKEN_HEADER
 from nexusai.contracts.agent import GuardRules
@@ -52,6 +52,7 @@ from nexusai.modules.mcp_server import network
 from nexusai.modules.mcp_server.http import McpOverHttp
 from nexusai.modules.mcp_server.setup import http_setup
 from nexusai.modules.planner import module as planner
+from waiting import SECONDS, wait
 
 PROGRAM = [sys.executable, "-m", "nexusai.api.mcp_program"]
 SECRET = "zanzibar"
@@ -68,7 +69,9 @@ class App:
     first: Any = None
 
     def post(self, path: str, body: Any, **headers: str) -> httpx.Response:
-        return httpx.post(f"{self.url}{path}", json=body, headers=headers, trust_env=False)
+        return httpx.post(
+            f"{self.url}{path}", json=body, headers=headers, trust_env=False, timeout=SECONDS
+        )
 
     def person(self, kind: str, contract: str, /, **body: Any) -> Any:
         answer = self.post(f"/api/{kind}/{contract}", body, **{TOKEN_HEADER: self.token})
@@ -143,14 +146,12 @@ class App:
             content=data,
             headers={TOKEN_HEADER: self.token},
             trust_env=False,
+            timeout=SECONDS,
         )
         assert answer.status_code == 200, answer.text
         # Its text is read in the background.
-        for _ in range(100):
-            if not self.ctx.bus.db.fetch_all("SELECT 1 FROM documents WHERE status = 'pending'"):
-                return
-            time.sleep(0.05)
-        raise AssertionError(f"{name} was never read")
+        pending = "SELECT 1 FROM documents WHERE status = 'pending'"
+        wait(lambda: not self.ctx.bus.db.fetch_all(pending), f"{name} to be read")
 
     def ask(self, key: str, tool: str, /, **arguments: Any) -> str:
         return str(self.call(key, tool, **arguments)["text"])
@@ -197,10 +198,7 @@ def app(config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iter
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
-    deadline = time.monotonic() + 30
-    while not server.started and time.monotonic() < deadline:
-        time.sleep(0.02)
-    assert server.started
+    wait(lambda: server.started, "the app to start")
     ctx = Context(bus=made.state.bus, config=replace(secured, home_dir=config.home), trace_id="t")
     running = App(
         url=f"http://127.0.0.1:{secured.port}",
@@ -416,7 +414,9 @@ def desk(app: App, path: str = "/mcp", **headers: str) -> httpx.Response:
     ask = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
     url = f"http://{network.address()}:{app.ctx.config.front_desk_port}{path}"
     accept = {"accept": "application/json, text/event-stream"}
-    return httpx.post(url, json=ask, headers={**accept, **headers}, trust_env=False, timeout=5)
+    return httpx.post(
+        url, json=ask, headers={**accept, **headers}, trust_env=False, timeout=SECONDS
+    )
 
 
 async def test_another_machine_reads_only_through_an_agent_that_allows_it(app: App) -> None:
@@ -545,60 +545,69 @@ def test_a_setup_can_be_copied_again_and_one_from_before_heals_when_used(app: Ap
 
 
 def test_the_terminal_command_makes_changes_and_removes_a_connection(
-    app: App, tmp_path: Path
+    app: App, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app.folder("Projects")
     app.folder("HR", reads=False)
+    monkeypatch.delenv("NEXUSAI_PORT", raising=False)
 
-    def run(*args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(  # noqa: S603
-            [*PROGRAM, *args],
-            env=environment(tmp_path),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            check=False,
-        )
+    def run(*args: str) -> str:
+        """What it says. Run here, because starting the program can take a slow computer 20 seconds."""
+        said: list[str] = []
+        # Only its own lines: the app runs here too, and prints its log.
+        monkeypatch.setattr(mcp_program, "print", said.append, raising=False)
+        monkeypatch.setattr(sys, "argv", ["nexusai-mcp", *args])
+        try:
+            mcp_program.run()
+        except SystemExit as stopped:
+            return str(stopped.code)
+        return "\n".join(said)
 
-    added = run("add", "Research", "--folder", "projects", "--days", "90")
+    # Once as the real program.
+    added = subprocess.run(  # noqa: S603
+        [*PROGRAM, "add", "Research", "--folder", "projects", "--days", "90"],
+        env=environment(tmp_path),
+        capture_output=True,
+        text=True,
+        timeout=SECONDS,
+        check=False,
+    )
     assert added.returncode == 0, added.stderr
     setup = json.loads(added.stdout[added.stdout.index("{") :])["mcpServers"]["front-desk"]
     key = setup["env"]["NEXUSAI_MCP_KEY"]
     assert app.ask(key, "list_folders")
     # The lines can be had again, for either way in. Nothing else shows the key.
-    assert (
-        run("setup", "research").stdout.strip() == added.stdout[added.stdout.index("{") :].strip()
-    )
-    by_http = json.loads(run("setup", "Research", "--http").stdout)["mcpServers"]["front-desk"]
+    assert run("setup", "research").strip() == added.stdout[added.stdout.index("{") :].strip()
+    by_http = json.loads(run("setup", "Research", "--http"))["mcpServers"]["front-desk"]
     assert by_http["headers"] == {"Authorization": f"Bearer {key}"}
     assert key not in str(app.person("queries", "mcp.connections"))
-    listed = run("list").stdout
+    listed = run("list")
     assert (
         "Research (on): mail and tasks from Projects, last 90 days, no attachments or documents"
         in listed
     )
     assert key not in listed
 
-    assert "already a connection" in run("add", "research").stderr
-    assert "Kept private" in run("add", "Other", "--folder", "HR").stderr
+    assert "already a connection" in run("add", "research")
+    assert "Kept private" in run("add", "Other", "--folder", "HR")
     assert len(app.person("queries", "mcp.connections")["connections"]) == 1
 
     # Only what's given changes.
     changed = run("change", "Research", "--all-folders", "--kept", "HR", "--attachments", "on")
-    assert "open to other machines" in run("change", "Research", "--machines", "any").stdout
-    assert "other machines" not in run("change", "Research", "--machines", "this").stdout
-    assert "from everything the AI reads + HR (Kept private), last 90 days" in changed.stdout
+    assert "open to other machines" in run("change", "Research", "--machines", "any")
+    assert "other machines" not in run("change", "Research", "--machines", "this")
+    assert "from everything the AI reads + HR (Kept private), last 90 days" in changed
     places = ("--place", "sent", "--place", "trash")
     everywhere = run("change", "Research", "--no-folders", "--all-kept", *places, "--tasks", "off")
-    assert "): mail from all of Kept private + Sent + Trash, last 90 days" in everywhere.stdout
+    assert "): mail from all of Kept private + Sent + Trash, last 90 days" in everywhere
     nothing = run("change", "Research", "--no-kept", "--no-places", "--mail", "off")
-    assert "): nothing from no folders" in nothing.stdout
-    assert "(off)" in run("change", "Research", "--switch", "off").stdout
-    assert "list_folders" in run("log", "Research").stdout
-    assert "no longer works" in run("remove", "Research").stdout
-    assert run("list").stdout.startswith("No connections yet")
+    assert "): nothing from no folders" in nothing
+    assert "(off)" in run("change", "Research", "--switch", "off")
+    assert "list_folders" in run("log", "Research")
+    assert "no longer works" in run("remove", "Research")
+    assert run("list").startswith("No connections yet")
     # The log outlives the connection.
-    assert "Research | list_folders" in run("log").stdout
+    assert "Research | list_folders" in run("log")
 
 
 # The keys and the routes

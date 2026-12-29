@@ -5,7 +5,7 @@ import json
 import re
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ from nexusai.modules.agent.providers import (
     ToolCall,
 )
 from nexusai.modules.mail import folders
+from waiting import wait
 
 SOURCE = Path(__file__).parents[1] / "src" / "nexusai"
 SPEAKER = re.compile(r"Your name is (.+?) \(@")
@@ -107,16 +108,6 @@ def post(client: TestClient, name: str, body: dict[str, Any] | None = None) -> A
     response = client.post(f"/api/{kind}/{name}", json=body or {})
     assert response.status_code == 200, response.text
     return response.json()
-
-
-def wait(check: Callable[[], Any], what: str = "condition", seconds: float = 15) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"Timed out waiting for {what}")
 
 
 def chat(client: TestClient, session: str, text: str) -> None:

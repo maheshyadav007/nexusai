@@ -2,7 +2,7 @@ import json
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
 
@@ -16,8 +16,7 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.mail import sync
 from nexusai.modules.mail.imap import DeleteRefused, ImapSession
-
-SECONDS = 8
+from waiting import wait
 
 
 @pytest.fixture
@@ -36,16 +35,6 @@ def client(config: Config) -> Iterator[TestClient]:
         create_app(replace(config, mail=mail)), base_url="http://127.0.0.1:4100"
     ) as test:
         yield test
-
-
-def wait(check: Callable[[], Any], what: str = "condition") -> Any:
-    deadline = time.monotonic() + SECONDS
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"timed out waiting for {what}")
 
 
 def connect(client: TestClient, fake: FakeMail) -> None:

@@ -3,7 +3,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
@@ -25,6 +25,7 @@ from nexusai.modules.agent.providers import (
     Usage,
 )
 from nexusai.modules.agent.ui_stream import UiTranslator
+from waiting import wait
 
 SECRET = "kim.j@samsung.com"
 
@@ -66,16 +67,6 @@ def app_config(config: Config) -> Config:
 def client(app_config: Config, script: Script) -> Iterator[TestClient]:
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as test:
         yield test
-
-
-def wait(check: Callable[[], Any], what: str = "condition", seconds: float = 15) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"timed out waiting for {what}")
 
 
 def new_session(client: TestClient) -> str:

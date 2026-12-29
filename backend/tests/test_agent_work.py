@@ -1,6 +1,6 @@
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -23,6 +23,7 @@ from nexusai.modules.agent.providers import (
     ToolCall,
     Usage,
 )
+from waiting import wait
 
 
 def triage_reply(**fields: Any) -> list[Any]:
@@ -94,16 +95,6 @@ def app_config(config: Config) -> Config:
 def client(app_config: Config, script: Script) -> Iterator[TestClient]:
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as test:
         yield test
-
-
-def wait(check: Callable[[], Any], what: str = "condition", seconds: float = 15) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"timed out waiting for {what}")
 
 
 def settle() -> None:

@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from nexusai.api.desktop import DesktopControl
 from nexusai.kernel.config import load_config
 from nexusai.kernel.database import Database, DatabaseTooNew, Migration
+from waiting import SECONDS
 
 
 def test_scheduling_without_system_timezone_database() -> None:
@@ -47,7 +48,7 @@ if expected := os.environ.get("NEXUSAI_TEST_WINDOWS_ZONE"):
         env=env,
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

@@ -25,6 +25,7 @@ from nexusai.modules.agent import rooms as agent_rooms
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.mail import mentions
 from nexusai.modules.messages import store as messages_store
+from waiting import wait
 
 KNOX, TELEGRAM = "knox-fake", "telegram-fake"
 QUERIES = {
@@ -85,16 +86,6 @@ def post(client: TestClient, name: str, body: dict[str, Any] | None = None) -> A
     response = client.post(f"/api/{kind}/{name}", json=body or {})
     assert response.status_code == 200, response.text
     return response.json()
-
-
-def wait(check: Callable[[], Any], what: str, seconds: float = 15) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"Timed out waiting for {what}")
 
 
 def install(client: TestClient) -> None:

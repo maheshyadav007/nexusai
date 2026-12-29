@@ -22,6 +22,7 @@ from nexusai.modules.connectors.github_commands import COMMANDS, Arg, Command
 from test_agent_work import Script, app_config, client, fake, script, wait  # noqa: F401
 from test_github_integration import company, gh, github_client, github_row, ran  # noqa: F401
 from test_github_sign_in import use_fake
+from waiting import SECONDS
 
 SAMPLE: dict[str, Any] = {
     "repo": "acme/web",
@@ -108,7 +109,7 @@ def test_the_real_gh_accepts_every_tools_flags(command: Command, tmp_path: Path)
         text=True,
         env=env,
         cwd=tmp_path,
-        timeout=30,
+        timeout=SECONDS,
         check=False,
     )
     said = done.stdout + done.stderr

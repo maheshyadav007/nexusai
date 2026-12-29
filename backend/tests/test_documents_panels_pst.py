@@ -15,19 +15,10 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.mail import pst
 from nexusai.modules.mail.extract import extract_text
+from waiting import wait
 
 TESTS = Path(__file__).parent
 SAMPLE = os.environ.get("NEXUSAI_TEST_PST")
-
-
-def wait(check: Callable[[], Any], what: str = "condition", seconds: float = 15) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"timed out waiting for {what}")
 
 
 @pytest.fixture
