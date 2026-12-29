@@ -1,4 +1,4 @@
-# Temporary: shows how two Front desk tests behave on a slowed-down Windows machine. Not for main.
+# Temporary: two Front desk tests on Windows where starting a program is slow. Not for main.
 name: Temporary slow Windows check
 on:
   push:
@@ -12,8 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        busy: [8, 16, 24]
-        test: [terminal_command, files_open_only]
+        include:
+          - {test: files_open_only, delay: 3}
+          - {test: files_open_only, delay: 7}
+          - {test: terminal_command, delay: 10}
+          - {test: terminal_command, delay: 20}
     defaults:
       run:
         shell: pwsh
@@ -25,16 +28,11 @@ jobs:
       - run: |
           pip install -q uv
           uv sync --locked -q
-      - name: Test while ${{ matrix.busy }} busy processes run
+      - name: Test where each program start takes ${{ matrix.delay }}s longer
         run: |
           $py = "$PWD\.venv\Scripts\python.exe"
-          & $py -m nexusai.api.mcp_program --help | Out-Null
-          $busy = @(1..${{ matrix.busy }} | ForEach-Object { Start-Process $py -ArgumentList '-c', '"while True: pass"' -PassThru -WindowStyle Hidden })
-          $times = if ('${{ matrix.test }}' -eq 'files_open_only') { 3 } else { 1 }
-          $failed = 0
-          foreach ($n in 1..$times) {
-            & $py -m pytest -q -n 1 --tb=short -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true --durations=3 tests/test_mcp_server.py -k "${{ matrix.test }}"
-            if ($LASTEXITCODE) { $failed = 1 }
-          }
-          $busy | Stop-Process -Force
-          exit $failed
+          # Only the programs the app and the tests start, as a security scan would hold them.
+          'import sys, time; any(m in sys.orig_argv for m in ("nexusai.api.mcp_program", "nexusai.modules.mail.extract_worker")) and time.sleep(${{ matrix.delay }})' | Set-Content .venv\Lib\site-packages\slow_start.pth
+          "terminal program start: {0:n1}s" -f (Measure-Command { & $py -m nexusai.api.mcp_program --help }).TotalSeconds
+          & $py -m pytest -q -n 1 --tb=short -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true --durations=3 tests/test_mcp_server.py -k "${{ matrix.test }}"
+          exit $LASTEXITCODE
