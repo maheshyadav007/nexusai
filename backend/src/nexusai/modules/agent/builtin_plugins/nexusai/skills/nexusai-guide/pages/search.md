@@ -20,6 +20,7 @@ description: Searching mail, documents, files and the web, and the search words 
 - When nothing matches, the page says so and offers looser searches, one click each: without the filters, just the words (without `from:` and the rest), or the other tab (mail or documents).
 - Inside a folder, the funnel at the top opens its filter: words, then Tags (the [tags] in that folder's subjects with counts; tick several for mail with any of them), Unread, Starred and Attachments.
 - Each conversation is found once, not once per quoted reply.
+- Words in a forwarded email are found too, and so is earlier mail quoted in a reply when the conversation doesn't have it.
 - Results come a page at a time; ask for the next page rather than searching again.
 
 ## Documents

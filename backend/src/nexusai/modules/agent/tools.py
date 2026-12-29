@@ -79,7 +79,7 @@ from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.documents.module import get_document as _get_document
 from nexusai.modules.documents.module import list_documents as _list_documents
-from nexusai.modules.mail import accounts, outgoing, readers, store
+from nexusai.modules.mail import accounts, outgoing, quotes, readers, store
 from nexusai.modules.mail.extract import extract_safely, looks_like_text
 from nexusai.modules.mail.module import run_search
 from nexusai.modules.planner import module as planner
@@ -2572,6 +2572,7 @@ def build_tools(
             # Paging back from the newest, so a long conversation can be read to its start.
             before = view.messages[: max(len(view.messages) - skip_newest, 0)]
             recent = before[-ctx.config.agent.max_recent_thread_messages :]
+            quoted = quotes.kept((m.id, m.text) for m in view.messages if not m.encrypted)
             attachments = [
                 f"- {a.filename}: {citations.mark(citations.DOCUMENT, f'm:{m.id}:{a.index}')}"
                 for m in recent
@@ -2596,10 +2597,13 @@ def build_tools(
             for message in reversed(recent):
                 # Each message has its own marker, so a statement can point to the one it came from.
                 cite = citations.mark(citations.MAIL, f"{thread_id}#m{message.id}")
-                text = f"{cite} From {message.from_name} <{message.from_addr}> on {clock.local(message.date)}\n{message.own_text}"
+                text = f"{cite} From {message.from_name} <{message.from_addr}> on {clock.local(message.date)}\n{quotes.joined(message.own_text, quoted.get(message.id))}"
                 if kept and len(text) > room:
                     break
-                kept.insert(0, text[: max(room, 0)])
+                if len(text) > room:
+                    alone = " Read this conversation alone for more." if len(ids) > 1 else ""
+                    text = f"{text[: max(room, 0)]}\n[Cut here: this email is longer.{alone}]"
+                kept.insert(0, text)
                 room -= len(text) + 2
             skipped = len(before) - len(kept)
             reached = skip_newest + len(kept)

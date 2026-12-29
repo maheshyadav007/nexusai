@@ -31,7 +31,7 @@ from nexusai.contracts.settings import PRIORITY_SHOWS_DEFAULT
 from nexusai.kernel import textmatch
 from nexusai.kernel.config import MailConfig
 from nexusai.kernel.database import Database, Migration
-from nexusai.modules.mail import folders
+from nexusai.modules.mail import folders, quotes
 from nexusai.modules.mail.attachments import classify
 from nexusai.modules.mail.parse import (
     ParsedMessage,
@@ -289,6 +289,22 @@ CREATE TABLE mail_draft_uploads (
     Migration(
         "mail_starter_names_001", "ALTER TABLE mail_starter_categories ADD COLUMN name TEXT;"
     ),
+    # Search finds the quoted mail that's nowhere else, such as what a forward brings. It has a
+    # column of its own, which another agent searches only where it may read the conversation
+    # whole. Mail already here is filled in by `index_quotes`.
+    Migration(
+        "mail_search_quotes_001",
+        """
+DROP TABLE mail_search_vocab;
+CREATE VIRTUAL TABLE mail_search_new USING fts5(subject, sender, body, attachments, quoted, tokenize = 'unicode61');
+INSERT INTO mail_search_new (rowid, subject, sender, body, attachments, quoted) SELECT rowid, subject, sender, body, attachments, '' FROM mail_search;
+DROP TABLE mail_search;
+ALTER TABLE mail_search_new RENAME TO mail_search;
+CREATE VIRTUAL TABLE mail_search_vocab USING fts5vocab(mail_search, row);
+ALTER TABLE messages ADD COLUMN quotes_indexed INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX messages_quotes_waiting ON messages (id) WHERE quotes_indexed = 0;
+""",
+    ),
 ]
 ATTACHMENTS_FROM_PARTS = (
     "UPDATE messages SET has_attachments = EXISTS (SELECT 1 FROM message_parts p WHERE p.message = ?"
@@ -390,7 +406,7 @@ SEARCH_CANDIDATES = 2000
 # How many conversations get weighed against each other before the first page is cut.
 SEARCH_POOL = 200
 # A match in the subject says far more than one in a long newsletter's body.
-COLUMN_WEIGHTS = "10.0, 5.0, 1.0, 3.0"
+COLUMN_WEIGHTS = "10.0, 5.0, 1.0, 3.0, 0.5"
 SHORT_WORD = 3
 # Words nobody means to search for, unless they're all that was typed.
 STOP_WORDS = frozenset(
@@ -726,11 +742,12 @@ def store_message(
             " disposition, sha256, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (message, part.index, part.filename, part.content_type, part.size, part.content_id, part.disposition, part.sha256, kind),
         )  # fmt: skip
-    # Only the message's own new text, so a search finds one hit per thread instead of every quote.
+    # The message's own new text, so a search finds the email that said it, not every quote of it.
     tx.execute(
         "INSERT INTO mail_search (rowid, subject, sender, body, attachments) VALUES (?, ?, ?, ?, ?)",
         (message, parsed.subject, f"{parsed.from_name} {parsed.from_addr}", parsed.own, ""),
     )
+    _index_quotes(tx, message, thread, parsed.text)
     if (
         match
         and match.actions.category
@@ -771,6 +788,44 @@ def store_message(
         is_new_thread=is_new,
         sender=parsed.from_addr or "",
     )
+
+
+def quoted_mail(db: Database, thread: int) -> dict[int, str]:
+    """By email, the quoted mail that's nowhere else in the conversation, without its footers."""
+    rows = db.fetch_all(
+        "SELECT id, text FROM messages WHERE thread_id = ? AND encrypted IS NULL ORDER BY date, id",
+        (thread,),
+    )
+    return quotes.kept(((row["id"], row["text"]) for row in rows), footers=False)
+
+
+def _index_quotes(tx: sqlite3.Connection, message: int, thread: int, text: str) -> None:
+    """Lets a search find what this email quotes and no email stored before it has.
+    shortcut: not done again when an email leaves; redo the conversation if one is ever missed."""
+    if quotes.kept([(message, text)]):
+        others = tx.execute(
+            "SELECT m.own_text, s.quoted FROM messages m JOIN mail_search s ON s.rowid = m.id"
+            " WHERE m.thread_id = ? AND m.id != ?",
+            (thread, message),
+        ).fetchall()
+        found = quotes.kept([(message, text)], [part or "" for row in others for part in row])
+        if found:
+            tx.execute(
+                "UPDATE mail_search SET quoted = ? WHERE rowid = ?", (found[message], message)
+            )
+    tx.execute("UPDATE messages SET quotes_indexed = 1 WHERE id = ?", (message,))
+
+
+def index_quotes(db: Database, most: int) -> bool:
+    """The same for mail stored before search looked in quotes, some at a time. False when done."""
+    with db.transaction() as tx:
+        rows = tx.execute(
+            "SELECT id, thread_id, text FROM messages WHERE quotes_indexed = 0 ORDER BY id LIMIT ?",
+            (most,),
+        ).fetchall()
+        for row in rows:
+            _index_quotes(tx, row["id"], row["thread_id"], row["text"] or "")
+    return bool(rows)
 
 
 def _mark_repeats_as_logos(tx: sqlite3.Connection, sha256: str) -> None:
@@ -1345,36 +1400,61 @@ def _excerpt(text: str, words: list[str]) -> str:
     return f"{'…' if first else ''}{body}{'…' if first + EXCERPT_WORDS < len(tokens) else ''}"
 
 
+@dataclass(frozen=True)
+class Within:
+    """The only mail a search may find, as a condition on messages m and threads t. Its answers
+    must say nothing about other mail, so typing mistakes aren't corrected (the words come from the
+    whole mailbox), and what's inside attachments is searched only when they may be seen. Quoted
+    mail is searched only in a conversation that's `whole`: elsewhere it can be the mail left out."""
+
+    sql: str
+    params: tuple[object, ...]
+    attachments: bool
+    whole: str
+    whole_params: tuple[object, ...]
+
+
 def _excerpts(
-    db: Database, words: list[str], messages: list[int], attachments: bool = True
+    db: Database, words: list[str], messages: list[int], within: Within | None = None
 ) -> dict[int, tuple[str, bool]]:
     """Written here because FTS5's snippet() re-runs a prefix search for each row, taking seconds."""
     if not messages:
         return {}
     marks = ",".join("?" * len(messages))
     rows = db.fetch_all(
-        f"SELECT rowid AS id, body, attachments FROM mail_search WHERE rowid IN ({marks})",  # noqa: S608
+        "SELECT rowid AS id, body, attachments, quoted FROM mail_search"  # noqa: S608
+        f" WHERE rowid IN ({marks})",
         messages,
     )
-    files = {row["id"]: (row["attachments"] or "") if attachments else "" for row in rows}
+    files = {
+        row["id"]: (row["attachments"] or "") if within is None or within.attachments else ""
+        for row in rows
+    }
+    quoted = {row["id"]: row["quoted"] or "" for row in rows}
+    if within is not None:
+        whole = {
+            row["id"]
+            for row in db.fetch_all(
+                "SELECT m.id FROM messages m JOIN threads t ON t.id = m.thread_id"  # noqa: S608
+                f" WHERE m.id IN ({marks}) AND {within.whole}",
+                (*messages, *within.whole_params),
+            )
+        }
+        quoted = {message: text for message, text in quoted.items() if message in whole}
+
+    def shown(row: sqlite3.Row) -> str:
+        own, beside = row["body"] or "", quoted.get(row["id"], "")
+        if beside and _first_match(own, words) is None and _first_match(beside, words):
+            return beside
+        return own or files[row["id"]]
+
     return {
         row["id"]: (
-            _excerpt(row["body"] or files[row["id"]], words),
+            _excerpt(shown(row), words),
             _first_match(files[row["id"]], words) is not None,
         )
         for row in rows
     }
-
-
-@dataclass(frozen=True)
-class Within:
-    """The only mail a search may find, as a condition on messages m and threads t. Its answers
-    must say nothing about other mail, so typing mistakes aren't corrected (the words come from the
-    whole mailbox), and what's inside attachments is searched only when they may be seen."""
-
-    sql: str
-    params: tuple[object, ...]
-    attachments: bool
 
 
 def _filters(
@@ -1443,7 +1523,28 @@ def search(
 
     def matching(terms: list[str], *, any_word: bool = False) -> str:
         made = _fts_query(terms, query, any_word=any_word)
-        return made if files or not made else f"{{subject sender body}} : ({made})"
+        return made if files or not made else f"{{subject sender body quoted}} : ({made})"
+
+    def ranked_matches(
+        match: str, *, by_relevance: bool, newest: bool = False
+    ) -> list[sqlite3.Row]:
+        if within is None:
+            return _ranked_matches(
+                db, match, conditions, params, by_relevance=by_relevance, newest=newest
+            )
+        own = f"{{subject sender body{' attachments' if files else ''}}} : ({match})"
+        return _ranked_matches(
+            db,
+            match,
+            [
+                *conditions,
+                f"(({within.whole}) OR m.id IN"  # noqa: S608
+                " (SELECT rowid FROM mail_search WHERE mail_search MATCH ?))",
+            ],
+            [*params, *within.whole_params, own],
+            by_relevance=by_relevance,
+            newest=newest,
+        )
 
     words = plain_words(query.query)
     terms = _terms(query.query, words)
@@ -1451,9 +1552,7 @@ def search(
     corrected: str | None = None
     whole: set[int] = set()
     if match:
-        rows = _ranked_matches(
-            db, match, conditions, params, by_relevance=bool(terms), newest=newest
-        )
+        rows = ranked_matches(match, by_relevance=bool(terms), newest=newest)
         if not rows and words and within is None:
             fixes = {word: _corrected_word(db, word) for word in words}
             if any(fixes.values()):
@@ -1461,19 +1560,13 @@ def search(
                 corrected = " ".join(words)
                 terms = _terms(query.query, words)
                 match = matching(terms)
-                rows = _ranked_matches(db, match, conditions, params, by_relevance=True)
+                rows = ranked_matches(match, by_relevance=True)
         # Fewer than a page with every word: what has some of them still beats nothing.
         whole = {row["thread"] for row in rows}
         if len(whole) < query.limit and len(terms) > 1 and not newest:
             rows = [
                 *rows,
-                *_ranked_matches(
-                    db,
-                    matching(terms, any_word=True),
-                    conditions,
-                    params,
-                    by_relevance=True,
-                ),
+                *ranked_matches(matching(terms, any_word=True), by_relevance=True),
             ]
     else:
         rows = db.fetch_all(
@@ -1499,7 +1592,7 @@ def search(
     else:
         ranked = list(pool)
     chosen = {thread: pool[thread] for thread in ranked[: query.limit]}
-    excerpts = _excerpts(db, words, list(chosen.values()), files) if words else {}
+    excerpts = _excerpts(db, words, list(chosen.values()), within) if words else {}
     snippets = (
         {}
         # Within a limit there's none: it can show quoted mail that's outside it.

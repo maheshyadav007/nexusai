@@ -196,6 +196,8 @@ FOLDER_EVERYTHING = 1_000_000_000
 
 KINDS_SORTED = "mail_kinds_sorted_001"
 KINDS_BATCH = 200
+QUOTES_BATCH = 50
+QUOTES_PAUSE_SECONDS = 0.02
 
 _sync: MailSync | None = None
 _closing = threading.Event()
@@ -296,6 +298,9 @@ def _startup(ctx: Context) -> None:
             _sort_kinds_once(ctx)
             if not _closing.is_set():
                 _organization_provenance(ctx)
+            # A few at a time with a breath between, since people use the app meanwhile.
+            while not _closing.is_set() and store.index_quotes(ctx.bus.db, QUOTES_BATCH):
+                _closing.wait(QUOTES_PAUSE_SECONDS)
         except Exception:
             log.exception("mail_maintenance_failed")
 

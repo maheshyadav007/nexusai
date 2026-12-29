@@ -20,9 +20,11 @@ from datetime import UTC, datetime, timedelta
 from nexusai.contracts.mail import SearchMail
 from nexusai.contracts.mcp import Place
 from nexusai.kernel.database import Database
-from nexusai.modules.mail import folders, store
+from nexusai.modules.mail import folders, quotes, store
 from nexusai.modules.mail.parse import SNIPPET_LENGTH
 
+# Said in place of quoted mail, where some of the conversation isn't shared.
+NOT_SHARED = "[Left out: part of this conversation isn't shared with you.]"
 # The folders Posty reads.
 READ = (
     "SELECT name FROM mail_categories WHERE ai_reads = 1 AND proposed = 0"
@@ -124,6 +126,17 @@ class Reach:
             sql += " AND m.date >= ?"
             params.append(self.since)
         return sql, params
+
+    def whole(self) -> tuple[str, list[object]]:
+        """Whether every email of m's conversation may be read, on the same rows as `where`. Only
+        then is the mail its emails quote shown: elsewhere it can be the very mail left out. A
+        draft doesn't count, since nobody can have quoted what was never sent."""
+        sql, params = self.where()
+        other = re.sub(r"\bm\.", "o.", sql)
+        return (
+            "NOT EXISTS (SELECT 1 FROM messages o WHERE o.thread_id = m.thread_id"
+            f" AND o.folder_role != 'drafts' AND NOT COALESCE(({other}), 0))"
+        ), params
 
 
 @dataclass(frozen=True)
@@ -296,6 +309,7 @@ def search(
         params.append(int(query.starred))
     if query.has_attachment and not within.attachments:
         return []
+    whole, whole_params = within.whole()
     found = store.search(
         db,
         within.account,
@@ -307,7 +321,7 @@ def search(
                 "has_attachment": query.has_attachment if within.attachments else None,
             }
         ),
-        store.Within(where, tuple(params), within.attachments),
+        store.Within(where, tuple(params), within.attachments, whole, tuple(whole_params)),
         newest=newest,
     )
     return [(hit.thread.id, hit.excerpt) for hit in found.hits]
@@ -351,11 +365,16 @@ def cards(db: Database, within: Reach, threads: list[int]) -> list[Card]:
 def emails(db: Database, within: Reach, thread: int) -> list[Email]:
     """The emails of one conversation that may be read, newest first."""
     where, params = within.where()
+    whole, whole_params = within.whole()
     rows = db.fetch_all(
         "SELECT m.id, m.message_id, m.from_name, m.from_addr, m.to_json, m.cc_json, m.date,"  # noqa: S608
-        f" m.own_text, m.encrypted {FROM} WHERE {where} AND t.id = ? ORDER BY m.date DESC, m.id",
-        (*params, thread),
+        f" m.own_text, m.text, m.encrypted, {whole} AS whole"
+        f" {FROM} WHERE {where} AND t.id = ? ORDER BY m.date DESC, m.id",
+        (*whole_params, *params, thread),
     )
+    quoted = quotes.kept((row["id"], row["text"]) for row in reversed(rows) if not row["encrypted"])
+    if rows and not rows[0]["whole"]:
+        quoted = dict.fromkeys(quoted, NOT_SHARED)
     # The same email can be stored twice, from two folders.
     once = {row["message_id"]: row for row in reversed(rows)}
     return [
@@ -364,7 +383,9 @@ def emails(db: Database, within: Reach, thread: int) -> list[Email]:
             to=json.loads(row["to_json"]),
             cc=json.loads(row["cc_json"]),
             date=row["date"],
-            text="[Encrypted: can't be read]" if row["encrypted"] else row["own_text"],
+            text="[Encrypted: can't be read]"
+            if row["encrypted"]
+            else quotes.joined(row["own_text"], quoted.get(row["id"])),
             files=files(db, row["id"]) if within.attachments else [],
         )
         for row in reversed(once.values())
