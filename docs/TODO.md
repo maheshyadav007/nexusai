@@ -1527,6 +1527,45 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Watch for:** Posty sends as the person, so its own reply coming back must never count as one of theirs (75).
 **Done when:** on the fake server, Posty's answer is a reply to the ask; the person's follow-up without a tag starts one run in the same chat; "somebody check this answer", a thank-you, a colleague's reply and Posty's own message coming back start none; and a set of made-up replies measures how often the question is right (ask first before running it on the real model).
 
+## 98. HIGH PRIORITY, bug: Posty says sending is off, but its message went out (reported 2026-12-29, for later)
+
+**What:** what Posty is told after using `messages_reply` must match what happened: sent, waiting, or not sent and why.
+**Why:** the person had YOLO, tagging Posty, on behalf and the sending option all on. Posty's message went into the room, yet Posty said sending is turned off. The note it got was, in the person's words, "AI is off in group, so work that starts by itself can't read it. The person can switch it on in the room, or ask you there." Seen on the office PC with the company messenger; nothing can be copied out of there.
+**Today** (read in the code 2026-12-29; not recreated, so the cause isn't proven):
+- **Where the note comes from:** `rooms.readable` (`agent/rooms.py`). It's about reading a room, but `messages_reply` (`agent/tools.py`) asks it first and hands the same words back, so Posty takes it for "sending is off".
+- **A call that gets this note sends nothing.** So the message went out another way or in another call. Which one is the first thing to find out.
+- **The room's AI level is a switch of its own:** Off for every new room except a bot's, whatever YOLO, the @posty and on-behalf switches or sending say. So all of those can be on and the note still comes.
+- **Best lead, a task's own runs:** a wake-up the app sets for a task keeps no link to what the person asked (`wakeups.add_for_task` leaves out `set_in_turn`), so `rooms.by_hand` counts it as work that starts by itself. A task's prepared messages go out through `prepared.deliver`, which doesn't ask about the AI level. The message can go out that way, and Posty's next look at the room, or next reply, then gets the note.
+- **Being tagged looks right:** the person's own @posty counts as asked by hand, and a mention's run may use the room it's in. In any other room with AI off, a mention's run gets the note.
+- **The opposite mistake is there too:** `messages_reply` answers "Sent" once the message is in the outbox. If delivery then fails (`matrix.deliver`), that run isn't told.
+- **Sent twice:** retrying the same outbox message is safe in Matrix (its id is the transaction id). A second `messages_reply` call is a new message, so a wrong "not sent" can lead to a second one.
+**Approach:** one rule for whether a run goes back to the person's ask, which a task's runs follow too; sending and reading a room each with their own reason in words; and the send tool's answer taken from what really happened to the message. Then check the other tools that change something for a "failed" or "not allowed" answer after the change was made.
+**Open questions:** should the AI level stop Posty from sending in a room at all when sending and the room's Posty switches are on (suggested: no, those switches decide)?
+**Done when:** the case is recreated with made-up rooms and the fake model, and tests cover a typed ask, an @posty, a mention, a wake-up and a task's run: each time Posty's answer matches the outbox, and no message goes out twice.
+
+## 99. HIGH PRIORITY, bug: the person's own deleted message still shows in Messenger (reported 2026-12-29, for later)
+
+**What:** a message the person deletes in the company messenger shows as deleted in the app, as other people's do.
+**Why:** the person deleted their own message and it stayed, while one somebody else deleted did go.
+**Today** (read in the code 2026-12-29; not recreated, cause not known):
+- A deletion comes in as a Matrix redaction (`messages/matrix.py`, `import_room`) and is stored as `deleted_at` (`messages/store.py`, `ingest`). Neither looks at who wrote the message, so nothing found there treats the person's own differently.
+**To check first:**
+- Whether the bridge passes on the person's own deletions at all.
+- Whether the deletion names another copy of the message than the one shown: one sent from here or by the bridge can have a different id.
+- A deletion that arrives without its redaction event, only as an emptied message (`redacted_because`): the reader doesn't look at that.
+**Done when:** on the fake server, deleting a message the person wrote in the messenger, one Posty sent, and one from someone else each shows as deleted, live and after a restart. If the bridge never sends it, that's written down for whoever looks after the bridge.
+
+## 100. HIGH PRIORITY: reply and forward in the Messenger chat (asked 2026-12-29, for later)
+
+**What:** reply to a message and forward a message from a room's chat in Messenger.
+**Why:** the person's words: "we need to have reply, forward types of messages in messenger chat".
+**Today** (read in the code 2026-12-29):
+- **Coming in:** both have a place in what's stored (`reply_to`, `quoted`, `forwarded_from`). The Matrix reader fills in only `reply_to`.
+- **Going out:** a send can carry `reply_to` (`matrix.py`, `send`); there's no forward. What the person types in a room's chat goes to Posty, never into the room.
+**Approach:** both in the right-click menu on a message, after a mockup. Take it up with 97, which makes Posty's own answers replies.
+**Open questions:** does the person write into the room directly from here, or does Posty send it for them (today only Posty sends); where can a message be forwarded: another room, or a mail too; does the company messenger show Matrix replies and forwards as such.
+**Done when:** a reply shows what it answers and a forward shows where it's from, both here and in the messenger, and each has a row and a check in the core list.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
