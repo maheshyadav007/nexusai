@@ -1498,6 +1498,19 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** any past chat, or only those of wake-ups, routines and tasks (any is suggested, since a wake-up runs in an ordinary chat). Room chats hold other people's words: they shouldn't reach past themselves, as now, and what's read from any chat comes back as untrusted data.
 **Done when:** in a new chat, "what did the 9 o'clock check find?" is answered from the chat it ran in, with a link to it; a room's chat can't read the others; and scripted tests cover both.
 
+## 96. Today: drag a to-do between Your day and Posty's day (asked 2026-12-29)
+
+**What:** on the Today page, drag one of the person's to-dos from Your day onto Posty's day to hand it to Posty, and drag one of Posty's tasks onto Your day to take it back.
+**Why:** the person's words: "drag n drop your day todos to postys day … and vice versa".
+**Today** (read in the code 2026-12-29):
+- **The handing over is there** (NY-29): right-click a to-do for "Do it for me" and "I'll do it" (`useTodoActions.tsx`, `doIt` and `mine`; the command `tasks.hand`), with Undo. A task with its steps changes hands at once. One without them, or a reminder, opens a chat where Posty first works out what it needs.
+- **Dragging is there elsewhere:** a row on the Tasks page is dropped on a day (`TODO_DRAG`, `TodoRow.tsx`).
+- **Missing:** the lines in the two columns can't be dragged or dropped on (`today/letter/TwoDays.tsx`).
+- **In the way:** Your day lists every to-do for today, whoever does it, so a handed one stays there. Posty's day is made of runs and wake-ups, so a handed task shows there only once it has one.
+**Approach:** dropping does the same as the menu, through the same two actions, so there's no second way to hand over. The column lights up while something is carried over it, and the right-click menu stays for the keyboard. Decide where a handed task stands first, then a mockup as a still picture. Take it up with 93, which changes the same part of the page.
+**Open questions:** does a to-do leave Your day when it's handed over (suggested: yes, so it's in one place); what a drop does when Posty needs to ask first (suggested: the chat opens, as from the menu); routines, single wake-ups and finished lines (suggested: they can't be dragged, since there's no to-do to take over).
+**Done when:** a to-do dropped on Posty's day is Posty's and shows there, one dropped on Your day is the person's again with its steps kept, both have Undo, and it has a row and a check in the core list.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
