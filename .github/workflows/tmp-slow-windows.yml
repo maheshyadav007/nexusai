@@ -8,11 +8,12 @@ permissions:
 jobs:
   slow:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        busy: [0, 12, 40]
+        busy: [8, 16, 24]
+        test: [terminal_command, files_open_only]
     defaults:
       run:
         shell: pwsh
@@ -24,19 +25,16 @@ jobs:
       - run: |
           pip install -q uv
           uv sync --locked -q
-      - name: Time and test while ${{ matrix.busy }} busy processes run
+      - name: Test while ${{ matrix.busy }} busy processes run
         run: |
-          "processors: $env:NUMBER_OF_PROCESSORS"
           $py = "$PWD\.venv\Scripts\python.exe"
-          # Once first, so the compiled files are there for every measure.
           & $py -m nexusai.api.mcp_program --help | Out-Null
-          $busy = @(1..[Math]::Max(1, ${{ matrix.busy }}) | Where-Object { ${{ matrix.busy }} -gt 0 } | ForEach-Object { Start-Process $py -ArgumentList '-c', '"while True: pass"' -PassThru -WindowStyle Hidden })
-          "busy processes: $($busy.Count)"
-          foreach ($n in 1..3) {
-            "terminal program start: {0:n1}s" -f (Measure-Command { & $py -m nexusai.api.mcp_program --help }).TotalSeconds
-            "document reader start: {0:n1}s" -f (Measure-Command { "a.txt`nhi" | & $py -I -X utf8 -m nexusai.modules.mail.extract_worker }).TotalSeconds
+          $busy = @(1..${{ matrix.busy }} | ForEach-Object { Start-Process $py -ArgumentList '-c', '"while True: pass"' -PassThru -WindowStyle Hidden })
+          $times = if ('${{ matrix.test }}' -eq 'files_open_only') { 3 } else { 1 }
+          $failed = 0
+          foreach ($n in 1..$times) {
+            & $py -m pytest -q -n 1 --tb=short -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true --durations=3 tests/test_mcp_server.py -k "${{ matrix.test }}"
+            if ($LASTEXITCODE) { $failed = 1 }
           }
-          & $py -m pytest -q -n 2 -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true --durations=6 tests/test_mcp_server.py -k "terminal_command or files_open_only"
-          $code = $LASTEXITCODE
           $busy | Stop-Process -Force
-          exit $code
+          exit $failed
