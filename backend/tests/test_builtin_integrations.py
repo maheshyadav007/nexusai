@@ -292,7 +292,6 @@ def test_a_browser_left_running_by_an_earlier_run_is_stopped_first(
     # browser call failed with "Browser is already in use".
     import shlex
     import subprocess
-    import time
 
     import psutil
 
@@ -306,13 +305,13 @@ def test_a_browser_left_running_by_an_earlier_run_is_stopped_first(
         python = shlex.quote(sys.executable)
         line = f"{python} -c 'import time; time.sleep(60)' {shlex.quote(flag)} >/dev/null 2>&1 &"
         subprocess.run(["/bin/sh", "-c", line], check=True)  # noqa: S603
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
-            for process in psutil.process_iter(["cmdline"]):
-                if flag in (process.info["cmdline"] or []):
-                    return process
-            time.sleep(0.05)
-        raise AssertionError("the stand-in process didn't start")
+        return wait(
+            lambda: next(
+                (p for p in psutil.process_iter(["cmdline"]) if flag in (p.info["cmdline"] or [])),
+                None,
+            ),
+            "the stand-in process to start",
+        )
 
     leftover = orphan(f"--user-data-dir={profile}")
     unrelated = orphan(f"--user-data-dir={tmp_path / 'elsewhere'}")

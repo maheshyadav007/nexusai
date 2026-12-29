@@ -4,7 +4,6 @@ Claude Code faked."""
 
 import json
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +30,7 @@ from test_agent_work import (
     fake,  # noqa: F401
     script,  # noqa: F401
 )
+from waiting import wait
 
 FAKE = Path(__file__).with_name("fake_claude.py")
 TASKS = ToolSpec("list_tasks", "See the person's tasks.", {"type": "object", "properties": {}})
@@ -236,13 +236,12 @@ def test_a_claude_code_session_it_was_started_from_isnt_handed_on(
 
 
 def _wait_for(client: TestClient, provider: str) -> dict[str, Any]:
-    for _ in range(100):
+    def ended() -> dict[str, Any] | None:
         rows = post(client, "queries", "models.providers", {})["providers"]
         row = next(r for r in rows if r["id"] == provider)
-        if row["sign_in"] and row["sign_in"]["state"] != "waiting":
-            return row
-        time.sleep(0.05)
-    raise AssertionError("the sign-in never ended")
+        return row if row["sign_in"] and row["sign_in"]["state"] != "waiting" else None
+
+    return wait(ended, "the sign-in to end")
 
 
 def test_claude_code_signs_in_with_sso_from_settings(client: TestClient, recorded: Path) -> None:

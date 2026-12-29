@@ -20,6 +20,7 @@ from nexusai.kernel.config import Config
 from nexusai.modules.agent import cards, gateway, team
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall, Usage
+from waiting import wait
 
 LONG = re.compile(r"Task (\d+) from [^\n]*, long-running\.")
 SUB = re.compile(r"Task (\d+) from your lead")
@@ -99,16 +100,6 @@ def post(client: TestClient, name: str, body: dict[str, Any] | None = None) -> A
     response = client.post(f"/api/{kind}/{name}", json=body or {})
     assert response.status_code == 200, response.text
     return response.json()
-
-
-def wait(check: Callable[[], Any], what: str, seconds: float = 60) -> Any:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        result = check()
-        if result:
-            return result
-        time.sleep(0.02)
-    raise AssertionError(f"Timed out waiting for {what}")
 
 
 def chat(client: TestClient, session: str, text: str) -> None:
