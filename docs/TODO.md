@@ -1660,6 +1660,26 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Open questions:** in a room's chat, does the card also show in the room's page and the top bar's count (suggested: yes, as for the others); is "always send in this room" offered on the card (suggested: no, that's the room's setting in 106).
 **Done when:** in Confirm actions a room message shows the same card from an own chat, a room's chat and a routine, and nothing goes out before Send; the words sent are the words on the card, changes included, once only; Don't send sends nothing and Posty says so; Auto sends with no card; in Custom, Messenger on Ask asks whatever mail is set to; and each has a test and a row in the core list.
 
+## 108. A wake-up that waits for a message from certain people never fires (bug, reported 2026-12-30)
+
+**What:** a wake-up set on a message from specific people goes off when one of them writes. If it can't, it says so instead of waiting on.
+**Why:** the person's words: "the wakeup on message from specific people did not trigger even though it seems to be active and just keeps waiting".
+**Not known yet:** whether it was a Messenger message or a mail, a direct message or a group, how the person was named, and whether several people were. The cause isn't proven, and it hasn't been recreated. `test_wakeup_waits.py` and `test_wait_checks.py` pass, with simple names such as "Ana".
+**Found in the code** (`waits.py`, `wait_checks.py`; the name cases were run through the real functions with made-up names):
+1. **Some ways of writing a name can never match, and the message is dropped silently.** Anything with an "@", or with a dot and no space, is taken for an address and compared only with the sender's id. So "@Ravi" never matches Ravi Kumar, and "R.Kumar" doesn't match someone shown as exactly "R.Kumar", when their id is a number or something else. The same rule is used for mail. **The first thing to check.**
+2. **A wait for a room message covers one room only.** Posty has to pick it (`waits.check`), so a message from the same person in another room, or in their direct message, doesn't count. There's no "from Ravi, anywhere".
+3. **The room's Posty switches hold it silently.** With On @Posty and On @you both off after it was set, nothing there wakes it (`waits.posty_on`), and it still shows as waiting. The older AI level (98) isn't the cause on the company messenger: a room there goes by the switches, and the level counts only for messengers without them.
+4. **When the name isn't a plain match, the model decides,** in one short question: "Ravi Kumar" against "Ravi Kumar/Staff Engineer/PLM", "Ravi and Priya", or any wait with words. A wrong "none" is final for that message and shows nowhere. With no model, or the daily limit reached (101), the question is put off and the wait just stays.
+5. **Messages it doesn't count, on purpose:** those here before it was set, sent more than `wake_within_hours` ago, part of a first import, or marked as the person's own. A bridge that gives a wrong time or sender would land here.
+**Approach** (a suggestion):
+- Recreate it first, with the name as the person gave it and as the messenger shows it.
+- When a wait is set, tie the name to the real person (their id) where they're known, show who was found ("Ravi Kumar, in PLM core"), and ask when there's none or more than one.
+- Allow a person in any room, their direct message included, and a list of people.
+- Something that looks like an address but matches nobody is tried as a name before it's dropped.
+- The wake-up's page says why it's still waiting: Posty is off in the room, the model is away, or "Ravi wrote at 10:41: not taken as the one", with Run now.
+**Goes with:** 106 (when Posty wakes in a room) and 95 (Posty knows its wake-ups).
+**Done when:** the person's case is recreated in a test and goes off; tests cover "@Name", "R.Kumar", a name with a title or department behind it, two people, a direct message and a group; a wait that can't go off says why on its page; someone else's message still doesn't set it off; and the person has seen it work on the company messenger.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
