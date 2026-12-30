@@ -1638,6 +1638,28 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Open questions:** in a direct message, does Posty answer the other person itself, or prepare a reply for the person (suggested: prepare it); does its silence show anywhere (suggested: a quiet line in the room's chat in Loom, so a wrong guess can be seen, as in 97); does it hold back while the person is in the room and typing (suggested: yes).
 **Done when:** a mockup is approved; each kind of room follows its default and a room's exception wins, with one setting that every check reads; on made-up rooms Posty wakes on a direct message with no mention, speaks when it has the missing fact, and is silent for small talk, thanks and what's been answered; two Postys in one room don't loop; and each has a row and a check in the core list. Ask first before measuring the judging on the real model.
 
+## 107. Messenger: the same approval card as for mail before Posty sends, by mode (asked 2026-12-30)
+
+**What:** when Posty wants to send a Messenger message, the chat shows it as a card to approve, like a mail: the room, the exact words, Send, Don't send, and a way to change it. Whether it asks depends on the mode.
+**Why:** the person's words: "sendmessage should have approval block like we have for mails… that should be part of one of the modes".
+**Today** (read in the code 2026-12-30, not tried on the real messenger; part of it is already there):
+
+| Mode | The person's own chat with Posty | A room's own chat, a routine |
+|---|---|---|
+| Auto / YOLO | sends at once | sends at once |
+| Confirm actions | a card with Send and Don't send, the words can be changed (PC-29) | a plain approval with Approve once and Deny; the words can't be changed |
+| Plan | the same card | sends nothing, no card |
+| Custom | goes by the **mail** permission | goes by the messenger's own permission |
+
+- **The good card exists,** the same one for mail and rooms (`prepared.py`, `PreparedMessageCard` in `TaskParts.tsx`), but only in the person's own chats (`prepared.keeps`). In a room's chat or a routine a mail still gets its own mail card (`MailCard`), and a room message only the general one.
+- **Bug, in Custom:** Messenger set to Ask with mail on Approve still sends room messages without asking from the person's own chats, since `task_runs.sending_for` looks only at `send_mail`. Checked by calling the functions, not in the app.
+- **A new Home starts in Auto / YOLO** (`YOLO_DEFAULT`), so there's no card at all until the mode is changed.
+- **Before any card,** a room whose older AI level is off can refuse the call (98), so the person sees neither a card nor a message.
+**Approach** (a suggestion): one card for every message Posty sends, mail or room, wherever the chat is: Confirm actions always shows it, Auto never does, Plan keeps the message ready. Room chats and routines use the ready-to-send card in place of the general one. Custom reads each tool's own setting. Fix that bug first; it's small and stands alone.
+**Goes with:** 98 (Posty says truthfully what happened to the message: waiting, sent, not sent), and 106, whose "Asks me" is this card.
+**Open questions:** in a room's chat, does the card also show in the room's page and the top bar's count (suggested: yes, as for the others); is "always send in this room" offered on the card (suggested: no, that's the room's setting in 106).
+**Done when:** in Confirm actions a room message shows the same card from an own chat, a room's chat and a routine, and nothing goes out before Send; the words sent are the words on the card, changes included, once only; Don't send sends nothing and Posty says so; Auto sends with no card; in Custom, Messenger on Ask asks whatever mail is set to; and each has a test and a row in the core list.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
