@@ -1561,6 +1561,24 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 - `archive/` is old work kept on purpose; it isn't part of this.
 **Done when:** the person has seen the list, what they agreed to is gone, every setting that acts can be seen and changed on a screen, a Home from an older version opens with its data and choices kept (a test), and `make check` and the core checks pass.
 
+## 103. Posty tells the truth: no made-up answers, and it says when it didn't find something (asked 2026-12-30, for later)
+
+**What:** make Posty more reliable. It never makes an answer up. When it can't find something it says so, with where it looked, and what it says it did is what happened.
+**Why:** the person's words: "make posty more reliable. Make it Stop hallucinating and if some answer is not found instead of making it up … it needs to say truth."
+**Today** (read in the code 2026-12-30; no example from the person yet, and nothing tried on a model):
+- **Sources are checked, sentences aren't.** An answer can only cite what that run was shown (`citations.py`), and quoted words from a document are looked up in it (`proof.py`). But a source Posty wasn't shown is dropped without a word, and the sentence it stood behind stays, looking like any other.
+- **After several mail searches with nothing new, the tool tells Posty to say it isn't in their mail** (`tools.py`). Nothing checks that the answer does. The shared prompts (`system.md`, `conversation.md`) have no general rule to say "I couldn't find it" instead of guessing.
+- **Small measures exist:** `files_eval.py` has one question its file doesn't answer, and `memory_eval.py` two that no mail holds. Neither covers a wrong claim about something Posty did.
+**Two known cases, each with its own item:** Posty says a message wasn't sent although it was, because the tool told it something untrue (98); and "nothing needs you" without searching (74). They show two causes to keep apart: Posty is told something wrong, or it fills a gap itself.
+**Approach** (a suggestion):
+1. Collect real examples first, and sort them by cause: a tool's wrong answer, too little searched, something found but misread, or made up.
+2. Tools say plainly what happened: found nothing and where they looked, only part was read, failed, or done. 98 comes first here.
+3. One short rule in the shared prompt: say only what was found or what the person said, mark a guess as a guess, and otherwise say "I couldn't find it" and where it looked.
+4. In code: when a source is dropped because Posty never saw it, Posty gets one chance to correct the sentence before the answer is final, or it's shown as having no source.
+5. Measure it: made-up questions with no answer in the mail, files or rooms, some with a near miss (the right person, the wrong date), and tools that fail. Count made-up answers, and also "not found" when the answer was there, so Posty doesn't just become timid. Ask first before running it on the real model.
+**Open questions:** what the person saw made up (an example or two would show where to start); how a sentence without a source looks on screen (a mockup first); whether general knowledge is marked as not from their mail or files (suggested: yes, in a few words).
+**Done when:** on the made-up set, Posty invents nothing and says what it couldn't find and where it looked, on the small model too; it still finds the answers that are there as often as before; it never says something was done, or wasn't, against what happened; and scripted tests cover a failed tool, an empty search and a dropped source.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
