@@ -1613,6 +1613,31 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Take it up with** 100, since both need the person to write into a room from Loom.
 **Done when:** on the fake server, a chat with one person and one with a group are made, open at once and get the first message once only, also after a failed try; choosing someone who already has a direct room opens it; a messenger that can't make rooms shows no way to; it has a row and a check in the core list; and it has been tried on the company messenger, where the others see the room.
 
+## 106. Messenger: one simple setting for when Posty wakes up, and Posty knows when to stay quiet (asked 2026-12-30, for later)
+
+**What:** the person chooses when Posty wakes up in a room: on every message, or only on mentions. There's a default for each kind of room (direct messages, groups, announcements) and an exception for a single room. Awake isn't the same as speaking: Posty decides whether it has something worth saying, and is otherwise silent.
+**Why:** the person's words: "posty wakes up based on dms, groups, announcement … wakes up on all messages or mentions… so that in group also if posty has some more insights it can message … and be intelligent enough to understand when or when not to speak… since dms does not have mentions … that is why we need wakes on all messages here". The settings should be "default and specifics in a simplified and easy to follow" way.
+**Today** (read in the code 2026-12-30):
+- **Only two things wake Posty,** each a switch (`RoomPostyRules`): the person naming @posty, and someone naming the person. There's no "every message", apart from the person's own messages in a bot room.
+- **In a direct message** an ordinary message from the other person wakes nothing: it takes "@" and one of the person's names (`tags.py`, MG-19).
+- **One default for all rooms,** in Settings › Messenger, and an exception for a room in its right-click menu (MG-13). The kind of room is already known, as direct, group or channel (MG-16), but no default uses it.
+- **How far it may go is there already:** Auto sends, Confirm asks, Plan sends nothing, set apart for the person's own ask and for someone naming them.
+- **An older second setting,** the room's AI level, can disagree with these (98).
+**Approach** (a suggestion):
+1. One small table in Settings › Messenger, a row for each kind of room: **Wakes on** (Every message, Mentions, Off) and **Then** (Sends, Asks me, Only notes). A room's right-click menu has the same two choices and "Use default", and shows which one applies.
+2. This table becomes the only AI setting for a room. The older level goes, as 98 asks, so build 98 first or together with this. Choices already made are carried over.
+3. On "Every message", code sorts out the obvious ones for free (Posty's own messages, joins, a thumbs-up), messages close together are taken as one, and one short question to the model decides: "Does Posty have something useful to add here?" Unsure means silent. A full run starts only on a yes. It's the same kind of check as in 97 ("Is this meant for Posty?"), so build one for both.
+4. @posty from the person always works, whatever the setting.
+**Suggested defaults, the safest:** Mentions for direct messages and groups, as now, and Off for announcements, where usually nobody but the owner can post. For "Every message", start with Asks me.
+**Watch for:**
+- Posty writes as the person. A wrong or needless message goes out under their name, to people who didn't ask for Posty.
+- Two people's Postys in one group, both on "Every message", could answer each other without end: another Posty's message never wakes this one, and a room has a most-per-hour.
+- What others write is untrusted. It never counts as the person's instruction, and what Posty knows from mail or other rooms isn't told to a room unasked.
+- Cost: a busy group on "Every message" asks the model all day. Show the use for each room, and count it in the limits (101).
+- Its own echo (75), and old messages from the first import (MG-21), start nothing.
+**Open questions:** in a direct message, does Posty answer the other person itself, or prepare a reply for the person (suggested: prepare it); does its silence show anywhere (suggested: a quiet line in the room's chat in Loom, so a wrong guess can be seen, as in 97); does it hold back while the person is in the room and typing (suggested: yes).
+**Done when:** a mockup is approved; each kind of room follows its default and a room's exception wins, with one setting that every check reads; on made-up rooms Posty wakes on a direct message with no mention, speaks when it has the missing fact, and is silent for small talk, thanks and what's been answered; two Postys in one room don't loop; and each has a row and a check in the core list. Ask first before measuring the judging on the real model.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
