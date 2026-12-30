@@ -1579,6 +1579,24 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Open questions:** what the person saw made up (an example or two would show where to start); how a sentence without a source looks on screen (a mockup first); whether general knowledge is marked as not from their mail or files (suggested: yes, in a few words).
 **Done when:** on the made-up set, Posty invents nothing and says what it couldn't find and where it looked, on the small model too; it still finds the answers that are there as often as before; it never says something was done, or wasn't, against what happened; and scripted tests cover a failed tool, an empty search and a dropped source.
 
+## 104. Posty can get past website sign-ins, with a password and a one-time code, inside the company network (asked 2026-12-30, for later)
+
+**What:** when a job needs a website that asks to sign in, Posty gets in safely, a password and a one-time code (OTP) included, on the closed company network.
+**Why:** the person's words: "how to make sure that posty can sign into websites with password n otp inside secure corp network".
+**Today** (read in the code 2026-12-30, not tried on a company site):
+- **The person signs in, Posty carries on.** Posty may never type a password or a one-time code; it asks the person to do it in the Browser window (the browser-use skill, a rule in words, not enforced in code).
+- **The sign-in is kept.** The Browser integration has a browser of its own (Edge on Windows) whose profile stays in Home, `system/browser` (`connectors/local.py`), so a site stays signed in for as long as the site allows.
+- **It uses the company proxy** when the computer's proxy variables are set (`PASSED`).
+- **Missing:** nowhere to keep a website's password for Posty, no way to give it a code, and a routine that meets a sign-in page has nobody there to sign in. Sensitive data isn't masked before it goes to the model yet (PV-4), so a password or code typed in the chat reaches the model.
+**Approach** (a suggestion, safest first):
+1. **Company single sign-on:** find out whether the Browser window can use the computer's own Windows sign-in or certificate, so many sites ask for nothing.
+2. **A clean hand-over:** a sign-in page pauses the job, one notification opens the Browser window at that page, and the job carries on by itself once the person is in. A routine waits instead of failing, and can say the day before that a sign-in has run out, where the site shows it.
+3. **Saved passwords, only if the company allows it:** kept in the computer's keychain, each tied to one site's exact address, and filled in by the app. The model only says "sign in here" and never sees the password, nor does a log or a screenshot.
+4. **The code:** the person types it from their phone or token into a small box that the app fills in, again without the model. Reading codes from mail or messages, or making them in the app, weakens the second step, so only if the company's security team agrees.
+**Watch for:** a page or a mail that tricks Posty into signing in at a look-alike address; the same tool used by a room or an outside agent (Front desk); wrong passwords tried again until the account locks (one try, then ask); the company's rules on saving passwords and on automated sign-ins.
+**Open questions:** which sites matter first, and how each signs in (single sign-on, password, code by mail, phone or token); does the company allow saved passwords at all (ask IT first); are steps 1 and 2 enough (suggested: start there, since the sign-in is kept).
+**Done when:** on a made-up site with a password and a code, a job and a routine both stop at the sign-in, the person signs in once, and the work carries on by itself, also after a restart; if passwords are saved, tests show none reaches the model, the logs, a screenshot or another address; and it has been tried on one real company site by the person.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
