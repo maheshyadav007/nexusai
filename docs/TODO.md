@@ -1598,6 +1598,21 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Open questions:** which sites matter first, and how each signs in (single sign-on, password, code by mail, phone or token); does the company allow saved passwords at all (ask IT first); are steps 1 and 2 enough (suggested: start there, since the sign-in is kept).
 **Done when:** on a made-up site with a password and a code, a job and a routine both stop at the sign-in, the person signs in once, and the work carries on by itself, also after a restart; if passwords are saved, tests show none reaches the model, the logs, a screenshot or another address; and it has been tried on one real company site by the person.
 
+## 105. Start a new chat room from Loom (asked 2026-12-30)
+
+**What:** start a new Messenger room, with one person or a group, without leaving Loom.
+**Why:** the person's words: "initiate new chat room from loom itself".
+**Today** (read in the code 2026-12-30):
+- **Rooms only come in.** Loom shows the rooms the messenger already has; nothing in the app or its messenger plugins' contract can make one (`matrix.py`, `docs/MESSAGES_CONTRACT.md`).
+- **A new room shows up by itself** once the person is in it: the Matrix reader imports any joined room at its next sync. An invitation isn't looked at.
+- **People known so far** are those seen in rooms already here (`chat_people`), with name, email and department where the bridge gives them. There's no search of the whole company.
+- **Writing in it:** what the person types in a room's chat goes to Posty; only Posty sends into rooms (see 100).
+**Approach** (a suggestion): a New chat icon in Messenger's header opens a small step sheet: People › Name (a group only) › First message. One person who already has a direct room opens that room instead of a second one. The new room opens at once, with its AI settings from the messenger's defaults. A messenger says whether it can make rooms, as it does for sending, and the icon isn't there when it can't. Mockup first.
+**To check first:** whether making a Matrix room also makes a real chat in the company messenger. That's up to its bridge; without it, the room would exist only on the Matrix side and the others would never see it.
+**Open questions:** can people outside the known ones be found, by a company search or a typed address; does the first message go as the person wrote it (suggested: yes); may Posty start a room when asked (suggested: later, following the same Allow, Ask or Off as its other tools).
+**Take it up with** 100, since both need the person to write into a room from Loom.
+**Done when:** on the fake server, a chat with one person and one with a group are made, open at once and get the first message once only, also after a failed try; choosing someone who already has a direct room opens it; a messenger that can't make rooms shows no way to; it has a row and a check in the core list; and it has been tried on the company messenger, where the others see the room.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
