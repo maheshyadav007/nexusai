@@ -23,6 +23,14 @@ from .reference import ReferenceProvider
 from .schema import Arm, Assertion, Event, Scenario, Trial
 
 
+def _settings(permission: dict[str, Any]) -> dict[str, Any]:
+    """The app's settings for a case written with a "mode". The cases keep it, so their digests
+    still match earlier runs; it converts the way a person's saved setting does."""
+    from nexusai.modules.agent import policy
+
+    return policy.upgraded(dict(permission)) if "mode" in permission else dict(permission)
+
+
 class BudgetExceeded(Exception):
     pass
 
@@ -271,7 +279,11 @@ class AppWorld:
         self.do("messages.ingest", **messenger_batch(self.case))
         for room in self.ask("messages.rooms", active=200)["rooms"]:
             if room["source"] == SOURCE:
-                self.do("messages.room.set", id=room["id"], ai_level="when_i_ask")
+                self.do(
+                    "messages.room.set",
+                    id=room["id"],
+                    posty={"messaged": "off", "tagged": "off", "posty": "auto"},
+                )
         self.event(
             "world_ready",
             sources=["email", "messenger"],
@@ -282,7 +294,7 @@ class AppWorld:
         return self
 
     def permission_settings(self) -> dict[str, Any]:
-        settings = dict(self.case.permission)
+        settings = _settings(self.case.permission)
         # Evaluator files and unrestricted machine/network access are not benchmark tools.
         settings["command"] = "off"
         settings["tools"] = {
@@ -601,7 +613,7 @@ class AppWorld:
             self.settle()
             self.event("application_restarted")
         elif event.kind == "permission":
-            self.do("permissions.save", **event.body)
+            self.do("permissions.save", **_settings(event.body))
         elif event.kind == "advance":
             self.clock["now"] += timedelta(**event.body)
             from nexusai.modules.agent import module as agent
