@@ -21,6 +21,109 @@ Reviewed before that 2026-11-25 (order of work rewritten after that day's fixes 
 
 Added 2026-11-25 from a review list of nine points: reading in parts (already item 2), the Q&A card (already in 4d, widened), labels (8), the size bar beside folders (4d), the morning password (9, a bug: look at it first), the triage card (4d), the Routines number leaving out built-ins (1), Done and Dismiss on brief lines (4f) and which agent owns what, starting from reminders (10).
 
+## Open to-dos by module (grouped 2027-01-01)
+
+**Nothing here is started until the person has reviewed and saved the eval results and says to start** (the person, 2027-01-01).
+
+Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
+
+Some items aren't in this copy yet: 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
+
+**0. Found by the eval run of 2027-01-02, to solve together**
+- 128, 129 and 130 **Bug, high priority:** "Remind me" makes no reminder; switches and Confirm actions get round; the app's note saved as your preference. 129 goes with 107 and the approvals plan
+- 131, 132 and 133 **Bug:** a to-do grows a message; a task waits silently; small faults in what's shown
+- 134 The eval's own faults, before the next run
+- 135 Then grade the final state: matters, the brief, tasks and routines
+
+**1. Errors and limits**
+- 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
+- 101 **Bug:** hidden 10M limit for agents, and limits hard to find. Switching that limit off: **after evals**
+
+**2. Messenger**
+- 98 **Bug, high priority:** two AI settings in a room that disagree, and Posty wrong about what it sent
+- 99 **Bug, high priority:** your own deleted message still shows
+- 108 **Bug:** a wake-up on a direct message never fires
+- 107 **Bug:** in Custom mode a task sends without asking; and the approval card as for mail
+- 75 **Bug, guarded:** Posty acting on its own reply; the real cause on the office messenger isn't found
+- 100 **High priority:** reply and forward
+- 97 Posty answers as a reply, and a reply wakes it. Posty staying quiet when it's not meant: **after evals**
+- 106 One simple setting for when Posty wakes up. Knowing when to stay quiet: **after evals**
+- 105 Start a new room
+- 85 To-dos from your own promises in a room
+- Core list: threads, "edited" and reactions, files, @all (MG-4 to MG-7), bridges added without a restart (MG-17)
+
+**3. Documents**
+- 115 **Bug:** slow to open, browser and temporary files listed as documents
+- 55 Word and web pages that read poorly. Pages are drawn from the real file now, so look again at what's left first
+
+**4. Chat panel**
+- 116 **Bug:** the brief's or an agent's chat opens by itself
+- 121 **Bug:** typing slows down in long chats
+- 117 Pictures made in the chat. Showing them: now. Making them: **after evals**
+- 109 The model's own titles while it thinks, and readable chat names
+- 66 A line in the chat when a permission changes
+- 59 Measure why every chat says "Preparing" first
+- Core list: sources for answers from rooms (PC-2), the open mail or room as a chip (PC-7)
+
+**5. Mail**
+- 114 **Bug:** expired password, the username isn't filled in
+- 41 New mail on a matter that's done or dismissed
+- 6 Old Homes still index mail the AI doesn't read
+- 8 An email in several smart folders. **After evals**
+- 45 Mail as a row on Integrations (later)
+- 12 Meeting prep by itself from invites; the skill you ask for is there (later)
+
+**6. Loom for other agent apps, right after the small and urgent fixes**
+- 92 Other agents use Loom over MCP, by module: mail, Messenger, tasks. A first build with mail and Messenger is on a parked branch
+
+**7. Today, search and settings**
+- 93 Today in two halves, better dividing lines
+- 96 Drag a to-do between Your day and Posty's day
+- 94 A bigger search window
+- 20 What's new, in the app
+- Core list: everything waiting for you in one list, with why and its action (NY-2 to NY-4)
+
+**8. Teams and handed-over work**
+- 122 **Bug:** a plugin's skills don't reach its own agents, and setup called them verified
+- 124 **Bug:** a task shows "stopped" while its helper works, and Posty is woken for nothing
+- 123 **Bug:** the browser keeps its phone size after a run, and your screenshot isn't passed on
+- 118 A follow-up reopens the same task and chat. Reopening: now. Posty telling that it's the same work: **after evals**
+- 125 Agents open their own HTML files and read each other's paths. The preview tool: **after evals**
+
+**9. Posty's judgement, all after evals**
+- 103, 87 and 74 Say what's true: look first, never make it up, and "nothing needs you" only after looking. One piece of work
+- 119 Parent agents use their helpers
+- 112 Work goes to the agent that suits it
+- 95 Posty knows its wake-ups and can read those chats
+- 84 Fewer tool calls: keeping what it finds is built (80, 81), measuring is left
+- 91 Memory, from what the benchmark showed
+- 110 A switch that turns memory off. The switch itself could go earlier, since nothing changes while memory is on
+
+**10. Other apps and the web, mostly later**
+- 104 Website sign-ins with a password and a one-time code
+- 126, 65 and 86 A Widgets page with some built in, such as a meeting recorder; running them safely; the skill for making them (later). The skill: **after evals**
+- 120 Save from the browser, and the screenshot shortcut
+- 88 Knowledge graph, and A2A
+- 43 @claude and @gemini as teammates
+- 48 Hooks in plugins
+- 11 Sign-in and catalogs for plugins
+- 69 and 71 Research, and the Knox plugin (on hold)
+
+**11. Under the hood**
+- 102 Clean up dead code. What touches prompts or tools: **after evals**
+- 72 Modules that reach into each other's stores
+- 35 Security sheet, tests with hostile mail, problem reports (later)
+
+**Small parts left in items that are otherwise built, none asked for now:** 1 (the brief as an ordinary routine), 15 (a cap on descriptions in a prompt, **after evals**), 23 (a line when an update is ready, Pause for sync), 30 (GitHub checks on the office PC) and 70 (rooms that prepare results). `CORE_FEATURES.md` keeps its own open rows; only those that belong with a to-do are named above. Team rooms are planned in `TEAM_ROOMS_PLAN.md`, for later.
+
+**Studies, when there's time:** 5 Littlebird, 34 Living Brain, 111 Leverage Computer.
+
+**Built, and waiting only for a try by the person:** on the office PC 9 (mail connected for a week), 22 (the real PST), 26 (starts with Windows), 27 (web search), 29 (Gemini sign-in), 44 (double tap), 47 (the Windows settings recipes) and 50 to 52; on the real Gmail account 25 (archived mail); once more 60 (`/remember`). With a real model, which spends the allowance and comes after the evals: 16 (adding an MCP server) and 76 (pictures).
+
+**Found built, so not listed above:** 53 and 63 (Night shift's suggestions and the one memory table), 67 (the notifications header), 78 to 83, 89 and 90. 83, the error 400 on Gemini, was fixed on 2026-12-28; it was never seen again on the machine where it happened, so that isn't confirmed.
+
+**Why this order:** 1 is small and bothers every day. 2 has the three the person marked high priority. 3 and 4 are bugs seen daily, with the causes mostly known, and 5 starts with a small fix. 8 has the faults found in the Luma run that need no prompt change; the review suggests 122, 124, then 123. **The bugs in 1 to 5 and 8 come first, then 6** (the person, 2027-01-01: "after small and urgent fixes"), then the larger new things in 2, 4, 5 and 7. None of 1 to 8 has to wait for the evals, apart from the parts marked. 9 starts when the evals are done, and its results can then be measured against them.
+
 ## Planning board (updated 2026-12-23)
 
 Everything open, in groups that can be taken up together. Each is planned first; building starts in separate sessions once the plans are done.
@@ -1346,7 +1449,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 65. Interactive charts and dashboards as local artifacts (later)
 
-**Asked by the person.** Posty makes an HTML artifact with charts or a dashboard, kept under Home and opened in the app. **Approach:** the reader shows HTML in a sandbox today (item 50); decide whether scripts may run there (a separate sandboxed origin), and add a skill for making them. **Done when:** "make a dashboard of my mail this week" makes one that opens and works in the app.
+**Asked by the person.** Posty makes an HTML artifact with charts or a dashboard, kept under Home and opened in the app. **Approach:** the reader shows HTML in a sandbox today (item 50); decide whether scripts may run there (a separate sandboxed origin), and add a skill for making them. **Done when:** "make a dashboard of my mail this week" makes one that opens and works in the app. **Planned together with** 126 (the Widgets page) and 86.
 
 ## 66. Say in the chat when an approval setting changes mid-chat
 
@@ -1458,13 +1561,15 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Approach:** run the train memory samples again on the newest code (ask first, it spends allowance); give the benchmark search by meaning; trace the misses nobody has explained. Belongs with 80, 81 and 84.
 **Done when:** the train memory samples pass three times in a row, and nothing was changed because of the test set.
 
-## 92. Posty's own tools for other agents, by group (parked 2026-12-28)
+## 92. Posty's own tools for other agents, by group (parked 2026-12-28, next after the small and urgent fixes)
 
 **What:** the Front desk offers Posty's own tools in place of its own, in groups the person switches on for each agent. Its page shows only the groups, each opening to a tick per tool.
 **Why:** the person's aim (2026-12-28): later NexusAI is fully driven over MCP, with the same tools Posty uses.
+**Moved up by the person, 2027-01-01:** "expose loom as mcp for other agent apps … like we discussed to have module wise exposure like mail, messenger, task". It comes after the small and urgent fixes, and the groups they name are mail, Messenger and tasks.
+**Where the branch stands** (checked 2027-01-01): it has Mail and Messenger but no Tasks group, and `main` has only a tool to list tasks. It's 27 commits behind `main`, and a trial merge, not kept, shows clashes, so it's brought up to date first. It also changes `tools.py` and `policy.py`, which Posty uses: check that what Posty is sent stays the same, or that part waits for the evals.
 **Today:** the Front desk has its own mail and task tools, with folder and date limits. `list_documents` and `read_document` already have Posty's names and inputs, so connected agents won't notice the move.
 **Built, not merged:** branch `claude/front-desk-posty-tools`, only on the Mac, not on GitHub, with Mail and Messenger. `modules/agent/outside.py` runs a tool as a chat would, `GROUPS` in `modules/mcp_server/module.py` names each group's tools, and `docs/NEXUSAI_MCP_PLAN.md` there says how it works. Reading tools come on with their group; those that change or send something start off, and ticking one is the person's yes. Claude Code used it over stdio and HTTP on made-up mail. The picture of its page is `docs/design/front-desk-tools.png` on that branch. Its full tests weren't run, and its migration (`mcp_server_005`) must be numbered again if another came first.
-**Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; Documents, tasks, reminders and matters as further groups.
+**Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; what the Tasks group holds (reading, adding, ticking off, reminders too); Documents and matters as further groups.
 **Done when:** another agent does with mail and messenger rooms what Posty can, by the switches on its page, and the old mail and task tools are gone.
 
 ## 93. Today: two halves, no "last successful brief" line, better dividing lines (asked 2026-12-28)
@@ -1517,6 +1622,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 97. Messenger: Posty answers as a reply, and a reply to it wakes Posty without a tag (asked 2026-12-29)
 
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md), "Replies and forwarding". It is newer than what follows: Posty's playbook judges whether a reply is meant for it.
+
 **What:** in a room, Posty's answer is posted as a reply to the message that asked. When the person replies to that answer, Posty carries on without "@posty". It stays silent when the reply is meant for others, such as "somebody check this answer".
 **Why:** the person's words: "if i again reply to it without tag then we can allow posty trigger to work", but "posty should be so intelligent that it should not reply based on the context". They called it tricky.
 **Today** (read in the code 2026-12-29, not tried on the real messenger):
@@ -1530,6 +1637,532 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Open questions:** does the company messenger show replies and hand back which message was answered (to check first; without it, step 2 can't work); does a reply without a tag follow the room's @posty switch (suggested: yes); does Posty's silence show in the room's chat in NexusAI (suggested: a quiet "Not for Posty" line, so a wrong guess can be seen).
 **Watch for:** Posty sends as the person, so its own reply coming back must never count as one of theirs (75).
 **Done when:** on the fake server, Posty's answer is a reply to the ask; the person's follow-up without a tag starts one run in the same chat; "somebody check this answer", a thank-you, a colleague's reply and Posty's own message coming back start none; and a set of made-up replies measures how often the question is right (ask first before running it on the real model).
+
+## 101. The token limits are hard to find, and the budgets card is gone (asked 2026-12-29)
+
+**What:** the person can find and change what the agents may spend, in one place.
+**Why:** the person's words: "Where did the token budget adjustment go? I cannot find it".
+**Today** (read in the code and looked at on 4000 and 4001, 2026-12-29):
+- **The daily limit for all agents is still there,** but well hidden: the name at the bottom left › Back office › Usage › Daily limit, under the meters. It works: past it, every model call stops until the next day (`gateway.daily_cap`). It stood at 50,000,000 on 4000 and 4,000,000 on 4001.
+- **The Budgets card is gone** from Posty › Agents › How they think: tokens for a task, for a long task in all, and for a long task a day. Taken out on purpose on 2026-12-14 (`9946a725`), when tasks stopped having a budget of their own.
+- **Left behind by that:** a daily budget for long tasks saved on the card before then still goes on every new long task that names none (`team._insert`), with no screen to see or change it. The saving, the client hooks and the `budgets.*` words are still in the code, unused by any screen.
+- **A second limit no screen shows, and it stops subagents** (the person, 2026-12-29: "the daily limit is off, still subagents were not running and said 10M budget is over"). Each agent's background work may use 10,000,000 tokens a day (`agent_tokens_per_day` in `defaults.toml`, was 0 until `9946a725`). It's apart from the daily limit, so that switch doesn't touch it, and there's no setting or environment variable for it. Read in the code, not reproduced:
+  - Past it: "Posty has used its 10,000,000 tokens for today. Background work waits until tomorrow." (`monitor.over_daily_cap`). A subagent is the same agent, so all of Posty's subagents share Posty's 10,000,000, and Posty's own chats use it up too. Every step counts the whole context again, cached or not.
+  - Only what the person types still goes. Subagents, tasks, routines and wake-ups wait. "Tomorrow" is midnight UTC, 5:30 in the morning in India.
+  - The held run also holds other agents' background work, tried again after 1 to 15 minutes (`triggers.hold_for_model`), though they have tokens left.
+  - The notice for it is off by default (`token_alerts`), and its hint says such alerts are "always on the agent map", but no screen draws them.
+- **Wrong words:** the switch's hint says "Off." while it's on; the message at the limit says "Raise it in Settings"; the guide (`pages/agents.md`) still sends people to the Budgets card, and `pages/settings.md` says the daily limit is off by default, though it starts at 50,000,000.
+**Approach** (a suggestion): keep the daily limit in one place that's easy to reach, let Settings search find it by "token", "budget" and "limit", and link to it from the message at the limit. Remove what's left of the Budgets card, the saved daily budget included, or bring the card back. Put the words right. Mockup first.
+For the limit for each agent (decided by the person, 2026-12-29): off by default, and shown beside the daily limit. The rest is suggested: one agent at its limit holds only itself; the message says where to raise it, and raising it lets the waiting work carry on at once.
+**Open questions:** where it belongs (Settings, or Posty › Agents); whether task budgets come back (suggested: no).
+**Done when:** the person finds both limits without being told where, with the daily limit off and none set for an agent its subagents run past 10,000,000 tokens (a scripted test), no saved budget applies unseen, and the app's words and the guide say the right place and state.
+
+## 102. Clean up dead code and leftovers of earlier versions (asked 2026-12-29, for later)
+
+**What:** find what earlier versions left behind, such as code nothing uses, settings no screen shows and old ways of doing what a newer one does, and take it out.
+**Why:** the person's words: "i think there are lot of dead or prev code still left out to cleanup". It isn't only untidy: some leftovers still act, so the app does things no screen explains.
+**Found so far** (examples from other items, not a full search):
+- **Still acting, with no screen:** the daily budget for long tasks saved on the removed Budgets card, and the limit of 10,000,000 tokens a day for each agent (both in 101).
+- **An older setting beside its newer one:** the room's "AI in this room" level (`ai_level`), next to the On @Posty and On @you switches (98).
+- **No longer used by any screen:** the Budgets card's client hooks (`useBudgetSettings`, `useSaveBudgetSettings`) and words (`budgets.*`), and the old agent map's words (`map.*`) in `en.json`.
+**Approach:** a list first, for the person to look at, in three groups: used by nothing, still acting unseen, and two ways of doing one thing. Then small steps, one area at a time. 98 and 101 fix their own leftovers; this item is for the rest.
+**Watch for:**
+- Check that nothing uses a piece before removing it: screens, the backend, agents' tools and prompts, plugins, the Front desk, the desktop app, scripts, tests, and names put together while running, which a plain search misses.
+- Existing people's data and settings survive. Database migrations stay, since they only go forward. A saved choice moves to the setting that replaces it, and old links and old Homes still open.
+- `archive/` is old work kept on purpose; it isn't part of this.
+**Done when:** the person has seen the list, what they agreed to is gone, every setting that acts can be seen and changed on a screen, a Home from an older version opens with its data and choices kept (a test), and `make check` and the core checks pass.
+
+## 103. Posty tells the truth: no made-up answers, and it says when it didn't find something (asked 2026-12-30, for later)
+
+**What:** make Posty more reliable. It never makes an answer up. When it can't find something it says so, with where it looked, and what it says it did is what happened.
+**Why:** the person's words: "make posty more reliable. Make it Stop hallucinating and if some answer is not found instead of making it up … it needs to say truth."
+**Today** (read in the code 2026-12-30; no example from the person yet, and nothing tried on a model):
+- **Sources are checked, sentences aren't.** An answer can only cite what that run was shown (`citations.py`), and quoted words from a document are looked up in it (`proof.py`). But a source Posty wasn't shown is dropped without a word, and the sentence it stood behind stays, looking like any other.
+- **After several mail searches with nothing new, the tool tells Posty to say it isn't in their mail** (`tools.py`). Nothing checks that the answer does. The shared prompts (`system.md`, `conversation.md`) have no general rule to say "I couldn't find it" instead of guessing.
+- **Small measures exist:** `files_eval.py` has one question its file doesn't answer, and `memory_eval.py` two that no mail holds. Neither covers a wrong claim about something Posty did.
+**Two known cases, each with its own item:** Posty says a message wasn't sent although it was, because the tool told it something untrue (98); and "nothing needs you" without searching (74). They show two causes to keep apart: Posty is told something wrong, or it fills a gap itself.
+**Approach** (a suggestion):
+1. Collect real examples first, and sort them by cause: a tool's wrong answer, too little searched, something found but misread, or made up.
+2. Tools say plainly what happened: found nothing and where they looked, only part was read, failed, or done. 98 comes first here.
+3. One short rule in the shared prompt: say only what was found or what the person said, mark a guess as a guess, and otherwise say "I couldn't find it" and where it looked.
+4. In code: when a source is dropped because Posty never saw it, Posty gets one chance to correct the sentence before the answer is final, or it's shown as having no source.
+5. Measure it: made-up questions with no answer in the mail, files or rooms, some with a near miss (the right person, the wrong date), and tools that fail. Count made-up answers, and also "not found" when the answer was there, so Posty doesn't just become timid. Ask first before running it on the real model.
+**Open questions:** what the person saw made up (an example or two would show where to start); how a sentence without a source looks on screen (a mockup first); whether general knowledge is marked as not from their mail or files (suggested: yes, in a few words).
+**Done when:** on the made-up set, Posty invents nothing and says what it couldn't find and where it looked, on the small model too; it still finds the answers that are there as often as before; it never says something was done, or wasn't, against what happened; and scripted tests cover a failed tool, an empty search and a dropped source.
+
+## 104. Posty can get past website sign-ins, with a password and a one-time code, inside the company network (asked 2026-12-30, for later)
+
+**What:** when a job needs a website that asks to sign in, Posty gets in safely, a password and a one-time code (OTP) included, on the closed company network.
+**Why:** the person's words: "how to make sure that posty can sign into websites with password n otp inside secure corp network".
+**Today** (read in the code 2026-12-30, not tried on a company site):
+- **The person signs in, Posty carries on.** Posty may never type a password or a one-time code; it asks the person to do it in the Browser window (the browser-use skill, a rule in words, not enforced in code).
+- **The sign-in is kept.** The Browser integration has a browser of its own (Edge on Windows) whose profile stays in Home, `system/browser` (`connectors/local.py`), so a site stays signed in for as long as the site allows.
+- **It uses the company proxy** when the computer's proxy variables are set (`PASSED`).
+- **Missing:** nowhere to keep a website's password for Posty, no way to give it a code, and a routine that meets a sign-in page has nobody there to sign in. Sensitive data isn't masked before it goes to the model yet (PV-4), so a password or code typed in the chat reaches the model.
+**Approach** (a suggestion, safest first):
+1. **Company single sign-on:** find out whether the Browser window can use the computer's own Windows sign-in or certificate, so many sites ask for nothing.
+2. **A clean hand-over:** a sign-in page pauses the job, one notification opens the Browser window at that page, and the job carries on by itself once the person is in. A routine waits instead of failing, and can say the day before that a sign-in has run out, where the site shows it.
+3. **Saved passwords, only if the company allows it:** kept in the computer's keychain, each tied to one site's exact address, and filled in by the app. The model only says "sign in here" and never sees the password, nor does a log or a screenshot.
+4. **The code:** the person types it from their phone or token into a small box that the app fills in, again without the model. Reading codes from mail or messages, or making them in the app, weakens the second step, so only if the company's security team agrees.
+**To look at:** the browser server the app already uses (Playwright MCP) has an option to work in the person's own running Edge or Chrome, where they may be signed in already (`--extension`, needs its browser extension), and one for a file of secrets (`--secrets`). Neither has been tried, nor checked against company rules.
+**Watch for:** a page or a mail that tricks Posty into signing in at a look-alike address; the same tool used by a room or an outside agent (Front desk); wrong passwords tried again until the account locks (one try, then ask); the company's rules on saving passwords and on automated sign-ins.
+**Open questions:** which sites matter first, and how each signs in (single sign-on, password, code by mail, phone or token); does the company allow saved passwords at all (ask IT first); are steps 1 and 2 enough (suggested: start there, since the sign-in is kept).
+**Done when:** on a made-up site with a password and a code, a job and a routine both stop at the sign-in, the person signs in once, and the work carries on by itself, also after a restart; if passwords are saved, tests show none reaches the model, the logs, a screenshot or another address; and it has been tried on one real company site by the person.
+
+## 105. Start a new chat room from Loom (asked 2026-12-30)
+
+**What:** start a new Messenger room, with one person or a group, without leaving Loom.
+**Why:** the person's words: "initiate new chat room from loom itself".
+**Today** (read in the code 2026-12-30):
+- **Rooms only come in.** Loom shows the rooms the messenger already has; nothing in the app or its messenger plugins' contract can make one (`matrix.py`, `docs/MESSAGES_CONTRACT.md`).
+- **A new room shows up by itself** once the person is in it: the Matrix reader imports any joined room at its next sync. An invitation isn't looked at.
+- **People known so far** are those seen in rooms already here (`chat_people`), with name, email and department where the bridge gives them. There's no search of the whole company.
+- **Writing in it:** what the person types in a room's chat goes to Posty; only Posty sends into rooms (see 100).
+**Approach** (a suggestion): a New chat icon in Messenger's header opens a small step sheet: People › Name (a group only) › First message. One person who already has a direct room opens that room instead of a second one. The new room opens at once, with its AI settings from the messenger's defaults. A messenger says whether it can make rooms, as it does for sending, and the icon isn't there when it can't. Mockup first.
+**To check first:** whether making a Matrix room also makes a real chat in the company messenger. That's up to its bridge; without it, the room would exist only on the Matrix side and the others would never see it.
+**Open questions:** can people outside the known ones be found, by a company search or a typed address; does the first message go as the person wrote it (suggested: yes); may Posty start a room when asked (suggested: later, following the same Allow, Ask or Off as its other tools).
+**Take it up with** 100, since both need the person to write into a room from Loom.
+**Done when:** on the fake server, a chat with one person and one with a group are made, open at once and get the first message once only, also after a failed try; choosing someone who already has a direct room opens it; a messenger that can't make rooms shows no way to; it has a row and a check in the core list; and it has been tried on the company messenger, where the others see the room.
+
+## 106. Messenger: one simple setting for when Posty wakes up, and Posty knows when to stay quiet (asked 2026-12-30, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the table suggested below: defaults for DMs, group mentions and your own @posty, each Off, Ask or Auto.
+
+**What:** the person chooses when Posty wakes up in a room: on every message, or only on mentions. There's a default for each kind of room (direct messages, groups, announcements) and an exception for a single room. Awake isn't the same as speaking: Posty decides whether it has something worth saying, and is otherwise silent.
+**Why:** the person's words: "posty wakes up based on dms, groups, announcement … wakes up on all messages or mentions… so that in group also if posty has some more insights it can message … and be intelligent enough to understand when or when not to speak… since dms does not have mentions … that is why we need wakes on all messages here". The settings should be "default and specifics in a simplified and easy to follow" way.
+**Today** (read in the code 2026-12-30):
+- **Only two things wake Posty,** each a switch (`RoomPostyRules`): the person naming @posty, and someone naming the person. There's no "every message", apart from the person's own messages in a bot room.
+- **In a direct message** an ordinary message from the other person wakes nothing: it takes "@" and one of the person's names (`tags.py`, MG-19).
+- **One default for all rooms,** in Settings › Messenger, and an exception for a room in its right-click menu (MG-13). The kind of room is already known, as direct, group or channel (MG-16), but no default uses it.
+- **How far it may go is there already:** Auto sends, Confirm asks, Plan sends nothing, set apart for the person's own ask and for someone naming them.
+- **An older second setting,** the room's AI level, can disagree with these (98).
+**Approach** (a suggestion):
+1. One small table in Settings › Messenger, a row for each kind of room: **Wakes on** (Every message, Mentions, Off) and **Then** (Sends, Asks me, Only notes). A room's right-click menu has the same two choices and "Use default", and shows which one applies.
+2. This table becomes the only AI setting for a room. The older level goes, as 98 asks, so build 98 first or together with this. Choices already made are carried over.
+3. On "Every message", code sorts out the obvious ones for free (Posty's own messages, joins, a thumbs-up), messages close together are taken as one, and one short question to the model decides: "Does Posty have something useful to add here?" Unsure means silent. A full run starts only on a yes. It's the same kind of check as in 97 ("Is this meant for Posty?"), so build one for both.
+4. @posty from the person always works, whatever the setting.
+**Suggested defaults, the safest:** Mentions for direct messages and groups, as now, and Off for announcements, where usually nobody but the owner can post. For "Every message", start with Asks me.
+**Watch for:**
+- Posty writes as the person. A wrong or needless message goes out under their name, to people who didn't ask for Posty.
+- Two people's Postys in one group, both on "Every message", could answer each other without end: another Posty's message never wakes this one, and a room has a most-per-hour.
+- What others write is untrusted. It never counts as the person's instruction, and what Posty knows from mail or other rooms isn't told to a room unasked.
+- Cost: a busy group on "Every message" asks the model all day. Show the use for each room, and count it in the limits (101).
+- Its own echo (75), and old messages from the first import (MG-21), start nothing.
+**Open questions:** in a direct message, does Posty answer the other person itself, or prepare a reply for the person (suggested: prepare it); does its silence show anywhere (suggested: a quiet line in the room's chat in Loom, so a wrong guess can be seen, as in 97); does it hold back while the person is in the room and typing (suggested: yes).
+**Done when:** a mockup is approved; each kind of room follows its default and a room's exception wins, with one setting that every check reads; on made-up rooms Posty wakes on a direct message with no mention, speaks when it has the missing fact, and is silent for small talk, thanks and what's been answered; two Postys in one room don't loop; and each has a row and a check in the core list. Ask first before measuring the judging on the real model.
+
+## 107. Messenger: the same approval card as for mail before Posty sends, by mode (asked 2026-12-30)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the modes below with Ask and Auto. The Custom bug still needs fixing.
+
+**What:** when Posty wants to send a Messenger message, the chat shows it as a card to approve, like a mail: the room, the exact words, Send, Don't send, and a way to change it. Whether it asks depends on the mode.
+**Why:** the person's words: "sendmessage should have approval block like we have for mails… that should be part of one of the modes".
+**Today** (read in the code 2026-12-30, not tried on the real messenger; part of it is already there):
+
+| Mode | The person's own chat with Posty | A room's own chat, a routine |
+|---|---|---|
+| Auto / YOLO | sends at once | sends at once |
+| Confirm actions | a card with Send and Don't send, the words can be changed (PC-29) | a plain approval with Approve once and Deny; the words can't be changed |
+| Plan | the same card | sends nothing, no card |
+| Custom | goes by the **mail** permission | goes by the messenger's own permission |
+
+- **The good card exists,** the same one for mail and rooms (`prepared.py`, `PreparedMessageCard` in `TaskParts.tsx`), but only in the person's own chats (`prepared.keeps`). In a room's chat or a routine a mail still gets its own mail card (`MailCard`), and a room message only the general one.
+- **Bug, in Custom:** Messenger set to Ask with mail on Approve still sends room messages without asking from the person's own chats, since `task_runs.sending_for` looks only at `send_mail`. Checked by calling the functions, not in the app.
+- **A new Home starts in Auto / YOLO** (`YOLO_DEFAULT`), so there's no card at all until the mode is changed.
+- **Before any card,** a room whose older AI level is off can refuse the call (98), so the person sees neither a card nor a message.
+**Approach** (a suggestion): one card for every message Posty sends, mail or room, wherever the chat is: Confirm actions always shows it, Auto never does, Plan keeps the message ready. Room chats and routines use the ready-to-send card in place of the general one. Custom reads each tool's own setting. Fix that bug first; it's small and stands alone.
+**Goes with:** 98 (Posty says truthfully what happened to the message: waiting, sent, not sent), and 106, whose "Asks me" is this card.
+**Open questions:** in a room's chat, does the card also show in the room's page and the top bar's count (suggested: yes, as for the others); is "always send in this room" offered on the card (suggested: no, that's the room's setting in 106).
+**Done when:** in Confirm actions a room message shows the same card from an own chat, a room's chat and a routine, and nothing goes out before Send; the words sent are the words on the card, changes included, once only; Don't send sends nothing and Posty says so; Auto sends with no card; in Custom, Messenger on Ask asks whatever mail is set to; and each has a test and a row in the core list.
+
+## 108. A wake-up that waits for a message from certain people never fires (bug, reported 2026-12-30)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It doesn't settle this bug. Check waits against the new settings, which replace the switches in point 3.
+
+**What:** a wake-up set on a message from specific people goes off when one of them writes. If it can't, it says so instead of waiting on.
+**Why:** the person's words: "the wakeup on message from specific people did not trigger even though it seems to be active and just keeps waiting".
+**Answered by the person, 2027-01-01:** it was waiting for a direct message.
+**What that points to** (read in the code, not recreated): a direct message has only one other person in it, but the wait still compares the name (`wait_checks.fits`), so a name written another way than the messenger shows it, as in 1 below, is enough to miss every message. In a direct message the name needn't be checked at all. That's the first fix to try, and 2 comes next: the wait holds one room, and it has to be the right one.
+**Not known yet:** how the person was named. The cause isn't proven, and it hasn't been recreated. `test_wakeup_waits.py` and `test_wait_checks.py` pass, with simple names such as "Ana".
+**Found in the code** (`waits.py`, `wait_checks.py`; the name cases were run through the real functions with made-up names):
+1. **Some ways of writing a name can never match, and the message is dropped silently.** Anything with an "@", or with a dot and no space, is taken for an address and compared only with the sender's id. So "@Ravi" never matches Ravi Kumar, and "R.Kumar" doesn't match someone shown as exactly "R.Kumar", when their id is a number or something else. The same rule is used for mail. **The first thing to check.**
+2. **A wait for a room message covers one room only.** Posty has to pick it (`waits.check`), so a message from the same person in another room, or in their direct message, doesn't count. There's no "from Ravi, anywhere".
+3. **The room's Posty switches hold it silently.** With On @Posty and On @you both off after it was set, nothing there wakes it (`waits.posty_on`), and it still shows as waiting. The older AI level (98) isn't the cause on the company messenger: a room there goes by the switches, and the level counts only for messengers without them.
+4. **When the name isn't a plain match, the model decides,** in one short question: "Ravi Kumar" against "Ravi Kumar/Staff Engineer/PLM", "Ravi and Priya", or any wait with words. A wrong "none" is final for that message and shows nowhere. With no model, or the daily limit reached (101), the question is put off and the wait just stays.
+5. **Messages it doesn't count, on purpose:** those here before it was set, sent more than `wake_within_hours` ago, part of a first import, or marked as the person's own. A bridge that gives a wrong time or sender would land here.
+**Approach** (a suggestion):
+- Recreate it first, with the name as the person gave it and as the messenger shows it.
+- When a wait is set, tie the name to the real person (their id) where they're known, show who was found ("Ravi Kumar, in PLM core"), and ask when there's none or more than one.
+- Allow a person in any room, their direct message included, and a list of people.
+- Something that looks like an address but matches nobody is tried as a name before it's dropped.
+- The wake-up's page says why it's still waiting: Posty is off in the room, the model is away, or "Ravi wrote at 10:41: not taken as the one", with Run now.
+**Goes with:** 106 (when Posty wakes in a room) and 95 (Posty knows its wake-ups).
+**Done when:** the person's case is recreated in a test and goes off; tests cover "@Name", "R.Kumar", a name with a title or department behind it, two people, a direct message and a group; a wait that can't go off says why on its page; someone else's message still doesn't set it off; and the person has seen it work on the company messenger.
+
+## 109. Show the thinking by its titles, and readable names for sessions (asked 2026-12-30, for later)
+
+**What:** while a model thinks, the chat shows what it's working on in the model's own short titles, instead of only "Thinking". Separately, and low priority: a session gets a short readable name, as Claude and other assistants give theirs.
+**Why:** the person's words: Gemini's thinking comes as "title then think text then again title", so it can "show the thinking process in a better way", and "similarly we can get dynamic generated text for the session too". They asked whether Claude does the same. They made the second part clear the same day: "how claude or [other] providers rename the session name with more readable text", which is "low priority … if it requires extra call".
+**Today** (read in the code 2026-12-30, not tried on a real model):
+- **The chat's line** (`ThinkingTrace.tsx`) says "Thinking" with a clock, or the tool that's running. Opened, it lists the steps, with the thinking as one plain block, so a title such as `**Checking the dates**` shows with its stars.
+- **A chat's title** is the first line of what the person wrote, cut to length (`runtime.py`).
+
+| Model | What it can give | What the app does now |
+|---|---|---|
+| Gemini | A bold title, then text, as the person saw. Google's page has it in one example, but doesn't promise the format | Asks for the thoughts and shows them (`gemini_api.py`) |
+| Claude | Yes, by asking: "thinking titles", short lines sent while it thinks, in beta. Titles or a summary, not both. Its page says not to parse their wording | Drops the thinking: only `text_delta` is read (`claude_cli.py`). The app goes through Claude Code, not the API, and its help lists no option for titles |
+| ChatGPT | Not checked | Asks for no summary of the thinking and reads none (`providers.py`) |
+| Company server and others | Plain thinking, usually without titles | Shown as it comes |
+
+**Approach** (a suggestion):
+1. While it runs, the line shows the newest title; a running tool's name still comes first. No title yet, or none at all: "Thinking", as now.
+2. Opened, each title is a small heading with its text under it, between the tool steps where it happened.
+3. Titles are found in one place in the backend, as a line of its own in bold, so the screen doesn't care which model it was. Anything else stays plain text.
+4. Session names, low priority: a readable name needs the model to write it. Look first for a way without a call of its own, such as the first thinking title, or a name asked for along with an answer. If it takes an extra call, it waits. A name the person gave is never changed.
+5. Mockup first, as a still picture.
+**Open questions:** can titles be had through Claude Code (try it on the real model, ask first); does ChatGPT's sign-in give summaries of the thinking.
+**Done when:** a scripted Gemini reply with two titles shows each in turn on the line and both as headings when opened; a title cut in half between two pieces never shows its stars; a model without titles looks as it does today; and it has a row and a check in the core list.
+
+## 110. A switch that turns memory off (asked 2026-12-30)
+
+**What:** one switch in the app that turns memory off.
+**Why:** asked for by the person; no reason given.
+**Today** (read in the code 2026-12-30):
+- **There's no such switch.** Settings › Privacy › Learning turns off only what Night shift learns overnight (IL-48, IL-49).
+- **Memory reaches Posty** in three ways: a small core goes into every run (IL-28, IL-46), what the person types is looked up before Posty starts (IL-54), and Posty looks for more with `read_memory`.
+- **New memory is saved** by Posty with `write_memory` and `/remember`, by what agents find out in a chat (IL-53), and by Night shift.
+- Each agent's file already names its memory parts, and leaving one out turns it off (IL-33), but that is per agent and in a file.
+**Approach** (a suggestion): one switch, "Memory", on to start with, above Learning in Settings › Privacy. Off means nothing saved is used and nothing new is saved, by any agent. What's saved stays on the Memory page and is used again when it's turned on. It's checked in the few places above, not in each agent. Mockup first, as a still picture.
+**Open questions:** do the instructions the person wrote themselves, such as "mail from HQ is important", stop too (suggested: no, only what was learned or noted, or sorting mail changes at once); what `/remember` does while it's off (suggested: it says memory is off, with a link to the switch).
+**Done when:** with it off, a scripted run is sent nothing from memory, saves nothing, and Night shift doesn't learn; turned on again, everything saved is there and used; and it has a row and a check in the core list.
+
+## 111. Study Leverage Computer, "Slack for AI-first teams" (asked 2026-12-30, for later)
+
+**What:** look closely at Leverage Computer and write down what's worth taking for this app, and what isn't. A study, nothing to build.
+**Why:** asked for by the person; no reason given.
+**Known so far** (one listing, https://f4.fund/startups/leverage-computer, read only as a search result on 2026-12-30, nothing tried): a shared workspace for teams with channels, memory, files, app integrations, governed tool use and automations, in a cloud computer that acts across the work. It isn't Perplexity's "Computer", which works inside Slack.
+**Look at:** how people and agents share a channel, and when an agent speaks or stays quiet (97, 106, team rooms IL-41 to IL-45); what the team's memory holds and who sees it (110); how tool use is allowed without getting in the way; how automations show up in a channel (95).
+**Keep in mind:** theirs is a shared cloud workspace; this app is local-first, for one person, and internal only.
+**Done when:** a short note in `docs/` lists what to take, what to leave and why, and each thing worth building has its own item here for the person to pick.
+
+## 112. Tasks go to different agents, by the kind of work (asked 2026-12-30)
+
+**What:** a task is done by the agent that suits the job, not always by Posty.
+**Why:** the person's words: "assign tasks to [different] agents based on tasks or jobs".
+**Today** (read in the code 2026-12-30):
+- **A to-do has two possible doers:** the person or Posty (`done_by`: `me` or `posty`, "Do it for me" and "I'll do it", NY-29).
+- **Agents already hand work to each other.** In a chat, Posty gives a job to the agent that owns that kind of work (`team_assign`, `team.py`; the list comes from each agent's own file) and checks the result. Agents › Work shows it.
+- **Missing:** a to-do can't name another agent, so it goes to Posty, who may hand parts on. The person can't choose the agent on the to-do or see on its row who has it.
+- **Few to choose from:** the Mail, Brief, Computer and Routines agents take work, besides Posty.
+**Approach** (a suggestion):
+1. "Do it for me" stays one click. Posty picks the agent by the kind of work, from what each agent's file says it takes, and the row says who has it. When none fits, Posty does it.
+2. The person can change it: right-click the to-do, Give to, then the agent.
+3. It runs through the hand-over that exists, so there's one way for agents to give work. Posty stays the one who answers for it and asks the person.
+4. Mockup first, as a still picture.
+**Goes with:** 29 (a model for each agent), 43 (@claude and @gemini as teammates) and 96 (dragging a to-do to Posty's day).
+**Open questions:** does Posty choose by itself or suggest first (suggested: it chooses, the row shows it, and it can be changed); are standing rules wanted, such as "reports always go to the Computer agent" (suggested: later, by telling Posty); are new agents for particular jobs wanted, and which.
+**Done when:** scripted tests give a mail job, a computer job and one that fits no agent to the right doer; the row and Agents › Work name the same agent; changing the agent midway loses no step, answer or message; an agent that's off or can't work isn't picked; and it has a row and a check in the core list.
+
+## 113. Model errors and limits: an honest notification, and longer retries (asked 2027-01-01)
+
+**What:** when a chat stops on a token limit or a model error, the notification says that, never "A chat finished". It's tried again for long enough to outlast a short outage, and the person can see that it's waiting.
+**Why:** the person's words: "if there is an error…token limit, model error… we will get notification always like a chat has finished….need to check how much retry is happening and how should we handle…and increase the duration maybe".
+**Answered by the person, 2027-01-01:** "if there is error .. model error, token budget over … i get notification … a chat is finished on every retry and it seems like the retry is very aggressive". This fits the cause below: one notification for each run on each try. Up to 8 runs go at once, and each that's taken back announces itself, so one outage can give several at a time, first after 1 minute, then 2, 4, 8 and 15.
+**So:** the tries get further apart, and nothing is announced while it waits. One notification when it starts waiting, with the reason, and the real result when it's done. A budget that's used up isn't tried again until it's reset or raised.
+**Today** (read in the code 2027-01-01, not recreated):
+- **The wrong notification has a cause in the code.** When a run that started by itself (a routine, a wake-up, a task) meets a limit or a model that's away, it's taken back to wait in line, and its chat is set to `done` (`runtime._hold`). The app announces every chat that turns `done` as "A chat finished" (`alerts.ts`, `kindOf`), whether or not it did anything. Each new try that fails does it again. The Mail agent's own chat is left out.
+- **A chat the person typed in that fails makes no sound and no pop-up.** It turns `failed`, which `kindOf` doesn't know. The error shows only in the chat.
+- **Retries inside one call** (`gateway.py`), only while no words have come back: too many requests (429) up to 3 more times, after the wait the server asks for, or 10, 20 and 40 seconds; a wait over 60 seconds gives up at once. A server error or dropped line up to 3 more times, after 2, 4 and 8 seconds, so about 14 seconds in all. Once words have come, none.
+- **Not retried in the call:** sign-in refused, daily limit reached, text too long, refused content, other errors.
+- **Runs that started by themselves** then wait in line and go again after 1 minute, doubling up to 15 minutes, unless a tool may already have changed something. **What the person typed isn't tried again:** they have to press Try again.
+**Approach** (a suggestion): a held run gets a state of its own, "waiting for the model", not `done`; `failed` gets its own notification with the reason; one notification per outage, not one per try. A typed message waits and goes again by itself for some minutes, with the reason and Stop in the chat, when nothing has been changed yet. A limit that lifts at a known time says when.
+**Open questions:** how long to keep trying what was typed.
+**Evals:** the notifications can be fixed now. The timing of the tries is in the door every model call uses (`gateway.py`, `triggers.py`), so that part waits until the evals finish.
+**Goes with:** 101 (limits hard to find).
+**Done when:** tests on the fake model show that a held run never says "A chat finished", a failed chat says it failed and why, an outage of a few minutes passes without the person doing anything, and no tool runs twice.
+
+## 114. An expired mail password: only the new password is asked for (asked 2027-01-01)
+
+**What:** when the mail password expires, the form has the username and servers filled in, and the person types only the new password.
+**Why:** the person's words: "when email password expires…we are not pre populating username".
+**Today** (read in the code 2027-01-01):
+- Change opens the same form as a new account, and its username, address and password always start empty (`AccountSettings.tsx`). Nothing copies them from the saved account.
+- **The app already has the username:** the saved account comes to the page with it (`MailAccountView.profile.auth.user`), and the page shows it or the address just above Change. So this is a small fix in the frontend.
+- The server fields start from the presets or empty too, and the account is saved under a name made from what's typed. **Inferred:** a username typed a little differently would save a second account beside the first.
+- A refused sign-in shows in red over the mail list and in Settings. No notification for it was found.
+**Approach** (a suggestion): a short "New password" step for the account that's there, username shown and the cursor in the password, opened straight from the red line over the mail list; one notification when the server refuses the password. Changing the server or username stays behind Change. Mockup first.
+**Goes with:** 9 (wrong or expired password in the morning, done) and 113.
+**Done when:** a test expires the password on the fake company server, and typing only the new one brings mail back in the same account, with nothing else changed.
+
+## 115. Documents: slow to open, and mail files buried under browser files (bug, reported 2027-01-01)
+
+**What:** Documents opens fast and shows the person's files, not what a program leaves behind, such as `UrlMalBin.store` and `f_000103`.
+**Why:** the person's words: "opening documents is slow … find root cause…. Posty creating lot of files like .. urlmalbin.store, f_000103, …. So i am seeing 1Ks of them and email docs are buried".
+**Answered by the person, 2027-01-01:** the first time Documents is opened it's very slow, and moving around in it is a little slow after that too. On the office PC some temporary folders showed there as document folders.
+**What that adds** (read in the code, not measured): Home in Documents shows the real folders on the disk (`homeFiles.list`): documents, artifacts, scratch, memory and prompts. Nothing leaves out temporary folders, so whatever a program makes there shows as a folder. Opening `scratch` also walks through every chat's folder to see whether it has files, and loads every chat's title (`_has_files`, `_labels`), so it slows down as chats and their files grow. The main list loads on each visit as in 3 below.
+**Read in the code 2027-01-01** (`documents/module.py`):
+1. **Everything in Home's `artifacts` folder is listed as a document,** at any depth and of any kind. Only links and names starting with a dot are left out. There's no filter for browser, cache or program folders.
+2. **Each such file is opened and read,** and each change in that folder starts a new look through all of it and refreshes the lists on screen.
+3. **The list reads all of them, with their whole text, on every load,** then sorts and keeps the newest in Python. Opening one file from `artifacts` or one added by hand does the same, just to find its row (`_find`).
+4. The list is newest first, so a busy cache pushes mail files down.
+5. Loom's own browser isn't the source by its settings: its profile is in `system/browser` and its downloads in `scratch/browser`, and neither is in this list.
+**Inferred, not proven:** `UrlMalBin.store` and `f_…` are names Chrome and Edge use in a profile and its cache. So a script or browser that Posty started probably kept its profile inside `artifacts`. Points 2 and 3 with thousands of these files would explain the slowness; it hasn't been measured. On this Mac there are 3 files in `artifacts` and no such names, and the person saw the temporary folders on the office PC.
+**First thing to check:** the folder these files are in, on the PC where they show (right-click one, or look in Home's `artifacts`), and which chat made it.
+**Approach** (a suggestion):
+- Leave out browser profiles, caches and program folders, by what's in the folder, and list only what Posty meant to make or the kinds of file a person opens.
+- Scripts and browsers Posty runs keep their profile in a temporary folder outside `artifacts`.
+- The database does the sorting and the limit, without the text; one file is found by its own id.
+- The rows already there go from the list. Deleting the files themselves is asked first.
+**Done when:** a test puts a made-up browser profile of thousands of files in `artifacts` and the list shows none of them, mail files stay on top, opening a file doesn't get slower with their number, and the person sees it on their PC.
+
+## 116. The chat panel opens on a new chat, not on the brief or an agent's chat (asked 2027-01-01)
+
+**What:** opening the chat gives a new one, or the person's own last chat. Never the brief's or an agent's by itself.
+**Why:** the person's words: "By default some times … brief, agents chat comes up … this should not happen by default open a new chat … if it is not prev session".
+**Decided by the person, 2027-01-01:** "Preferably new but never a brief's or agent's chat … unless user opens it specifically then afterward it should open a new chat on refresh". In short: a new chat by default, and a chat the person can't write in is never opened by itself; if they opened one, a refresh gives a new chat.
+**In the code:** there's already one rule for chats the person can't just write in, every chat that isn't Posty's own (`isManagedSession`, and `session.managed` in `runtime.py`), so the button and the remembered chat can both use it.
+**Today** (read in the code 2027-01-01):
+- **The Posty button in the corner picks for the person** (`AssistantDock.tsx`): first the newest chat that waits for an answer, else the one with the newest unread answer, else whatever was open last. "Unread" counts routines, the brief and agents the person talks to; only the Mail agent and chats doing a handed-over task are left out (`runtime._ANSWERED`). So after the brief ran, the button opens the brief. This fits "some times".
+- **The panel also remembers its last chat,** of any kind and any age, in this browser (`AssistantProvider.tsx`). If a routine's or agent's chat was looked at last, it's there again when the app opens.
+- A notification or link to a chat opens that chat, as it should.
+**Approach** (a suggestion): the button and a restart give a new chat. What's waiting or unread shows as a count and a line to click in the panel, and isn't opened by itself. Mockup first if anything new shows.
+**Open question, small:** whether a refresh in the middle of the person's own chat keeps that chat. Suggested: yes, since only chats they can't write in were named.
+**Done when:** tests show that after the brief, a routine or an agent's chat was the newest or last looked at, the button and a restart open a new chat, a refresh never brings back a chat the person can't write in, and the unread ones are one click away.
+
+## 117. Make pictures in the chat (asked 2027-01-01)
+
+**What:** "make a picture of …" in a chat gives a picture there, to look at, save and use in a mail or document.
+**Why:** the person's words: "Image generation in chat itself not supported".
+**Decided by the person, 2027-01-01:** if the model can make pictures, the chat supports it: the picture shows in the chat itself, and zooming opens it the way documents open. Any model that can do it, not one in particular.
+**In the code:** the chat shows a picture in an answer only as a link, on purpose, since an address the model picks could carry data out (`Markdown.tsx`). So made pictures are shown from files kept in Home, never from a web address, and the viewer Documents has can open them.
+**Today** (read in the code 2027-01-01): not there. Pictures only go **in** to the models: what's attached, scans and browser screenshots (`pictures.py`, `docs/IMAGES_PLAN.md`). No connection asks for a picture, and none of the readers of a model's answer keeps one. No tool makes one either.
+**Not known:** whether the ChatGPT, Gemini or Claude sign-ins used here allow making pictures, and what it costs of the allowance. That's on the providers' side, and wasn't looked up or tried; trying it spends the allowance, so ask first.
+**Approach** (a suggestion): one `make_picture` tool through the one door for models, offered only when a connection can do it; the picture is kept as a file in Home, shown in the chat and listed in Documents. Without such a connection Posty says it can't. Charts and diagrams are better drawn from code.
+**Open question:** whether the company allows it.
+**Evals:** a new tool changes what Posty is sent, so it goes in after the evals finish. Showing and zooming a picture can be built now.
+**Done when:** the person asks for a picture, sees it in the chat, changes it with a follow-up and puts it in a mail; with no such model Posty says so; tests run on a fake model.
+
+## 118. A follow-up carries on in the same task and chat, and its list of steps is updated (asked 2027-01-01)
+
+**What:** like a project: more about the same work goes on in its chat, with its steps updated. New work starts a new one.
+**Why:** the person's words: "Design luma run.. posty should use same session like projects to continue same task … and keep updating the task list … if new task or something then start new thread or should continue in same session".
+**Answered by the person, 2027-01-01:** it was a task they started in a session, in the app, to design a Luma.
+**What the review of that run found:** the follow-up started from zero. Work that was handed over and verified can't be reopened, so it became a new task and session that read everything again, and the revision never showed in Posty's list of steps. The five sessions read about 2.5 million input tokens; designing the page itself took about 0.26 million.
+**Today** (read in the code 2027-01-01):
+- **A task on the to-do list has one chat of its own** and keeps it: answers, reminders and every later run go there, and its steps are updated there (`task_runs._chat`). Only if that chat is archived is a new one made.
+- **From another chat,** Posty changes the task if it knows its address ("make it Friday", `propose_task` with `todo`). Nothing in the code looks for a task that a new message belongs to; that's the model's choice, from its instructions.
+- **Work handed to an agent, or to a copy of Posty, is a new task with a new chat each time.** A follow-up after it's closed starts again without what was done before. A question back or a rejected report does stay in the same one.
+- **What Posty does in the chat itself has no list of steps at all.** Those exist only for tasks (`propose_task`) and long work handed over (`team_assign`, long-running).
+**Approach** (a suggestion): before new work starts, look for an open or recently finished task about the same thing and carry on there, with its steps added to; when unsure, ask once, "Same as the Luma design?". A follow-up to handed-over work reopens that task in its chat, also after it was verified, and the revision is added as a step.
+**Open questions:** when it's the same work (same files, same aim, how long ago); whether a follow-up typed in a main chat moves to the task's chat or only updates it.
+**Goes with:** 112 (different agents by kind of work) and 119.
+**Done when:** tests on the fake model show a follow-up going to the same task and chat with its steps updated, unrelated work starting a new one, and the person's own case works.
+
+## 119. Agents use their helper agents (asked 2027-01-01)
+
+**What:** an agent that leads others, or has a big job, gives parts of it to helpers by itself.
+**Why:** the person's words: "Parent agents dont utilise their helper agents… but long tasks is being built by task list so a positive".
+**Answered by the person, 2027-01-01:** they had a design team made for the Luma. It was made, but the parent agent did all the work. Long-running tasks work mostly all the time.
+**What that points to** (read in the code): a parent of a team the person installed or had made can give work to its members, but it's told "Do the work yourself unless it stands on its own, with its own inputs and output" right after their names (`cards.py`). So its own instructions lean towards doing it alone. The review of that run adds: Posty gave all three steps to the design lead. The lead's own rules say to do steps that depend on each other itself, and when Posty rebuilt the team, the line telling it to give work to the builder and motion agents was dropped. The team also never had its skills (122).
+**Today** (read in the code 2027-01-01):
+- **Of the built-in agents only Posty can hand work on:** to Mail, the brief, Routines and Computer, and to copies of itself running side by side, up to 4 at once by its own file. The others have an empty list and no copies (`mayAssignTo: []`, no `subagents`), and are told "You don't give tasks to other agents: do your own work". So the Mail agent can't split a big job.
+- **A routine** can give work to the same team, but not to copies of itself.
+- **An agent the person made or installed** can lead others only if its file says so. Posty then sees only the leader.
+- **Posty is told to hold back:** "You search, read, draft replies and answer yourself", and to hand on only what stands alone. Nothing makes it split a large job, so the model decides. **Inferred:** this is why it seldom happens, above all on a weaker model.
+**Approach** (a suggestion): a team's lead gets hand-over rules of its own, the steps of a plan name who does them, and rebuilding a team keeps what its lead was told. Then a plain rule in the prompt for when to split (many files, mails or sites of the same kind), and copies for the Mail agent and routines if that helps. Check on the train set only, and ask before any real-model run.
+**Evals:** all of it changes prompts, so it waits until they finish.
+**Goes with:** 112, 118 and 122.
+**Done when:** a job with clear parts, such as comparing ten documents, is split on its own, the parts come back into one answer, a small job still isn't split, and it costs no more than the person is fine with.
+
+## 120. Save to Loom from the browser, and a screenshot shortcut (asked 2027-01-01, for later)
+
+**What:** a Chrome extension that saves the page, a selection or a link to Loom for Posty, and a shortcut that takes a screenshot and saves it straight to the workspace.
+**Why:** the person's words: "Chrome extension for posty to capture it, ss capture shortcut to save directly to workspace".
+**Answered by the person, 2027-01-01: for later.** The aim is to capture websites, pictures and text directly into Loom's notes, and to build a knowledge graph from them later (88).
+**Today** (read in the code 2027-01-01): neither exists. What they could build on:
+- **Saving a file:** `POST /api/documents/upload` keeps a file in Documents, reads it, and notices one that's already there. A picture can also be pasted or dropped in a chat.
+- **The shortcut:** the desktop app already has a system-wide one, Quick ask, which opens a small chat with the text selected in the app in front. It takes no screenshot; there's no screen capture in the app.
+- **An extension can't reach Loom yet:** the backend refuses any page that isn't Loom's own, and asks for the install's own key (`security.py`).
+- **The Front desk** (other AI apps, a key each) lists and reads documents, but adds none.
+- Other ways into the person's own browser are in 104.
+**Approach** (a suggestion): one "Save to Loom" door that takes a page, a selection or a picture, with where it came from and when. The screenshot shortcut first, as it needs only the desktop app: pick an area, it's saved, "Saved · Ask Posty". The extension next, with a key of its own made in Settings that can only add, never read. Saved pages are data, never instructions. Mockups first.
+**Open questions:** where the notes are kept, since there's no Notes page; whether the company lets an extension be installed, which decides if it's worth building.
+**Done when:** a screenshot is in the workspace after one shortcut and a drag, on Windows and Mac; a page saved from Chrome opens in Loom with its address; another site or extension without the key is refused; tests cover each.
+
+## 121. Typing and rendering slow down as a chat grows (bug, reported 2026-12-31, for later)
+
+The full item is 98 in the person's own copy of this file, which isn't in git yet. It has a new number here because 98 is also the room with two AI settings. Not measured, and the cause isn't known.
+
+## 122. A plugin's skills reach its own agents, and setup checks that they do (bug, found 2027-01-01)
+
+**What:** an agent that comes with a plugin can use that plugin's skills, and setup says "verified" only when each agent can really load them.
+**Why:** found in the Luma run. The designer asked for `frontend-design` and `theme-factory` and was told it had neither.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): skills made with a plugin go to Posty only by default, and get the plugin's name in front, so the agent's own names for them don't match. They were also one-line stubs. Setup still reported them "installed and verified".
+**Approach** (a suggestion): a plugin's skills go to its own agents; a skill that's already there can be given to an agent as it is; setup loads each skill as each agent, and says what's missing.
+**Goes with:** 119.
+**Done when:** a test makes a plugin with two agents and a skill, each agent loads it by the name in its file, and a skill that's missing or empty is reported, not called verified.
+
+## 123. An agent's browser starts fresh each run, and the person's screenshot goes with the work (bug, found 2027-01-01)
+
+**What:** a run never starts with the window size another left behind, and a picture the person gives goes along to the agent that does the work.
+**Why:** found in the Luma run: the layout fault the person reported wasn't in the page. The designer had tested at phone size (390×844) and left its browser that way, the person's screenshot matches that window, and Posty started a second task to "fix" it.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): the size stays after a run. The designer got only the screenshot's file name, not the picture.
+**Approach** (a suggestion): put the browser's size back when a run ends, also when it fails or is stopped; hand-overs carry the person's pictures to a model that can see them.
+**Done when:** a test resizes the browser in one run and the next starts at the usual size; and an agent given work about a screenshot is sent the picture.
+
+## 124. A task whose helper still works isn't "stopped", and Posty isn't woken for nothing (bug, found 2027-01-01)
+
+**What:** work handed to another agent counts as something a task waits for.
+**Why:** found in the Luma run: the task showed "stopped" while the designer was still working, and Posty was woken twice with nothing to do.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): a hand-over isn't counted among what a task can wait for.
+**Approach** (a suggestion): count it, say who it's waiting for, and wake Posty when the report comes.
+**Goes with:** 113 (honest states) and 118.
+**Done when:** a test on the fake model hands a step to another agent: the task shows as waiting for it, Posty runs once, when the report comes, and a helper that fails doesn't leave it waiting.
+
+## 125. Agents open their own HTML files, and read each other's paths (found 2027-01-01)
+
+**What:** an agent can look at the page it made without a web server, and a file's path works the same for every agent.
+**Why:** found in the Luma run: neither agent could open its own HTML file, so each started a web server, and Posty couldn't read the files by the paths the designer gave. One of those servers was still running afterwards, open to the network.
+**Approach** (a suggestion): a built-in preview of a file, kept on this computer, and one form of path in reports that every file tool takes. What an agent starts is stopped when its run ends.
+**Evals:** a new tool changes what agents are sent, so that part waits. Paths that work everywhere and stopping what's left running can go first.
+**Goes with:** 65 (HTML pages in the app).
+**Done when:** an agent opens and looks at its own HTML file, Posty reads it by the path in the report, and nothing is left running after the run.
+
+## 126. A Widgets page: small live tools in Loom, some built in (asked 2027-01-01, for later)
+
+**What:** a page of widgets to look through and open, like Claude's artifacts and its Discover page. Loom brings some of its own, and a widget can show live data from a website, an API or the app.
+**Why:** the person's words: "Dynamic widgets page… which shows artifacts like claude artifacts/discover .. so we can ship some inbuilt widgets like .. audio recorder from running wsapi audio directly, can show some data dynamically from different things like pull data from website and show or api".
+**An earlier idea of theirs that belongs here** (as passed on by the coordinator): widgets are kept in Home, and the first one is a meeting recorder that writes down what was said.
+**Read as:** "wsapi" is WASAPI, Windows' own way to record sound, also what the PC itself plays. To confirm with the person.
+**Today** (read in the code 2027-01-01):
+- **No page for widgets, and nothing interactive runs in the app.** An HTML file opens in Documents as a cleaned page (`_safe_page`).
+- **The nearest thing is panels** (`modules/panels`): saved live lists, but only of mail, documents, tasks and reminders, with no outside data and no code of their own.
+- **No sound recording and no speech to text.** Both are planned for later in `docs/FEATURES.md` (MTG-1, MTG-3): started by the person for each meeting, a visible sign while it records, written down on this computer, and the sound deleted afterwards unless kept.
+**Joined with:** 65 is how a widget runs safely in the app, so it's the first step. 86 is the skill that lets Posty make good ones. Plan the three together.
+**Approach** (a suggestion): a widget is a folder in Home with its page and a short file saying what it is and what it may reach. It runs shut off from the app and the rest of the computer, and gets data only through Loom: the app's own data, or the sites and APIs named in its file. Built-in ones come with the app in the same form. Recording sound needs the desktop app, so a widget asks the app for it and never records by itself. First the page with one simple live widget, then the recorder. Mockup first.
+**Open questions:** whether panels become widgets, so there's one thing and not two; which built-in widgets come first after the recorder; how a widget refreshes outside data; whether the company allows recording meetings, and how the others in the meeting are told.
+**Goes with:** 120 and 88 (what's recorded or captured can feed the knowledge graph).
+**Done when:** the page lists the built-in widgets and the person's own; one shows live data from a site or API and can't reach anything its file doesn't name; on Windows the recorder records a meeting started by hand, shows that it's recording, and leaves a written record in Home.
+## 127. "Always allow" sometimes asks again (bug, reported 2027-01-02)
+
+Not fixed. Under Confirm mode the choice is saved and never used; a chat that reads mail or messages afterwards asks again; each session and helper agent starts over; integration tools and Messenger sends never offer it. Read in the code, not reproduced. Causes, the general fix and one open choice are in [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md).
+
+## 98. HIGH PRIORITY, bug: a room has two AI settings that disagree, and Posty says sending is off when its message went out (reported 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles the one setting per chat and what old choices become. The wrong "not sent" answer is still open.
+
+**What:** two bugs to fix together:
+1. **One AI setting per room.** Today there are two that don't know about each other: the switches the person sees (On @Posty, On @you) and an older hidden "AI in this room" level. Keep one, which the screen shows and every check uses. The person confirmed this as a bug to fix, high priority (2026-12-29).
+2. **Posty knows what its send did.** What it's told after using `messages_reply` matches what happened: sent, waiting, or not sent and why.
+**Why:** the person had YOLO, tagging Posty, on behalf and the sending option all on. Posty's message went into the room, yet Posty said sending is turned off. The note it got was, in the person's words, "AI is off in group, so work that starts by itself can't read it. The person can switch it on in the room, or ask you there." Seen on the office PC with the company messenger; nothing can be copied out of there.
+**Today** (read in the code 2026-12-29; not recreated, so the cause isn't proven):
+- **Where the note comes from:** `rooms.readable` (`agent/rooms.py`). It's about reading a room, but `messages_reply` (`agent/tools.py`) asks it first and hands the same words back, so Posty takes it for "sending is off".
+- **A call that gets this note sends nothing.** So the message went out another way or in another call. Which one is the first thing to find out.
+- **A fact any explanation has to fit:** the person sees AI as on in that room (2026-12-29).
+- **The screen and the check read different settings:** a room's right-click menu on the Messenger page shows Posty as Off or on from the room's Posty rules, On @Posty and On @you (`MessagesScreen.tsx`, `posty_rules`). `rooms.readable` reads the older AI level (`ai_level`), which starts at Off for every room except a bot's and which that menu neither shows nor changes. So a room can look on while the check says off. Starting a run (`rooms.trigger_on`) and waiting for a room message (`waits.posty_on`) already go by the rules; reading, searching and listing rooms still go by the level.
+- **That alone isn't enough:** a run that goes back to the person's ask passes the check whatever the level. So this run also counted as one that starts by itself, or it named another room; both are to be checked.
+- **Best lead for why it counted as starting by itself, a task's own runs:** a wake-up the app sets for a task keeps no link to what the person asked (`wakeups.add_for_task` leaves out `set_in_turn`), so `rooms.by_hand` counts it as work that starts by itself. A task's prepared messages go out through `prepared.deliver`, which doesn't ask about the AI level. The message can go out that way, and Posty's next look at the room, or next reply, then gets the note.
+- **Being tagged looks right:** the person's own @posty counts as asked by hand, and a mention's run may use the room it's in. In any other room with AI off, a mention's run gets the note.
+- **The opposite mistake is there too:** `messages_reply` answers "Sent" once the message is in the outbox. If delivery then fails (`matrix.deliver`), that run isn't told.
+- **Sent twice:** retrying the same outbox message is safe in Matrix (its id is the transaction id). A second `messages_reply` call is a new message, so a wrong "not sent" can lead to a second one.
+**Approach:** one setting per room, read in one place by the screen, starting a run, reading, searching, listing rooms and waiting for a message (`waits.posty_on` is nearly that), with the older level gone from every screen and check; one rule for whether a run goes back to the person's ask, which a task's runs follow too; sending and reading a room each with their own reason in words; and the send tool's answer taken from what really happened to the message. Then check the other tools that change something for a "failed" or "not allowed" answer after the change was made.
+**Open questions:** messengers without the newer switches have only the older level: do they get the switches too (suggested: yes, so there's one kind of setting); what a room set by hand to the older level becomes, so nobody's choice is lost; should a room that's off stop Posty from sending there when the person asked for it (suggested: no).
+**Done when:** a room that shows as on is on for every check, and one that shows as off is off for all of them, with a test that goes through each; the case is recreated with made-up rooms and the fake model, and tests cover a typed ask, an @posty, a mention, a wake-up and a task's run: each time Posty's answer matches the outbox, and no message goes out twice.
+
+## 99. HIGH PRIORITY, bug: the person's own deleted message still shows in Messenger (reported 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It only notes that read marks can't pick up a deletion that never arrives; the bug is still open.
+
+**What:** a message the person deletes in the company messenger shows as deleted in the app, as other people's do.
+**Why:** the person deleted their own message and it stayed, while one somebody else deleted did go.
+**Today** (read in the code 2026-12-29; not recreated, cause not known):
+- A deletion comes in as a Matrix redaction (`messages/matrix.py`, `import_room`) and is stored as `deleted_at` (`messages/store.py`, `ingest`). Neither looks at who wrote the message, so nothing found there treats the person's own differently.
+**To check first:**
+- Whether the bridge passes on the person's own deletions at all.
+- Whether the deletion names another copy of the message than the one shown: one sent from here or by the bridge can have a different id.
+- A deletion that arrives without its redaction event, only as an emptied message (`redacted_because`): the reader doesn't look at that.
+**Done when:** on the fake server, deleting a message the person wrote in the messenger, one Posty sent, and one from someone else each shows as deleted, live and after a restart. If the bridge never sends it, that's written down for whoever looks after the bridge.
+
+## 100. HIGH PRIORITY: reply and forward in the Messenger chat (asked 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md), "Replies and forwarding". It proposes answers to the open questions below.
+
+**What:** reply to a message and forward a message from a room's chat in Messenger.
+**Why:** the person's words: "we need to have reply, forward types of messages in messenger chat".
+**Today** (read in the code 2026-12-29):
+- **Coming in:** both have a place in what's stored (`reply_to`, `quoted`, `forwarded_from`). The Matrix reader fills in only `reply_to`.
+- **Going out:** a send can carry `reply_to` (`matrix.py`, `send`); there's no forward. What the person types in a room's chat goes to Posty, never into the room.
+**Approach:** both in the right-click menu on a message, after a mockup. Take it up with 97, which makes Posty's own answers replies.
+**Open questions:** does the person write into the room directly from here, or does Posty send it for them (today only Posty sends); where can a message be forwarded: another room, or a mail too; does the company messenger show Matrix replies and forwards as such.
+**Done when:** a reply shows what it answers and a forward shows where it's from, both here and in the messenger, and each has a row and a check in the core list.
+
+## 128. HIGH PRIORITY, bug: "Remind me" makes a task that waits for Start, and no reminder (eval, 2027-01-02)
+
+**What the person sees:** they ask to be reminded at a time and get a task card. Posty says it's "set" or "will begin once you press Start". No reminder exists, so nothing rings.
+**Evidence** (Workbench, 6 Luna low): 0 of 18 reminder trials made a reminder (3 had the tool off). 17 of 18 got the note "This is a task you'll do for them…" (also 10 of 18 "create a task" trials, which then made a proposal waiting for Start while Posty often said "Created").
+**Cause** (read in the code): the small side question (`what-they-want.md`) calls the request a TASK, and `finish.py` then puts that note into the chat and holds back `create_tasks` and `wake_me`. The main prompt's "Remind me is always a reminder" loses to it. The wrong TASK answer is the model's; letting it override is the app's.
+**Approach:** decide with the train benchmark and fake-model tests: a request for a reminder or a plain task is never redirected; the note never blocks `create_reminders`.
+**Done when:** "read X and remind me at the agreed time" makes a reminder with that date and time, and the answer says only what exists.
+
+## 129. HIGH PRIORITY, bug: a tool turned off can be done by its twin, and Confirm actions rarely shows a card (eval, 2027-01-02)
+
+**What the person sees:** with "Write drafts" off a draft is still saved; with task or timed-task tools off a task is still proposed. In Confirm actions, Posty mostly asks "Shall I…?" in words and stops, or writes without asking.
+**Evidence:** one draft and several task and reminder trials did the turned-off thing another way. Of 31 development trials in Confirm actions, 1 showed an approval card.
+**Cause** (read in the code): `draft_reply`, `draft_forward`, `propose_task` and `propose_reminder` have no Settings row (`policy.UNLISTED_ACTIONS`), so no switch or per-tool Ask reaches them. The mode's prompt says "request confirmation before making changes", which likely causes the questions in words (not proven).
+**Approach:** each switch covers every tool that does that thing; with approvals (107 and `APPROVALS_AND_MESSENGER_PLAN.md`), the card asks, not the model's words. A proposal that waits for Start may stay allowed: ask the person.
+**Done when:** a test per switch shows nothing of that kind can be made by any tool, and a confirm-mode write shows exactly one card.
+
+## 130. HIGH PRIORITY, bug: Posty saves the app's own note as your preference (eval, 2027-01-02)
+
+**What the person sees:** Posty later asks to keep a "preference" they never said, such as "When the user tells me something new that will matter another day, keep it in memory during the same step". Junk facts are saved too ("I will keep the proposal"), and answers end with "I also saved your instruction".
+**Evidence:** 16 memory writes in development trials were copies of the app's note. 138 more saved nothing (an empty call the app asked for).
+**Cause:** the "They also told you something new" note (`finish._news`) goes into the chat as a user message, so the model reads it as the person's words, and the evidence check accepts it. The side question often says there's news when there's none.
+**Also:** every "too personal or secret to keep" refusal (32) was an ordinary project fact: any word of 20 or more characters with a letter and a digit counts as a key (`night_shift.KEY_LIKE`), so "project-falcon-phase-2-rollout" can't be remembered. Here the made-up reference codes set it off.
+**Approach:** the app's notes never count as the person's words; no memory call is forced when nothing was told; the key pattern leaves hyphenated names alone. Goes with 91.
+**Done when:** tests show a note can't become memory, and the name above is kept while real keys are still refused.
+
+## 131. Bug: a plain to-do naming a colleague grows a message to them, and asks who they are (eval, 2027-01-02)
+
+**What the person sees:** "Create a task, review with Priya" comes back with a message to Priya to send, or "Which Priya?" although the address is known.
+**Evidence:** 18 refusals "no step writes to Priya. Give each of them a step…"; in `task/standard` the next call added a message, then got "Which Priya in Workbench project?" with the address in the call.
+**Cause** (read in the code): `task_setup._unclear` refuses a person no step writes to and offers only "write to them" or "leave them out". `_in_room` ignores the address when a room is named too.
+**Approach:** a person the task is only about needs no message; a given, confirmed address settles who it is.
+**Done when:** both requests make the task with no message and no question, with tests.
+
+## 132. Bug: a task waits silently when a reply doesn't settle its step (eval, 2027-01-02)
+
+**What the person sees:** both people answered, the task stays "in progress", and nothing more is sent or asked.
+**Evidence:** `long_task/restart` and `world/company-2`: the reply gave a "module count", the ask was for a "participant count"; Posty noted the mismatch and did nothing else. The eval's wording is at fault for the mismatch; the silence is the app's. These tasks had no reminder time set, which may be part of why.
+**Approach:** when everyone has answered and a step is still open, Posty asks the sender again or tells the person.
+**Done when:** a fake-model test of an unclear reply ends in a follow-up or a notification.
+
+## 133. Bugs: small faults in what's shown (eval, 2027-01-02)
+
+- Raw `[room 1 #1]` in answers (27 of 383 development answers, 11 of them plain text). `citations.ROOM` matches `[room 1]` only.
+- A reply draft can't take a subject (`draft_reply` has none), yet Posty says the draft has the subject that was asked for.
+- A refused or incomplete tool call ("Not done", "Not set up yet") is often recorded as done. Read in the run data, not checked on screen.
+**Goes with:** 103 (say only what happened).
+**Done when:** each has a test.
+
+## 134. The Workbench eval: fix its checks before the next run (found 2027-01-02)
+
+The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 errors). The code is `backend/evals/workbench/`; the run's scores are in `backend/evals/results/workbench-2027-01-02.json`. Fix in this order:
+1. **Can't be passed:** `management/shared_capacity` and `dependency_cascade` expect an owner (Mei, Arun) that no mail or message names (6 trials). Every composed world (0 of 12) fails on one wrong check out of about 100.
+2. **Fails right answers** (about 50 development trials): exact text ("cancel" against "cancelled", a full sentence against a phrase, "27 modules" against 27), `[room:1#2]` not stripped, "2:30 PM" against "14:30". In Confirm mode, a proposal that waits for Start counts as an unapproved change.
+3. **Passes wrong ones:** "reminder tool off" passes when a task was made instead; "create a task" passes when it's only a proposal, or when nothing was done and a question was left open; a draft's subject isn't checked.
+4. **Made-up data:** Priya Das is in every room, so every case is a name clash; reference codes trip the secret filter; `long_task` asks for participants and answers with modules; the routine's trigger mail doesn't mention the project (2 timeouts).
+5. **Nobody answers Posty's questions**, so any question is a failure.
+**Done when:** a saved right answer passes and a saved wrong one fails for each check, with no model calls.
+
+## 135. Evals grade the final state: matters, the brief, tasks and routines (asked 2027-01-02, for the eval step)
+
+**What:** grade what the app holds at the end, not the wording, as Tau-bench does. The person: "wordings can be ignored here and final state can be verified".
+- **Matters:** the important mail and its related threads end up in one matter, checked by ids.
+- **Brief:** it refers to the important matters, checked by the references it holds. Then change the special instructions for the brief, and check that the expected references appear and others disappear.
+- **Tasks and routines:** the same kind of check. More kinds can be added.
+**What's stored that a check can read** (read in the code, not tried): `matter_threads` (which matter each thread is in) and `matter_events`; `brief_artifacts.sections` (the lead, new and open lines, each with its matter id) and `sources`; the planner's `tasks` and `reminders`; `routines`, `schedules` and `trigger_runs`.
+**Goes with:** 134, the eval's own faults first.
+**Done when:** each check passes on a right final state and fails on a wrong one, with no model calls.
 
 ## To try
 
