@@ -247,3 +247,51 @@ test("NY-23 a to-do and its line in the brief close and reopen together, whichev
   await expect(line).not.toHaveAttribute("data-mark", "done");
   await expect.poll(task).toBe("todo");
 });
+
+test("NY-31 a to-do is dragged to Posty's day to hand it over, and back again with Undo", async ({ page, request }) => {
+  const mine = page.getByRole("region", { name: "Your day" });
+  const posty = page.getByRole("region", { name: "Posty's day" });
+  const line = (column: Locator, text: string) => column.getByRole("listitem").filter({ hasText: text });
+  // Posty takes over only a task with its steps set, so one is set up in a chat.
+  await page.goto("/agent/sessions/new?view=full");
+  await runAgent(page, "posty", `use tool propose_task ${JSON.stringify({ title: "Measure the shelf", done_when: "You said the number is right", due: day(), steps: [{ text: "Confirm the number with you", needs: "ok" }] })}`);
+  const task = async () => await taskOf(request, "Measure the shelf") as { id: number; done_by: string; proposed?: boolean } | undefined;
+  await expect.poll(async () => Boolean(await task())).toBe(true);
+  const start = page.getByRole("button", { name: /^Start/ });
+  if (await start.count()) await start.first().click();
+  await post(request, "/api/commands/tasks.hand", { id: (await task())!.id, to: "posty" });
+  await open(page);
+  // Posty's, so it stands in Posty's day and not in the person's.
+  await expect(line(posty, "Measure the shelf")).toBeVisible();
+  await expect(line(mine, "Measure the shelf")).toHaveCount(0);
+  await line(posty, "Measure the shelf").dragTo(mine);
+  await expect(line(mine, "Measure the shelf")).toBeVisible();
+  await expect.poll(async () => (await task())?.done_by).toBe("me");
+  await said(page).getByRole("button", { name: "Undo" }).first().click();
+  await expect(line(posty, "Measure the shelf")).toBeVisible();
+  await line(posty, "Measure the shelf").dragTo(mine);
+  await expect(line(mine, "Measure the shelf")).toBeVisible();
+  await shot(page, "NY-31");
+  // Without steps, Posty works out what it needs in a chat, as from the menu.
+  await post(request, "/api/commands/tasks.save", { title: "Book the chamber", due: day() });
+  await line(mine, "Book the chamber").dragTo(posty);
+  await expect(page.getByTestId("user-message").last()).toContainText("Please do this task for me.");
+});
+
+test("NY-32 the divider stands at the middle of Today, whatever the brief's length", async ({ page, request }) => {
+  const off = () => page.evaluate(() => {
+    const body = document.querySelector("[data-page-body]")!.getBoundingClientRect();
+    return Math.abs(document.querySelector('[data-testid="two-days"] section')!.getBoundingClientRect().top - (body.top + body.height / 2));
+  });
+  await open(page);
+  expect(await off()).toBeLessThan(2);
+  // An opened brief scrolls inside its half.
+  const more = needs(page).getByRole("button", { name: /more/ });
+  if (await more.count()) { await more.click(); await settle(page); }
+  expect(await off()).toBeLessThan(2);
+  await expect(page.getByText("A newer brief is not available yet")).toHaveCount(0);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await settle(page);
+  expect(await off()).toBeLessThan(2);
+  await shot(page, "NY-32");
+});

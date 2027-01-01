@@ -76,8 +76,9 @@ function Column({ title, rows, open, onToggle, place, href, onCarry, onDrop }: {
       onDragOver={(event) => { if (accepts(event)) { event.preventDefault(); setOver(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(event) => { if (accepts(event)) { event.preventDefault(); setOver(false); onDrop?.(); } }}
-      className={`flex min-w-0 flex-1 flex-col border-t border-line-subtle pt-6 ${over && onDrop ? "bg-hover" : ""}`}
+      className="relative flex min-w-0 flex-1 flex-col border-t border-line-subtle pt-6"
     >
+      {over && onDrop ? <span aria-hidden className="pointer-events-none absolute -inset-x-3 inset-y-0 rounded-md bg-hover" /> : null}
       <h2 className="pb-3 text-lg font-medium text-ink-primary">{title}</h2>
       {rows.length ? <ul>{first.map((row) => <DayRow key={row.key} row={row} onCarry={onCarry} />)}</ul> : <p className="flex h-control items-center text-md text-ink-muted">{t("today.day.none")}</p>}
       <div className="-mx-2">
@@ -113,13 +114,17 @@ export function TwoDays({ agent, now, due, finished, next, todos, onOpenTodo, vi
   const result = (mark: DayMark) => (mark.task_state ? (mark.task_state === "open" ? null : <span className={mark.task_state === "waiting_you" ? "text-agent-waiting" : undefined}>{t(STANDS[mark.task_state])}</span>) : mark.result === "nothing_new" ? t("routine.result.nothing_new") : t("today.day.done"));
   // What waits for them comes first, so a long day never folds it away.
   const asks = (mark: DayMark) => mark.task_state === "waiting_you";
-  const ran = (mark: DayMark): Row => { const { session } = mark; return { key: `${mark.run ?? mark.wakeup}-${mark.time}`, at: time(mark.time), name: mark.name, tone: asks(mark) ? "ahead" : "past", end: result(mark), ...(session ? { onOpen: () => assistant.openSession(session) } : {}) }; };
+  const carries = (task: number | null | undefined) => {
+    const todo = due.find((one) => handed(one) && one.id === task);
+    return todo ? { drag: todo.key, items: todos.items(todo) } : {};
+  };
+  const ran = (mark: DayMark): Row => { const { session } = mark; return { key: `${mark.run ?? mark.wakeup}-${mark.time}`, at: time(mark.time), name: mark.name, tone: asks(mark) ? "ahead" : "past", end: result(mark), ...carries(mark.task), ...(session ? { onOpen: () => assistant.openSession(session) } : {}) }; };
   // One with a run today already has its line.
   const ran_today = new Set([...view.done.map((mark) => mark.task), ...view.today.map((item) => ("wakeup" in item.of ? item.of.wakeup?.task : null))]);
   const theirs: Row[] = [
     ...due.filter((todo) => handed(todo) && !ran_today.has(todo.id)).map((todo): Row => ({ key: todo.key, drag: todo.key, at: todo.time ? time(`${todo.day}T${todo.time}`) : "", name: todo.title, tone: "ahead", items: todos.items(todo), onOpen: () => onOpenTodo(todo) })),
     ...view.done.filter(asks).map(ran),
-    ...view.today.map((item): Row => ({ key: item.key, at: item.state === "upcoming" && item.at ? time(item.at) : t("today.day.running"), name: item.name, tone: item === nextRoutine ? "next" : "ahead", items: routineItems(item), onOpen: () => onOpenRoutine(item) })),
+    ...view.today.map((item): Row => ({ key: item.key, at: item.state === "upcoming" && item.at ? time(item.at) : t("today.day.running"), name: item.name, tone: item === nextRoutine ? "next" : "ahead", items: routineItems(item), ...carries("wakeup" in item.of ? item.of.wakeup?.task : null), onOpen: () => onOpenRoutine(item) })),
     ...view.done.filter((mark) => !asks(mark)).map(ran),
   ];
   // The same two actions as the right-click menu, so there's one way to hand over.

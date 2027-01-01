@@ -131,6 +131,8 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - NY-28 ☑️ An answer by mail finds its task and step
 - NY-29 ☑️ Do it for me / I'll do it, midway, nothing lost
 - NY-30 ☑️ A task on its matter: words open it, Done on right-click, Undo
+- NY-31 ☑️ Drag a to-do between your day and Posty's
+- NY-32 ☑️ Today in two halves
 
 ## 10. Posty chat
 - PC-1 🟡 Opens anywhere, covers nothing
