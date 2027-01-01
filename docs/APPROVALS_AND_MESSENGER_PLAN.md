@@ -8,7 +8,28 @@ Agreed with the person on 2027-01-01 and 02. **Nothing is built until the person
 - Ask shows a card: **Allow once** or **Always allow**. "Always allow" lasts for that session.
 - Plan, Confirm and Custom as modes go away. A tool that is off stays off.
 - Mail and Messenger sending start on Ask. The one exception is the person's own @posty in a chat, which starts on Auto.
-- A message Posty wants to send shows the same card as mail: the exact words, editable, Send, Don't send.
+- Messenger uses the approval card the app already has, unchanged in design. Its buttons read **Allow once**, **Always allow** and **Deny** (today: "Approve once", "Approve for this session").
+
+### "Always allow" sometimes asks again (to-do 127)
+
+Read in the code, not reproduced. The choice is saved in the database (`session_allowances`), so a restart doesn't lose it.
+
+Causes:
+
+1. **Confirm mode, a bug.** The button is shown and the choice saved, but `tools._guarded` never uses it under Confirm, app-wide or as a room's "Direct requests". `can_remember` decides the button and doesn't look at the mode.
+2. **The chat read mail, documents or messages after the yes.** Everything except small changes to the person's own data asks again, on purpose. If that happens while the card is waiting, the click counts as once and nothing says so (`runtime._remember`).
+3. **It covers less than it sounds.** One session only: a new task, a routine run and a helper agent each have their own. Files and commands are remembered per folder.
+
+And where it isn't offered at all: integration tools (`can_remember` knows only built-in tools), and anything but own-data changes once a chat has read mail or messages. **Every Messenger chat reads as that from the start** (`rooms.py`), so its send card has no "Always allow" today.
+
+General fix:
+
+- One rule in `policy` answers "will Always allow hold here?". The card and the run both use it, so a button that won't hold is never shown, and a click is never quietly downgraded.
+- What is remembered names its target: sending into *that* chat, writing in *that* folder. Today a send allowance isn't tied to a room.
+- Integration tools can be remembered too, and a helper agent uses its task's choices.
+- The card's reason says what was read ("messages" in a chat), not "mail or documents".
+
+**Open, the person decides:** whether "Always allow" is offered for sending into the same Messenger chat, although that chat holds other people's words. Recommended: yes, for that chat only; mail, commands, files and other chats keep asking. The risk: a message there could get Posty to post in that chat without asking.
 
 ## Sessions
 

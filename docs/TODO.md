@@ -1969,6 +1969,10 @@ The full item is 98 in the person's own copy of this file, which isn't in git ye
 **Open questions:** whether panels become widgets, so there's one thing and not two; which built-in widgets come first after the recorder; how a widget refreshes outside data; whether the company allows recording meetings, and how the others in the meeting are told.
 **Goes with:** 120 and 88 (what's recorded or captured can feed the knowledge graph).
 **Done when:** the page lists the built-in widgets and the person's own; one shows live data from a site or API and can't reach anything its file doesn't name; on Windows the recorder records a meeting started by hand, shows that it's recording, and leaves a written record in Home.
+## 127. "Always allow" sometimes asks again (bug, reported 2027-01-02)
+
+Not fixed. Under Confirm mode the choice is saved and never used; a chat that reads mail or messages afterwards asks again; each session and helper agent starts over; integration tools and Messenger sends never offer it. Read in the code, not reproduced. Causes, the general fix and one open choice are in [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md).
+
 ## 98. HIGH PRIORITY, bug: a room has two AI settings that disagree, and Posty says sending is off when its message went out (reported 2026-12-29, for later)
 
 **Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles the one setting per chat and what old choices become. The wrong "not sent" answer is still open.
