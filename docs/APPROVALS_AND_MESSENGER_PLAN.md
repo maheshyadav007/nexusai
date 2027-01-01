@@ -71,7 +71,7 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 - The new app-wide default is Ask. Today it is Auto (`YOLO_DEFAULT`), so an update first saves each existing user's current choice.
 - What people will notice: DMs and mentions now wake Posty, and their own @posty asks wait before sending. "Direct requests" is Auto by default today and can't be told apart from a choice, so it becomes Ask. To confirm.
 
-## Proposed, not yet agreed
+## Smaller choices, made by Claude and easy to change
 
 - In a DM, wait for a quiet minute, then write one reply. Skip emoji-only messages.
 - If the person answers first, drop the waiting reply.
