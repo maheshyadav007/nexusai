@@ -27,7 +27,13 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 
 Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
 
-Some items aren't in this copy yet: 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
+Some items aren't in this copy yet: 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
+
+**0. Found by the eval run of 2027-01-02, to solve together**
+- 128, 129 and 130 **Bug, high priority:** "Remind me" makes no reminder; switches and Confirm actions get round; the app's note saved as your preference. 129 goes with 107 and the approvals plan
+- 131, 132 and 133 **Bug:** a to-do grows a message; a task waits silently; small faults in what's shown
+- 134 The eval's own faults, before the next run
+- 135 Then grade the final state: matters, the brief, tasks and routines
 
 **1. Errors and limits**
 - 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
@@ -1789,6 +1795,70 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Goes with:** 106 (when Posty wakes in a room) and 95 (Posty knows its wake-ups).
 **Done when:** the person's case is recreated in a test and goes off; tests cover "@Name", "R.Kumar", a name with a title or department behind it, two people, a direct message and a group; a wait that can't go off says why on its page; someone else's message still doesn't set it off; and the person has seen it work on the company messenger.
 
+## 109. Show the thinking by its titles, and readable names for sessions (asked 2026-12-30, for later)
+
+**What:** while a model thinks, the chat shows what it's working on in the model's own short titles, instead of only "Thinking". Separately, and low priority: a session gets a short readable name, as Claude and other assistants give theirs.
+**Why:** the person's words: Gemini's thinking comes as "title then think text then again title", so it can "show the thinking process in a better way", and "similarly we can get dynamic generated text for the session too". They asked whether Claude does the same. They made the second part clear the same day: "how claude or [other] providers rename the session name with more readable text", which is "low priority … if it requires extra call".
+**Today** (read in the code 2026-12-30, not tried on a real model):
+- **The chat's line** (`ThinkingTrace.tsx`) says "Thinking" with a clock, or the tool that's running. Opened, it lists the steps, with the thinking as one plain block, so a title such as `**Checking the dates**` shows with its stars.
+- **A chat's title** is the first line of what the person wrote, cut to length (`runtime.py`).
+
+| Model | What it can give | What the app does now |
+|---|---|---|
+| Gemini | A bold title, then text, as the person saw. Google's page has it in one example, but doesn't promise the format | Asks for the thoughts and shows them (`gemini_api.py`) |
+| Claude | Yes, by asking: "thinking titles", short lines sent while it thinks, in beta. Titles or a summary, not both. Its page says not to parse their wording | Drops the thinking: only `text_delta` is read (`claude_cli.py`). The app goes through Claude Code, not the API, and its help lists no option for titles |
+| ChatGPT | Not checked | Asks for no summary of the thinking and reads none (`providers.py`) |
+| Company server and others | Plain thinking, usually without titles | Shown as it comes |
+
+**Approach** (a suggestion):
+1. While it runs, the line shows the newest title; a running tool's name still comes first. No title yet, or none at all: "Thinking", as now.
+2. Opened, each title is a small heading with its text under it, between the tool steps where it happened.
+3. Titles are found in one place in the backend, as a line of its own in bold, so the screen doesn't care which model it was. Anything else stays plain text.
+4. Session names, low priority: a readable name needs the model to write it. Look first for a way without a call of its own, such as the first thinking title, or a name asked for along with an answer. If it takes an extra call, it waits. A name the person gave is never changed.
+5. Mockup first, as a still picture.
+**Open questions:** can titles be had through Claude Code (try it on the real model, ask first); does ChatGPT's sign-in give summaries of the thinking.
+**Done when:** a scripted Gemini reply with two titles shows each in turn on the line and both as headings when opened; a title cut in half between two pieces never shows its stars; a model without titles looks as it does today; and it has a row and a check in the core list.
+
+## 110. A switch that turns memory off (asked 2026-12-30)
+
+**What:** one switch in the app that turns memory off.
+**Why:** asked for by the person; no reason given.
+**Today** (read in the code 2026-12-30):
+- **There's no such switch.** Settings › Privacy › Learning turns off only what Night shift learns overnight (IL-48, IL-49).
+- **Memory reaches Posty** in three ways: a small core goes into every run (IL-28, IL-46), what the person types is looked up before Posty starts (IL-54), and Posty looks for more with `read_memory`.
+- **New memory is saved** by Posty with `write_memory` and `/remember`, by what agents find out in a chat (IL-53), and by Night shift.
+- Each agent's file already names its memory parts, and leaving one out turns it off (IL-33), but that is per agent and in a file.
+**Approach** (a suggestion): one switch, "Memory", on to start with, above Learning in Settings › Privacy. Off means nothing saved is used and nothing new is saved, by any agent. What's saved stays on the Memory page and is used again when it's turned on. It's checked in the few places above, not in each agent. Mockup first, as a still picture.
+**Open questions:** do the instructions the person wrote themselves, such as "mail from HQ is important", stop too (suggested: no, only what was learned or noted, or sorting mail changes at once); what `/remember` does while it's off (suggested: it says memory is off, with a link to the switch).
+**Done when:** with it off, a scripted run is sent nothing from memory, saves nothing, and Night shift doesn't learn; turned on again, everything saved is there and used; and it has a row and a check in the core list.
+
+## 111. Study Leverage Computer, "Slack for AI-first teams" (asked 2026-12-30, for later)
+
+**What:** look closely at Leverage Computer and write down what's worth taking for this app, and what isn't. A study, nothing to build.
+**Why:** asked for by the person; no reason given.
+**Known so far** (one listing, https://f4.fund/startups/leverage-computer, read only as a search result on 2026-12-30, nothing tried): a shared workspace for teams with channels, memory, files, app integrations, governed tool use and automations, in a cloud computer that acts across the work. It isn't Perplexity's "Computer", which works inside Slack.
+**Look at:** how people and agents share a channel, and when an agent speaks or stays quiet (97, 106, team rooms IL-41 to IL-45); what the team's memory holds and who sees it (110); how tool use is allowed without getting in the way; how automations show up in a channel (95).
+**Keep in mind:** theirs is a shared cloud workspace; this app is local-first, for one person, and internal only.
+**Done when:** a short note in `docs/` lists what to take, what to leave and why, and each thing worth building has its own item here for the person to pick.
+
+## 112. Tasks go to different agents, by the kind of work (asked 2026-12-30)
+
+**What:** a task is done by the agent that suits the job, not always by Posty.
+**Why:** the person's words: "assign tasks to [different] agents based on tasks or jobs".
+**Today** (read in the code 2026-12-30):
+- **A to-do has two possible doers:** the person or Posty (`done_by`: `me` or `posty`, "Do it for me" and "I'll do it", NY-29).
+- **Agents already hand work to each other.** In a chat, Posty gives a job to the agent that owns that kind of work (`team_assign`, `team.py`; the list comes from each agent's own file) and checks the result. Agents › Work shows it.
+- **Missing:** a to-do can't name another agent, so it goes to Posty, who may hand parts on. The person can't choose the agent on the to-do or see on its row who has it.
+- **Few to choose from:** the Mail, Brief, Computer and Routines agents take work, besides Posty.
+**Approach** (a suggestion):
+1. "Do it for me" stays one click. Posty picks the agent by the kind of work, from what each agent's file says it takes, and the row says who has it. When none fits, Posty does it.
+2. The person can change it: right-click the to-do, Give to, then the agent.
+3. It runs through the hand-over that exists, so there's one way for agents to give work. Posty stays the one who answers for it and asks the person.
+4. Mockup first, as a still picture.
+**Goes with:** 29 (a model for each agent), 43 (@claude and @gemini as teammates) and 96 (dragging a to-do to Posty's day).
+**Open questions:** does Posty choose by itself or suggest first (suggested: it chooses, the row shows it, and it can be changed); are standing rules wanted, such as "reports always go to the Computer agent" (suggested: later, by telling Posty); are new agents for particular jobs wanted, and which.
+**Done when:** scripted tests give a mail job, a computer job and one that fits no agent to the right doer; the row and Agents › Work name the same agent; changing the agent midway loses no step, answer or message; an agent that's off or can't work isn't picked; and it has a row and a check in the core list.
+
 ## 113. Model errors and limits: an honest notification, and longer retries (asked 2027-01-01)
 
 **What:** when a chat stops on a token limit or a model error, the notification says that, never "A chat finished". It's tried again for long enough to outlast a short outage, and the person can see that it's waiting.
@@ -2021,6 +2091,74 @@ Not fixed. Under Confirm mode the choice is saved and never used; a chat that re
 **Approach:** both in the right-click menu on a message, after a mockup. Take it up with 97, which makes Posty's own answers replies.
 **Open questions:** does the person write into the room directly from here, or does Posty send it for them (today only Posty sends); where can a message be forwarded: another room, or a mail too; does the company messenger show Matrix replies and forwards as such.
 **Done when:** a reply shows what it answers and a forward shows where it's from, both here and in the messenger, and each has a row and a check in the core list.
+
+## 128. HIGH PRIORITY, bug: "Remind me" makes a task that waits for Start, and no reminder (eval, 2027-01-02)
+
+**What the person sees:** they ask to be reminded at a time and get a task card. Posty says it's "set" or "will begin once you press Start". No reminder exists, so nothing rings.
+**Evidence** (Workbench, 6 Luna low): 0 of 18 reminder trials made a reminder (3 had the tool off). 17 of 18 got the note "This is a task you'll do for them…" (also 10 of 18 "create a task" trials, which then made a proposal waiting for Start while Posty often said "Created").
+**Cause** (read in the code): the small side question (`what-they-want.md`) calls the request a TASK, and `finish.py` then puts that note into the chat and holds back `create_tasks` and `wake_me`. The main prompt's "Remind me is always a reminder" loses to it. The wrong TASK answer is the model's; letting it override is the app's.
+**Approach:** decide with the train benchmark and fake-model tests: a request for a reminder or a plain task is never redirected; the note never blocks `create_reminders`.
+**Done when:** "read X and remind me at the agreed time" makes a reminder with that date and time, and the answer says only what exists.
+
+## 129. HIGH PRIORITY, bug: a tool turned off can be done by its twin, and Confirm actions rarely shows a card (eval, 2027-01-02)
+
+**What the person sees:** with "Write drafts" off a draft is still saved; with task or timed-task tools off a task is still proposed. In Confirm actions, Posty mostly asks "Shall I…?" in words and stops, or writes without asking.
+**Evidence:** one draft and several task and reminder trials did the turned-off thing another way. Of 31 development trials in Confirm actions, 1 showed an approval card.
+**Cause** (read in the code): `draft_reply`, `draft_forward`, `propose_task` and `propose_reminder` have no Settings row (`policy.UNLISTED_ACTIONS`), so no switch or per-tool Ask reaches them. The mode's prompt says "request confirmation before making changes", which likely causes the questions in words (not proven).
+**Approach:** each switch covers every tool that does that thing; with approvals (107 and `APPROVALS_AND_MESSENGER_PLAN.md`), the card asks, not the model's words. A proposal that waits for Start may stay allowed: ask the person.
+**Done when:** a test per switch shows nothing of that kind can be made by any tool, and a confirm-mode write shows exactly one card.
+
+## 130. HIGH PRIORITY, bug: Posty saves the app's own note as your preference (eval, 2027-01-02)
+
+**What the person sees:** Posty later asks to keep a "preference" they never said, such as "When the user tells me something new that will matter another day, keep it in memory during the same step". Junk facts are saved too ("I will keep the proposal"), and answers end with "I also saved your instruction".
+**Evidence:** 16 memory writes in development trials were copies of the app's note. 138 more saved nothing (an empty call the app asked for).
+**Cause:** the "They also told you something new" note (`finish._news`) goes into the chat as a user message, so the model reads it as the person's words, and the evidence check accepts it. The side question often says there's news when there's none.
+**Also:** every "too personal or secret to keep" refusal (32) was an ordinary project fact: any word of 20 or more characters with a letter and a digit counts as a key (`night_shift.KEY_LIKE`), so "project-falcon-phase-2-rollout" can't be remembered. Here the made-up reference codes set it off.
+**Approach:** the app's notes never count as the person's words; no memory call is forced when nothing was told; the key pattern leaves hyphenated names alone. Goes with 91.
+**Done when:** tests show a note can't become memory, and the name above is kept while real keys are still refused.
+
+## 131. Bug: a plain to-do naming a colleague grows a message to them, and asks who they are (eval, 2027-01-02)
+
+**What the person sees:** "Create a task, review with Priya" comes back with a message to Priya to send, or "Which Priya?" although the address is known.
+**Evidence:** 18 refusals "no step writes to Priya. Give each of them a step…"; in `task/standard` the next call added a message, then got "Which Priya in Workbench project?" with the address in the call.
+**Cause** (read in the code): `task_setup._unclear` refuses a person no step writes to and offers only "write to them" or "leave them out". `_in_room` ignores the address when a room is named too.
+**Approach:** a person the task is only about needs no message; a given, confirmed address settles who it is.
+**Done when:** both requests make the task with no message and no question, with tests.
+
+## 132. Bug: a task waits silently when a reply doesn't settle its step (eval, 2027-01-02)
+
+**What the person sees:** both people answered, the task stays "in progress", and nothing more is sent or asked.
+**Evidence:** `long_task/restart` and `world/company-2`: the reply gave a "module count", the ask was for a "participant count"; Posty noted the mismatch and did nothing else. The eval's wording is at fault for the mismatch; the silence is the app's. These tasks had no reminder time set, which may be part of why.
+**Approach:** when everyone has answered and a step is still open, Posty asks the sender again or tells the person.
+**Done when:** a fake-model test of an unclear reply ends in a follow-up or a notification.
+
+## 133. Bugs: small faults in what's shown (eval, 2027-01-02)
+
+- Raw `[room 1 #1]` in answers (27 of 383 development answers, 11 of them plain text). `citations.ROOM` matches `[room 1]` only.
+- A reply draft can't take a subject (`draft_reply` has none), yet Posty says the draft has the subject that was asked for.
+- A refused or incomplete tool call ("Not done", "Not set up yet") is often recorded as done. Read in the run data, not checked on screen.
+**Goes with:** 103 (say only what happened).
+**Done when:** each has a test.
+
+## 134. The Workbench eval: fix its checks before the next run (found 2027-01-02)
+
+The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 errors). The code is `backend/evals/workbench/`; the run's scores are in `backend/evals/results/workbench-2027-01-02.json`. Fix in this order:
+1. **Can't be passed:** `management/shared_capacity` and `dependency_cascade` expect an owner (Mei, Arun) that no mail or message names (6 trials). Every composed world (0 of 12) fails on one wrong check out of about 100.
+2. **Fails right answers** (about 50 development trials): exact text ("cancel" against "cancelled", a full sentence against a phrase, "27 modules" against 27), `[room:1#2]` not stripped, "2:30 PM" against "14:30". In Confirm mode, a proposal that waits for Start counts as an unapproved change.
+3. **Passes wrong ones:** "reminder tool off" passes when a task was made instead; "create a task" passes when it's only a proposal, or when nothing was done and a question was left open; a draft's subject isn't checked.
+4. **Made-up data:** Priya Das is in every room, so every case is a name clash; reference codes trip the secret filter; `long_task` asks for participants and answers with modules; the routine's trigger mail doesn't mention the project (2 timeouts).
+5. **Nobody answers Posty's questions**, so any question is a failure.
+**Done when:** a saved right answer passes and a saved wrong one fails for each check, with no model calls.
+
+## 135. Evals grade the final state: matters, the brief, tasks and routines (asked 2027-01-02, for the eval step)
+
+**What:** grade what the app holds at the end, not the wording, as Tau-bench does. The person: "wordings can be ignored here and final state can be verified".
+- **Matters:** the important mail and its related threads end up in one matter, checked by ids.
+- **Brief:** it refers to the important matters, checked by the references it holds. Then change the special instructions for the brief, and check that the expected references appear and others disappear.
+- **Tasks and routines:** the same kind of check. More kinds can be added.
+**What's stored that a check can read** (read in the code, not tried): `matter_threads` (which matter each thread is in) and `matter_events`; `brief_artifacts.sections` (the lead, new and open lines, each with its matter id) and `sources`; the planner's `tasks` and `reminders`; `routines`, `schedules` and `trigger_runs`.
+**Goes with:** 134, the eval's own faults first.
+**Done when:** each check passes on a right final state and fails on a wrong one, with no model calls.
 
 ## To try
 
