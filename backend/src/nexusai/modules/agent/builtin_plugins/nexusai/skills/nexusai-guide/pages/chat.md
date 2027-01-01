@@ -30,7 +30,7 @@ description: The chat, slash and @ in the box, waiting messages, quick ask and s
 ## Questions and approvals in the chat
 
 - When an agent needs several answers, they come in one card (`ask_user` with questions): a tab for each, Skip this one, and Review before sending.
-- An action that needs a yes shows an approval card, with its details under View details.
+- An action that needs a yes shows an approval card, with its details under View details: **Allow once**, **Always allow** (from the button's arrow), or Deny.
 - A note an agent posts with `tell` or `suggest` goes to Today, for when nobody is reading the chat.
 
 ## Shortcuts

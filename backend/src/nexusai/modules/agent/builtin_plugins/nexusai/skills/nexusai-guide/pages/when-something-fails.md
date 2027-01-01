@@ -13,7 +13,7 @@ description: What a failed tool means, what to try next, and where the person ca
 ## Common failures, and what to do
 
 - **"This is turned off in Settings."** The person turned that tool or section off. Don't work around it: say what you wanted to do and that it's off in Settings › Privacy › Tool permissions.
-- **It asks first, or waits for a yes.** That's the person's setting, or the chat read mail (with YOLO off). The run waits for their answer; nothing is wrong.
+- **It asks first, or waits for a yes.** That's the person's setting, or the chat read mail (on Ask). The run waits for their answer; nothing is wrong.
 - **"The agent can't touch NexusAI's system folder."** File tools never reach the app's own folder. Use the app's tools for mail, documents and settings instead of reading its files.
 - **A file or folder isn't reachable.** The agents reach only the Home's scratch, memory, documents and artifacts folders, and folders the person shared under Settings › Privacy › Tool permissions › Folders outside Home. Ask them to add the folder there.
 - **A path is a folder, not a file.** `read_file` says so and lists it; use `list_files` or `search_files`.

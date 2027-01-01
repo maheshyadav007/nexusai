@@ -19,7 +19,8 @@ const JIN = "jin.park";
 const text = (body: string, mentions: string[] = [], more: Record<string, unknown> = {}) => ({ msgtype: "m.text", body, "m.mentions": { user_ids: mentions.map(matrixUser), ...more } });
 const relates = (content: Record<string, unknown>, relation: Record<string, unknown>) => ({ ...content, "m.relates_to": relation });
 
-type RoomRow = { id: number; source_room_id: string; name: string; kind: string; unread: number; read_only: boolean; ai_level: string; can_send: boolean; last_text: string };
+type RoomRow = { id: number; source_room_id: string; name: string; kind: string; unread: number; read_only: boolean; posty: Rules; can_send: boolean; last_text: string };
+type Rules = { messaged: string; tagged: string; posty: string };
 const rooms = async (request: APIRequestContext): Promise<RoomRow[]> => (await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms;
 const roomId = async (request: APIRequestContext, source = ROOM) => {
   let id = 0;
@@ -43,7 +44,8 @@ const inRoom = async (request: APIRequestContext, room = ROOM) =>
   ((await (await request.get(`${MATRIX}/__room/${room}`)).json()) as { type: string; sender: string; content: { body?: string } }[]).filter((event) => event.type === "m.room.message").map((event) => event.content.body ?? "");
 const tool = (name: string, args: Record<string, unknown>) => `use tool ${name} ${JSON.stringify(args)}`;
 const messenger = async (request: APIRequestContext, change: Record<string, unknown>) => post(request, "/api/commands/messages.messenger.set", { source: "matrix-corporate", ...change });
-const DEFAULTS = { on_posty: true, on_me: false, direct_mode: "auto", behalf_mode: "plan" };
+const DEFAULTS = { messaged: "off", tagged: "off", posty: "auto" };
+const ON_TAG = { ...DEFAULTS, tagged: "ask" };
 const tasks = async (request: APIRequestContext) => (await post(request, "/api/queries/tasks.list", {})).tasks as { id: number; title: string; proposed: boolean; asked_by: string | null; room_name: string | null }[];
 /** How many times Posty has worked in this room, by its chat's own answers. */
 const answersIn = async (request: APIRequestContext, room: number) => {
@@ -226,35 +228,41 @@ const ownRoom = async (request: APIRequestContext, name: string, set: Record<str
   return { id, source };
 };
 
-test("MG-9 AI per room is Off until chosen; @posty in the room asks Posty there", async ({ page, request }) => {
+test("MG-9 each chat has Off, Ask or Auto: a DM starts Off, a tag in a group asks, your @posty sends", async ({ page, request }) => {
+  await messenger(request, { defaults: { messaged: "off", tagged: "ask", posty: "auto" } });
   const { id, source } = await ownRoom(request, "Levels");
-  expect((await rooms(request)).find((room) => room.id === id)?.ai_level).toBe("off");
   await matrixSay(request, source, ME, "@posty are we ready?");
   await expect.poll(() => answersIn(request, id), { timeout: 20_000 }).toBe(1);
-  // The three levels are in the room's bar, in the side panel.
   await page.goto("/messages");
   await row(page, "Levels").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Attach to right panel" }).click();
-  const level = page.getByTestId("room-bar").getByRole("combobox", { name: "AI in this room" });
-  await expect(level).toHaveText(/Off/);
+  const choice = (title: string, name: string) => page.getByRole("group", { name: title }).getByRole("menuitemradio", { name, exact: true });
+  await expect(choice("When someone tags you", "Ask")).toBeChecked();
+  await expect(choice("When you tag Posty", "Auto")).toBeChecked();
   await shot(page, "MG-9");
-  await level.click();
-  await expect(page.getByRole("option")).toHaveText([/Off/, /When I ask/, /Works for me/]);
+  await choice("When you tag Posty", "Off").click();
+  await expect.poll(async () => (await rooms(request)).find((room) => room.id === id)?.posty.posty).toBe("off");
+  await page.keyboard.press("Escape");
+  await matrixSay(request, source, ME, "@posty still there?");
+  await page.waitForTimeout(3000);
+  expect(await answersIn(request, id)).toBe(1);
+  const dm = `!levels-dm-${Date.now()}:nexus.local`;
+  await makeRoom(request, dm, "Levels DM", [ME, ANA], [["com.nexusai.room_kind", { kind: "direct" }, ""]]);
+  await matrixSay(request, dm, ANA, "Hello.");
+  await roomId(request, dm);
+  await page.goto("/messages");
+  await row(page, "Levels DM").click({ button: "right" });
+  await expect(choice("When someone messages you", "Off")).toBeChecked();
+  await page.keyboard.press("Escape");
+  await messenger(request, { defaults: DEFAULTS });
 });
 
 test("MG-13 Settings › Messenger sets every room's defaults, a room's menu overrides them, and answers go out as the mode allows", async ({ page, request }) => {
   test.setTimeout(150_000);
   await page.goto("/settings?section=messenger");
   const sheet = page.getByRole("region", { name: "Messenger" });
-  const preview = sheet.getByRole("figure", { name: "Preview" });
-  await expect(preview).toContainText("Nothing goes to the messenger.");
+  for (const title of ["When someone messages you", "When someone tags you", "When you tag Posty"]) await expect(sheet.getByRole("radiogroup", { name: title })).toBeVisible();
   await sheet.getByRole("switch", { name: "Send Posty's answers to rooms" }).click();
-  await expect(preview).toContainText("Sent as you.");
-  await expect(preview).toContainText("Via Posty ·");
-  await sheet.getByRole("switch", { name: /Via Posty/ }).click();
-  await expect(preview).not.toContainText("Via Posty ·");
-  await sheet.getByRole("switch", { name: /Via Posty/ }).click();
-  await expect(preview).toContainText("Via Posty ·");
+  await expect.poll(async () => (await post(request, "/api/queries/messages.messenger", {})).messenger.send).toBe(true);
   await shot(page, "MG-13");
 
   // Auto sends the final answer, and only that.
@@ -265,57 +273,24 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   const said = (await inRoom(request, auto.source)).at(-1)!;
   expect(said).toMatch(/^Via Mahesh's Posty · .+\nThe date is Friday\.$/);
 
-  // Confirm asks first, with exactly what will go out.
+  // Ask asks first, with exactly what will go out.
   await page.goto("/settings?section=messenger");
-  await sheet.getByRole("combobox", { name: "Direct requests" }).click();
-  await page.getByRole("option", { name: "Confirm actions" }).click();
-  await expect(sheet.getByRole("combobox", { name: "Direct requests" })).toHaveText("Confirm actions");
-  const confirm = await ownRoom(request, "Confirm room");
-  await matrixSay(request, confirm.source, ME, hello(confirm.id));
-  await open(page, confirm.id);
+  const tagPosty = sheet.getByRole("radiogroup", { name: "When you tag Posty" });
+  await tagPosty.getByRole("radio", { name: "Ask" }).click();
+  await expect(tagPosty.getByRole("radio", { name: "Ask" })).toBeChecked();
+  const asks = await ownRoom(request, "Ask room");
+  await matrixSay(request, asks.source, ME, hello(asks.id));
+  await open(page, asks.id);
   const card = page.getByTestId("approval").first();
-  await expect(card).toContainText("Send a message in Confirm room", { timeout: 20_000 });
+  await expect(card).toContainText("Send a message in Ask room", { timeout: 20_000 });
   await card.getByRole("button", { name: "View details" }).click();
   await expect(page.getByText(/Via Mahesh's Posty · .+\s*The date is Friday\./).last()).toBeVisible();
-  await shot(page, "MG-13-confirm");
+  await shot(page, "MG-13-ask");
   await page.keyboard.press("Escape");
-  expect(await inRoom(request, confirm.source)).toHaveLength(2);
+  expect(await inRoom(request, asks.source)).toHaveLength(2);
   await card.getByRole("button", { name: "Allow once" }).click();
-  await expect.poll(() => inRoom(request, confirm.source), { timeout: 20_000 }).toHaveLength(3);
-
-  // Plan sends nothing.
-  const plan = await ownRoom(request, "Plan room", { posty: { ...DEFAULTS, direct_mode: "plan" } });
-  await matrixSay(request, plan.source, ME, hello(plan.id));
-  await expect.poll(() => answersIn(request, plan.id), { timeout: 20_000 }).toBe(1);
-  await page.waitForTimeout(2000);
-  expect(await inRoom(request, plan.source)).toHaveLength(2);
-
-  // The room's own menu: Send to room, and back to the defaults.
+  await expect.poll(() => inRoom(request, asks.source), { timeout: 20_000 }).toHaveLength(3);
   await messenger(request, { defaults: DEFAULTS });
-  await page.goto("/messages");
-  const menu = async (...names: string[]) => {
-    await row(page, "Auto room").first().click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Posty", exact: true }).hover();
-    for (const name of names) await page.getByRole("menuitem", { name }).hover();
-  };
-  await menu("Send to room");
-  await expect(page.getByRole("menuitemcheckbox", { name: "Default" })).toBeChecked();
-  await page.getByRole("menuitemcheckbox", { name: "Off", exact: true }).last().click();
-  await page.waitForTimeout(500);
-  await matrixSay(request, auto.source, ME, hello(auto.id));
-  await expect.poll(() => answersIn(request, auto.id), { timeout: 20_000 }).toBe(2);
-  await page.waitForTimeout(2000);
-  expect((await inRoom(request, auto.source)).at(-1)).toBe(hello(auto.id));
-  await menu();
-  await page.getByRole("menuitemcheckbox", { name: "On @you" }).click();
-  await page.waitForTimeout(500);
-  await menu();
-  await page.getByRole("menuitem", { name: "Use defaults" }).click();
-  await page.waitForTimeout(500);
-  await menu();
-  await expect(page.getByRole("menuitem", { name: "Use defaults" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
 
   // One the messenger refuses shows with Retry, and Retry sends it.
   const refused = await ownRoom(request, "Refused room", { reply_where: "source" });
@@ -365,9 +340,7 @@ test("MG-16 a room is a DM, group or channel, and one you can't post in is read 
   await expect(page.getByTestId("room-read-only")).toHaveText("Read only");
   await shot(page, "MG-16");
   await row(page, "Notices").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Posty", exact: true }).hover();
-  await expect(page.getByRole("menuitem", { name: /Send to room/ })).toContainText("Can't post here");
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemcheckbox", { name: "Posty reads it" })).toBeChecked();
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Message the agent" }).fill(tool("messages_reply", { room: notices, text: "Noted" }));
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -437,7 +410,7 @@ test("MG-21 a first import starts nothing, old messages don't either, and waitin
   await page.waitForTimeout(2500);
   expect(await answersIn(request, late.id)).toBe(0);
 
-  const busy = await ownRoom(request, "Busy room", { posty: { ...DEFAULTS, on_me: true } });
+  const busy = await ownRoom(request, "Busy room", { posty: ON_TAG });
   await matrixSay(request, busy.source, ANA, text("Mahesh, this is slow going, any news?", [ME]));
   await expect.poll(async () => (await post(request, "/api/queries/messages.roomSessions", {})).items.some((item: { room: number; running: boolean }) => item.room === busy.id && item.running), { timeout: 20_000 }).toBe(true);
   for (const words of ["Mahesh, the date?", "Mahesh, the place?", "Mahesh, the price?"]) await matrixSay(request, busy.source, ANA, text(words, [ME]));
@@ -447,14 +420,14 @@ test("MG-21 a first import starts nothing, old messages don't either, and waitin
 });
 
 test("MG-22 someone naming you makes one suggestion that says who and where; a thank-you makes none", async ({ page, request }) => {
-  const { id, source } = await ownRoom(request, "Asks for you", { posty: { ...DEFAULTS, on_me: true } });
+  const { id, source } = await ownRoom(request, "Asks for you", { posty: ON_TAG });
   await matrixSay(request, source, ANA, text(`Mahesh, share the test plan please. ${tool("propose_task", { title: "Share the test plan with Ana" })}`, [ME]));
   await expect.poll(async () => (await tasks(request)).filter((task) => task.title === "Share the test plan with Ana").length, { timeout: 20_000 }).toBe(1);
   const [made] = (await tasks(request)).filter((task) => task.title === "Share the test plan with Ana");
   expect(made).toMatchObject({ proposed: true, asked_by: "Ana Kim", room_name: "Asks for you" });
   await expect.poll(() => answersIn(request, id), { timeout: 20_000 }).toBe(1);
   expect(await inRoom(request, source)).toHaveLength(2);
-  const thanks = await ownRoom(request, "Thanks room", { posty: { ...DEFAULTS, on_me: true } });
+  const thanks = await ownRoom(request, "Thanks room", { posty: ON_TAG });
   const before = (await tasks(request)).length;
   await matrixSay(request, thanks.source, ANA, text("Mahesh, thank you!", [ME]));
   await expect.poll(() => answersIn(request, thanks.id), { timeout: 20_000 }).toBe(1);
@@ -469,18 +442,82 @@ test("MG-22 someone naming you makes one suggestion that says who and where; a t
   await shot(page, "MG-22");
 });
 
-test("MG-23 a room in Plan mode suggests and changes nothing else, and the suggestion outlives a failure", async ({ request }) => {
-  const plan = { ...DEFAULTS, on_me: true, behalf_mode: "plan" };
-  const change = await ownRoom(request, "Plan changes", { posty: plan });
-  await matrixSay(request, change.source, ANA, text(`Mahesh, do it. ${tool("create_tasks", { tasks: [{ title: "Made directly in Plan" }] })}`, [ME]));
+test("MG-23 what someone else asks for is suggested, never made, and the suggestion outlives a failure", async ({ request }) => {
+  const change = await ownRoom(request, "Asks to make", { posty: ON_TAG });
+  await matrixSay(request, change.source, ANA, text(`Mahesh, do it. ${tool("create_tasks", { tasks: [{ title: "Made directly" }] })}`, [ME]));
   await expect.poll(() => answersIn(request, change.id), { timeout: 20_000 }).toBe(1);
-  expect((await tasks(request)).filter((task) => task.title === "Made directly in Plan")).toEqual([]);
-  const suggest = await ownRoom(request, "Plan suggests", { posty: plan });
+  expect((await tasks(request)).filter((task) => task.title === "Made directly")).toEqual([]);
+  const suggest = await ownRoom(request, "Suggests", { posty: ON_TAG });
   await matrixSay(request, suggest.source, ANA, text(`Mahesh, the budget? ${tool("propose_task", { title: "Send the budget" })} then fail`, [ME]));
   await expect.poll(async () => (await tasks(request)).filter((task) => task.title === "Send the budget").length, { timeout: 20_000 }).toBe(1);
   const session = (await post(request, "/api/commands/messages.roomSession", { id: suggest.id })).session;
   await expect.poll(async () => (await post(request, "/api/queries/session.get", { id: session })).session.status, { timeout: 30_000 }).toBe("failed");
   expect((await tasks(request)).filter((task) => task.title === "Send the budget")).toHaveLength(1);
+});
+
+test("MG-25 right-click a message to reply or forward it, as yourself", async ({ page, request }) => {
+  const from = await ownRoom(request, "Reply here");
+  const to = await ownRoom(request, "Forward there");
+  await matrixSay(request, from.source, ANA, "Which day suits?");
+  await open(page, from.id);
+  await bubble(page, "Which day suits?").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Reply" }).click();
+  await expect(page.getByTestId("room-writing")).toContainText("Replying to Ana Kim");
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await box.fill("Friday works.");
+  await box.press("Enter");
+  await expect.poll(async () => (await inRoom(request, from.source)).at(-1), { timeout: 20_000 }).toBe("Friday works.");
+  await expect(page.getByTestId("approval")).toHaveCount(0);
+  await shot(page, "MG-25");
+  await bubble(page, "Which day suits?").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Forward" }).click();
+  const dialog = page.getByRole("dialog", { name: "Forward" });
+  await dialog.getByRole("button", { name: "Forward there" }).click();
+  await dialog.getByRole("button", { name: "Forward", exact: true }).click();
+  await expect.poll(async () => (await inRoom(request, to.source)).at(-1), { timeout: 20_000 }).toBe("Forwarded from Ana Kim\nWhich day suits?");
+});
+
+test("MG-26 right-click your own message to edit or delete it; deleting asks first", async ({ page, request }) => {
+  const { id, source } = await ownRoom(request, "Mine to change");
+  await matrixSay(request, source, ME, "We meet Tuesday.");
+  await open(page, id);
+  await bubble(page, "We meet Tuesday.").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await expect(box).toHaveValue("We meet Tuesday.");
+  await box.fill("We meet Wednesday.");
+  await box.press("Enter");
+  await expect(bubble(page, "We meet Wednesday.")).toBeVisible({ timeout: 20_000 });
+  await bubble(page, "We meet Wednesday.").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(bubble(page, "This message was deleted")).toHaveCount(1, { timeout: 20_000 });
+  await shot(page, "MG-26");
+});
+
+test("MG-27 Always allow holds for that chat until you ask to be asked again", async ({ page, request }) => {
+  await messenger(request, { send: true });
+  const { id, source } = await ownRoom(request, "Trusted chat", { posty: { ...DEFAULTS, posty: "ask" } });
+  const send = (words: string) => matrixSay(request, source, ME, `@posty ${tool("messages_reply", { room: id, text: words })}`);
+  const sent = async (words: string) => (await inRoom(request, source)).some((body) => body.endsWith(words) && body.startsWith("Via"));
+  await send("One.");
+  await open(page, id);
+  const card = page.getByTestId("approval").first();
+  await card.getByRole("button", { name: "Other choice" }).click({ timeout: 20_000 });
+  await page.getByRole("menuitem", { name: "Always allow" }).click();
+  await card.getByRole("button", { name: "Always allow" }).click();
+  await expect.poll(() => sent("One."), { timeout: 20_000 }).toBe(true);
+  await send("Two.");
+  await expect.poll(() => sent("Two."), { timeout: 20_000 }).toBe(true);
+  await page.goto("/messages");
+  await row(page, "Trusted chat").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Ask before sending again" }).click();
+  await send("Three.");
+  await open(page, id);
+  await expect(page.getByTestId("approval").first()).toBeVisible({ timeout: 20_000 });
+  expect(await sent("Three.")).toBe(false);
+  await shot(page, "MG-27");
+  await messenger(request, { send: false });
 });
 
 test("MG-14 a message taken but never echoed back shows as failed after 5 minutes, with Retry", async ({ page }) => {

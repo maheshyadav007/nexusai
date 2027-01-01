@@ -248,10 +248,10 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-6 | Files and images open in the app's reader | ❌ |
 | MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | ❌ |
 | MG-8 | Opening a room marks it read | ☑️ |
-| MG-9 | AI per room: Off (default), When I ask, Works for me; @posty in a room asks Posty there | ☑️ |
+| MG-9 | Each chat has Off, Ask or Auto, set from its right-click menu: someone messaging you (DMs, Off), someone tagging you (groups, Ask), you tagging @posty (Auto); Off starts nothing by itself | 🟡 |
 | MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | ☑️ |
 | MG-12 | New Knox messages appear within 5 seconds | ☑️ |
-| MG-13 | Settings › Messenger holds every room's defaults (Posty triggers and modes, sending, the "Via Posty · <subtle line>" switch) with a live preview; a room's right-click menu overrides them (Send to room › Default/On/Off, Use defaults); Posty's final answer goes to the messenger as the mode allows (Auto sends, Confirm asks, Plan sends nothing), never its thinking; failed sends show with Retry | ☑️ no Playwright check yet (no Matrix server in the core suite); backend tests in test_matrix.py cover Auto/Confirm/Plan, defaults and Retry |
+| MG-13 | Settings › Messenger holds every chat's defaults (the three Off/Ask/Auto choices, the words that call Posty, the "Via Posty" line, sending, chats with their own choice); Auto sends Posty's answer, Ask shows a card with exactly what goes out, never its thinking; failed sends show with Retry | 🟡 |
 | MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | ☑️ |
 | MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | ☑️ |
 | MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | ☑️ |
@@ -261,8 +261,12 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-20 | A message Posty sent never starts Posty when the messenger hands it back, by its ids or its text, in a group or a bot room; it's marked sent once, someone else's same short words stay theirs, and the person's next ask still works | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
 | MG-21 | A messenger's first import starts and notifies nothing; after it, only messages sent less than a day ago do, several mentions waiting in a room are one run, and nothing runs twice after a restart or a second sync | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_wakeups.py |
 | MG-22 | Someone naming the person in a room with that switch on makes at most one suggested task or reminder a message, with who asked, the room and the message; a thank-you makes none, and Posty sends nothing | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
-| MG-23 | A room in Plan mode can suggest tasks and reminders and changes nothing else; the suggestion stays if preparing the work fails | ☑️ no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-23 | What someone else asks for is suggested, never made by itself; the suggestion stays if preparing the work fails | 🟡 |
 | MG-24 | The brief and Posty's "your day" list suggested tasks as "Suggested, not kept yet", with who asked and the room, never among the person's own tasks | 🟡 no Playwright check yet (no Matrix server in the core suite); backend test in test_message_todos.py |
+| MG-25 | Right-click a message to Reply or Forward it as yourself, with no approval card; a forward says who first wrote it | 🟡 |
+| MG-26 | Right-click your own message to Edit or Delete it in the messenger; deleting asks first; a deleted message has no menu | 🟡 |
+| MG-27 | Every approval card has one Allow once / Always allow button; Always allow holds for that chat, also after a restart, until "Ask before sending again" in the chat's menu | 🟡 |
+| MG-28 | A reply to something Posty sent calls it, a reply to you counts like naming you; Posty answers as a reply and may stay silent when the reply isn't meant for it | 🟡 no Playwright check yet; backend test in test_replies.py |
 
 ## 13. Notifications
 

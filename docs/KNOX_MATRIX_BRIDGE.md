@@ -51,6 +51,7 @@ The bridge's namespace is `@knox_.*` users and `#knox_.*` aliases, both exclusiv
 |---|---|---|
 | A room or chat | A room, alias `#knox_<knoxRoomId>:nexus.local` | `m.room.name`, `m.room.topic` if any, `m.room.avatar` if any |
 | Room kind | `io.nexusai.room_kind` state event, content `{"kind": "direct" \| "group" \| "channel" \| "notice" \| "bot"}` | Direct chats also go in the person's `m.direct` account data |
+| A chat the bridge can't send to | `io.nexusai.one_way` state event (empty key, content `{}`) | Loom then offers nothing that sends there |
 | Members | `m.room.member` join for each, with display name | Leaves and joins as Knox has them |
 | A text message | `m.room.message`, `msgtype: m.text`, `body` plain, `format: org.matrix.custom.html` + `formatted_body` when Knox has formatting | |
 | A file or image | Upload to the media repo, then `m.file` / `m.image` / `m.video` / `m.audio` | Original file name and size |

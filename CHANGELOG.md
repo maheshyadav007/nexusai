@@ -2,6 +2,22 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2027-01-02
+
+**Changed**
+- Approvals are now **Ask** or **Auto**, in one place in Settings. New installs start on Ask. If you already use the app, what you had stays.
+- Every approval card has one button that says **Allow once** or **Always allow**. Always allow now holds, also after a restart, and in Messenger it means that chat only. "Ask before sending again" in the chat's menu takes it back.
+- Each Messenger chat has **Off, Ask or Auto** for when someone messages you, when someone tags you, and when you tag Posty. Right-click a chat to change it. Direct messages start Off and tags in groups start on Ask, so Posty now wakes when someone tags you in a group.
+
+**Added**
+- Right-click a message to **Reply, Forward, Edit or Delete** it, as yourself.
+- Reply to something Posty sent and it answers, without @posty. It answers as a reply, and stays quiet when a reply isn't meant for it.
+
+**Fixed**
+- A tool you switched off can't be reached through a similar one.
+- Posty no longer says sending is off when its message went out.
+- A wake-up waiting for a direct message no longer depends on how the name is written.
+
 ## 2026-12-29
 
 **Fixed**

@@ -200,10 +200,10 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-6 ❌ Files open in app
 - MG-7 ❌ Mentions (you, team, @all) marked, counted
 - MG-8 ☑️ Opening marks read
-- MG-9 ☑️ AI per room, off by default
+- MG-9 🟡 Each chat: Off, Ask or Auto
 - MG-10 ☑️ Posty's answers stay in NexusAI while sending is off
 - MG-12 ☑️ New messages within 5 s
-- MG-13 ☑️ Settings › Messenger: defaults, sending, Via line, Retry
+- MG-13 🟡 Messenger defaults; Ask shows a card
 - MG-14 ☑️ Unconfirmed sends fail after 5 min
 - MG-15 ☑️ Posty answers only its person
 - MG-16 ☑️ Room kind; read-only rooms
@@ -213,8 +213,12 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-20 ☑️ Posty's own replies never start it
 - MG-21 ☑️ History starts nothing; then a day back, once
 - MG-22 ☑️ A mention suggests one to-do, with who and where
-- MG-23 ☑️ Plan mode suggests, changes nothing else
+- MG-23 🟡 Others' asks are only suggested
 - MG-24 🟡 Brief: suggested apart from their own tasks
+- MG-25 🟡 Reply and forward a message
+- MG-26 🟡 Edit and delete your message
+- MG-27 🟡 Always allow holds per chat
+- MG-28 🟡 Replies wake Posty, which may stay silent
 
 ## 13. Notifications
 - NT-1 ☑️ Pop-ups that open the item
