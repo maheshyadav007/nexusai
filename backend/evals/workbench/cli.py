@@ -212,7 +212,9 @@ def run_command(args: argparse.Namespace) -> int:
             save(run, manifest)
             print(f"{trial.status:17} {trial.scenario:42} {trial.arm}", flush=True)
             if trial.error_type in {"ModelRateLimited", "ModelSignInRequired"}:
-                run.stopped = f"Provider unavailable: {trial.error_type}; remaining trials not attempted"
+                run.stopped = (
+                    f"Provider unavailable: {trial.error_type}; remaining trials not attempted"
+                )
                 break
     else:
         with ThreadPoolExecutor(max_workers=jobs) as pool:

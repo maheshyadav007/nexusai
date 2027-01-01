@@ -4,6 +4,10 @@ Status: implemented v0.1.1, 1 January 2027. This is the executable first release
 
 Workbench evaluates the **NexusAI system**, including its prompts, agent routing, tools, permissions, state, memory and model. It is not an official τ-bench score or a general ranking of base models. The first authorized model configuration is **GPT-5.6 Luna, Low** (`--model '5.6 Luna' --effort light`). `light` is NexusAI's picker label; request traces record the provider's effective effort. No other model or effort is automatically substituted.
 
+## Comparing runs later
+
+Each scored run records the app commit, a digest of the code, model, effort and scores. The summaries are in [`backend/evals/results/workbench-2027-01-02.json`](../backend/evals/results/workbench-2027-01-02.json); the full evidence stays in `output/workbench/` on the Mac, outside git. The 2027-01-01/02 baseline ran on app `b32ec3bd` with the evaluator as first committed here (code digest `aeb59e4a…`). Add a summary for each new scored run. The evals are never part of the app build (`tests/test_packaging.py`, and a check in `desktop/release.cjs`).
+
 ## Foundation and research
 
 Build upon the company lab's investment, while running scored work in isolated app instances. The existing 4001/4101 company UI and `.test-instance` remain available for manual exploration. Workbench does not reset or inject benchmark cases into that Home. It reuses the actual app, gateway and tools, the existing local POP3/SMTP fixture server, and the messenger ingestion/outbox contracts. No replacement agent loop or public benchmark's tool API is placed in front of NexusAI.
