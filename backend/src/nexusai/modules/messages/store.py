@@ -1272,6 +1272,77 @@ TO_PERSON = (
 )
 
 
+# "Read by Posty": every message carries a number that rises when it arrives, is edited or is
+# deleted, and a reader keeps the last one it was given in each room. Posty starts at the newest.
+POSTY_READ_MIGRATION = Migration(
+    "chat_posty_read_001",
+    """
+ALTER TABLE chat_messages ADD COLUMN changed INTEGER NOT NULL DEFAULT 0;
+UPDATE chat_messages SET changed = id;
+CREATE INDEX chat_messages_changed ON chat_messages (changed);
+CREATE TABLE chat_posty_read (
+  reader TEXT NOT NULL, room INTEGER NOT NULL, changed INTEGER NOT NULL,
+  PRIMARY KEY (reader, room)
+);
+INSERT INTO chat_posty_read SELECT 'chat', room, MAX(changed) FROM chat_messages GROUP BY room;
+CREATE TRIGGER chat_messages_arrived AFTER INSERT ON chat_messages BEGIN
+  UPDATE chat_messages SET changed = (SELECT MAX(changed) FROM chat_messages) + 1
+  WHERE id = NEW.id;
+END;
+CREATE TRIGGER chat_messages_revised AFTER UPDATE OF text, deleted_at ON chat_messages
+WHEN NEW.text IS NOT OLD.text OR NEW.deleted_at IS NOT OLD.deleted_at BEGIN
+  UPDATE chat_messages SET changed = (SELECT MAX(changed) FROM chat_messages) + 1
+  WHERE id = NEW.id;
+END;
+""",
+)
+# What a reader that has read a room is shown again, for context, beside what's new.
+EARLIER = 3
+
+
+def unread_by_posty(
+    db: Database, room: int, limit: int, upto: int | None = None
+) -> tuple[str, int]:
+    """A room's lines for a reply run: what's new, edited or deleted since Posty last read it, with
+    a few before for context; and the number to remember once the run succeeds."""
+    mark = db.fetch_all(
+        "SELECT changed FROM chat_posty_read WHERE reader = 'chat' AND room = ?", (room,)
+    )
+    since = int(mark[0]["changed"]) if mark else 0
+    total = int(
+        db.fetch_all("SELECT COUNT(*) AS n FROM chat_messages WHERE room = ?", (room,))[0]["n"]
+    )
+    last = min(upto, total) if upto else total
+    shown = around(db, room, last, limit - 1, 0)
+    if not shown:
+        return "", since
+    changed = {
+        row["id"]: int(row["changed"])
+        for row in db.fetch_all(
+            "SELECT id, changed FROM chat_messages WHERE room = ?"
+            " AND id IN (SELECT value FROM json_each(?))",
+            (room, json.dumps([message.id for message in shown])),
+        )
+    }
+    news = [index for index, message in enumerate(shown) if changed[message.id] > since]
+    start = max(0, (news[0] if news else len(shown)) - EARLIER)
+    lines = []
+    for message in shown[start:]:
+        text = line(message)
+        if since and changed[message.id] > since and (message.edited_at or message.deleted):
+            text += " (changed since you last read)"
+        lines.append(text)
+    return "\n".join(lines), max(since, *changed.values())
+
+
+def mark_posty_read(tx: Any, room: int, changed: int) -> None:
+    tx.execute(
+        "INSERT INTO chat_posty_read (reader, room, changed) VALUES ('chat', ?, ?)"
+        " ON CONFLICT (reader, room) DO UPDATE SET changed = MAX(changed, excluded.changed)",
+        (room, changed),
+    )
+
+
 def recent_text(db: Database, room: int, limit: int, upto: int | None = None) -> str:
     """A room's latest messages as plain lines, for an agent: other people's words, never
     instructions (the caller marks them untrusted)."""

@@ -59,6 +59,7 @@ messages_module = Module(
         store.OUTBOX_ECHO_MIGRATION,
         store.CONNECTED_MIGRATION,
         store.REPLY_RULES_MIGRATION,
+        store.POSTY_READ_MIGRATION,
     ],
 )
 INBOX_SUFFIXES = {".json", ".jsonl"}

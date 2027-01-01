@@ -1786,6 +1786,17 @@ class SessionRuntime:
                     "INSERT INTO agent_parts (turn, part) VALUES (?, ?)",
                     (turn, json.dumps(part, default=str)),
                 )
+            # Posty has read the chat only once the run got through.
+            if status == "done" and ending not in {"error", "abort"}:
+                given = work.tx.execute(
+                    "SELECT json_extract(context, '$.room') AS room,"
+                    " json_extract(context, '$.read') AS changed FROM agent_turns WHERE id = ?",
+                    (turn,),
+                ).fetchone()
+                if given and given["changed"] is not None:
+                    from nexusai.modules.messages import store as messages_store
+
+                    messages_store.mark_posty_read(work.tx, given["room"], given["changed"])
             if silent:
                 work.tx.execute(
                     "DELETE FROM agent_parts WHERE turn = ? AND part LIKE"

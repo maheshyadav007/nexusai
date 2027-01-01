@@ -99,7 +99,9 @@ def _event_name(message: int) -> str:
     return f"message:{message}"
 
 
-def context_text(db: Database, room: int, upto_message: int | None = None) -> str:
+def context_text(
+    db: Database, room: int, upto_message: int | None = None, read: dict[str, int] | None = None
+) -> str:
     """What a run in a room is told about it: where it is, how to answer, and its latest
     messages as data."""
     found = store.get_room(db, room)
@@ -108,7 +110,10 @@ def context_text(db: Database, room: int, upto_message: int | None = None) -> st
     if upto_message is not None:
         placed = store.number_of(db, upto_message)
         upto = placed[1] if placed else None
-    recent = store.recent_text(db, room, RECENT, upto)
+    if read is None:
+        recent = store.recent_text(db, room, RECENT, upto)
+    else:
+        recent, read["read"] = store.unread_by_posty(db, room, RECENT, upto)
     answer = (
         f"You can send into the room: call messages_reply with room {room} and your final answer"
         " only, short and plain unless the person asked for more. Your notes and steps stay"
@@ -242,6 +247,7 @@ def _request(ctx: Context, session: str, events: list[MessageTagged]) -> TurnReq
     agent = found.id if found is not None and found.id != cards.default(db).id else None
     if found is not None and cards.PERSON not in found.accepts:
         agent = None
+    read: dict[str, int] = {}
     words = (
         "\n\n".join([cleaned, *(event.text for event in events[1:])]) if found is not None else text
     )
@@ -251,11 +257,14 @@ def _request(ctx: Context, session: str, events: list[MessageTagged]) -> TurnReq
         ORIGIN,
         words,
         "\n\n".join(
-            filter(None, [context_text(db, last.room, last.message), _withdrawn_text(db, session)])
+            filter(
+                None,
+                [context_text(db, last.room, last.message, read), _withdrawn_text(db, session)],
+            )
         ),
         agent=agent,
         cause=f"message:{last.message}",
-        context=run_context(db, last.room, last.message, send_level(ctx, last)),
+        context={**run_context(db, last.room, last.message, send_level(ctx, last)), **read},
     )
 
 
@@ -291,6 +300,7 @@ def _mention_request(
         lines += [store.line(m) for m in store.around(db, room, placed[1], 0, 0)]
     named = ", ".join(f"#{number}" for number in numbers)
     how = "is to" if events[-1].tag == "to_me" else "mentions"
+    read: dict[str, int] = {}
     words = (
         f"Message {named} {how} the person."
         if len(numbers) == 1
@@ -302,11 +312,12 @@ def _mention_request(
         text,
         MENTION,
         f"{words}\n{untrusted(chr(10).join(lines))}",
-        context_text(db, room, events[-1].message),
+        context_text(db, room, events[-1].message, read),
         cause=_event_name(events[-1].message),
         context={
             **run_context(db, room, events[-1].message, send_level(ctx, events[-1])),
             "mentions": numbers,
+            **read,
         },
     )
 

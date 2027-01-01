@@ -309,3 +309,23 @@ def agent_ctx() -> Any:
     from nexusai.modules.agent import module
 
     return module.current().ctx
+
+
+def test_posty_is_given_only_what_is_new_or_changed_since_it_last_read(
+    settings: Config, script: Script
+) -> None:
+    me = [{"source_person_id": fake.ME["source_person_id"]}]
+    with app(settings) as client:
+        install(client)
+        chat(client, "team")
+        old = [said(f"o{n}", "team", fake.ANA, f"line-{n}", 30 - n) for n in range(8)]
+        hears(client, *old, said("a", "team", fake.ANA, "@Mahesh first", 5, mentions=me))
+        decided(1)
+        wait(idle, "the first run")
+        hears(client, said("o6", "team", fake.ANA, "line-6 corrected", 24, version="2"))
+        hears(client, said("b", "team", fake.ANA, "@Mahesh second", 1, mentions=me))
+        decided(2)
+        wait(idle, "the second run")
+        given = str(script.requests[-1].messages[-1].text)
+        assert "line-6 corrected" in given and "@Mahesh second" in given
+        assert "line-3" in given and "line-2" not in given
