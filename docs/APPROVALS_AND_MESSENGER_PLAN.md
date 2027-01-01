@@ -6,9 +6,10 @@ Agreed with the person on 2027-01-01 and 02. **Nothing is built until the person
 
 - Only tools need approval. Each tool is **Ask** or **Auto**; the person sets their own defaults.
 - Ask shows a card: **Allow once** or **Always allow**. "Always allow" lasts for that session.
+- The two are one button on every approval card in the app: pressing it allows once, and its arrow opens the app's dropdown with "Always allow", so "always" is never a stray press. The refusing button (Deny, Don't send) stays apart. A group card reads "Allow 3" the same way. Where "Always allow" can't hold, there is no arrow.
 - Plan, Confirm and Custom as modes go away. A tool that is off stays off.
 - Mail and Messenger sending start on Ask. The one exception is the person's own @posty in a chat, which starts on Auto.
-- Messenger uses the approval card the app already has, unchanged in design. Its buttons read **Allow once**, **Always allow** and **Deny** (today: "Approve once", "Approve for this session").
+- Messenger uses the approval card the app already has: **Allow once** (with "Always allow" under its arrow) and **Deny**. Today it reads "Approve once" and "Approve for this session".
 
 ### "Always allow" sometimes asks again (to-do 127)
 
@@ -127,7 +128,7 @@ The app makes the answer a reply to the message that started the run (the newest
 
 ### Reply and forward for the person
 
-- Right-click a message: **Reply**, **Forward**, Copy, Ask Posty about this.
+- Right-click a message: **Reply**, **Forward**, Copy, Ask Posty about this, in the menu the app already has.
 - **Reply:** "Replying to Neha Rao" appears above the box, and the box reads "Message sync-platform-dev". Enter sends into the chat as you, with no approval card, since they are your own words. Esc or × goes back to asking Posty. It lasts for one message.
 - **Forward:** pick a chat, add a line if you like, Forward. Matrix has no forwarding, so a copy is sent that starts "Forwarded from Neha Rao" and carries `io.nexusai.forwarded_from`, which Loom reads. Files go along. Forwarding into a mail is for later.
 - Both are missing where you can't post or the messenger can't send (Knox today).
