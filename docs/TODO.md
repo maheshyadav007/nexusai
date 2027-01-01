@@ -27,7 +27,7 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 
 Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
 
-Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-thread-tjp83e`, 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
+Some items aren't in this copy yet: 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
 
 **1. Errors and limits**
 - 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
@@ -1612,6 +1612,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 97. Messenger: Posty answers as a reply, and a reply to it wakes Posty without a tag (asked 2026-12-29)
 
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles when Posty wakes: every DM message, mentions in groups. It doesn't settle replies without a tag.
+
 **What:** in a room, Posty's answer is posted as a reply to the message that asked. When the person replies to that answer, Posty carries on without "@posty". It stays silent when the reply is meant for others, such as "somebody check this answer".
 **Why:** the person's words: "if i again reply to it without tag then we can allow posty trigger to work", but "posty should be so intelligent that it should not reply based on the context". They called it tricky.
 **Today** (read in the code 2026-12-29, not tried on the real messenger):
@@ -1714,6 +1716,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 106. Messenger: one simple setting for when Posty wakes up, and Posty knows when to stay quiet (asked 2026-12-30, for later)
 
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the table suggested below: two settings per chat, each Off, Ask or Auto.
+
 **What:** the person chooses when Posty wakes up in a room: on every message, or only on mentions. There's a default for each kind of room (direct messages, groups, announcements) and an exception for a single room. Awake isn't the same as speaking: Posty decides whether it has something worth saying, and is otherwise silent.
 **Why:** the person's words: "posty wakes up based on dms, groups, announcement … wakes up on all messages or mentions… so that in group also if posty has some more insights it can message … and be intelligent enough to understand when or when not to speak… since dms does not have mentions … that is why we need wakes on all messages here". The settings should be "default and specifics in a simplified and easy to follow" way.
 **Today** (read in the code 2026-12-30):
@@ -1739,6 +1743,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 107. Messenger: the same approval card as for mail before Posty sends, by mode (asked 2026-12-30)
 
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the modes below with Ask and Auto. The Custom bug still needs fixing.
+
 **What:** when Posty wants to send a Messenger message, the chat shows it as a card to approve, like a mail: the room, the exact words, Send, Don't send, and a way to change it. Whether it asks depends on the mode.
 **Why:** the person's words: "sendmessage should have approval block like we have for mails… that should be part of one of the modes".
 **Today** (read in the code 2026-12-30, not tried on the real messenger; part of it is already there):
@@ -1760,6 +1766,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Done when:** in Confirm actions a room message shows the same card from an own chat, a room's chat and a routine, and nothing goes out before Send; the words sent are the words on the card, changes included, once only; Don't send sends nothing and Posty says so; Auto sends with no card; in Custom, Messenger on Ask asks whatever mail is set to; and each has a test and a row in the core list.
 
 ## 108. A wake-up that waits for a message from certain people never fires (bug, reported 2026-12-30)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It doesn't settle this bug. Check waits against the new settings, which replace the switches in point 3.
 
 **What:** a wake-up set on a message from specific people goes off when one of them writes. If it can't, it says so instead of waiting on.
 **Why:** the person's words: "the wakeup on message from specific people did not trigger even though it seems to be active and just keeps waiting".
@@ -1961,6 +1969,52 @@ The full item is 98 in the person's own copy of this file, which isn't in git ye
 **Open questions:** whether panels become widgets, so there's one thing and not two; which built-in widgets come first after the recorder; how a widget refreshes outside data; whether the company allows recording meetings, and how the others in the meeting are told.
 **Goes with:** 120 and 88 (what's recorded or captured can feed the knowledge graph).
 **Done when:** the page lists the built-in widgets and the person's own; one shows live data from a site or API and can't reach anything its file doesn't name; on Windows the recorder records a meeting started by hand, shows that it's recording, and leaves a written record in Home.
+## 98. HIGH PRIORITY, bug: a room has two AI settings that disagree, and Posty says sending is off when its message went out (reported 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles the one setting per chat and what old choices become. The wrong "not sent" answer is still open.
+
+**What:** two bugs to fix together:
+1. **One AI setting per room.** Today there are two that don't know about each other: the switches the person sees (On @Posty, On @you) and an older hidden "AI in this room" level. Keep one, which the screen shows and every check uses. The person confirmed this as a bug to fix, high priority (2026-12-29).
+2. **Posty knows what its send did.** What it's told after using `messages_reply` matches what happened: sent, waiting, or not sent and why.
+**Why:** the person had YOLO, tagging Posty, on behalf and the sending option all on. Posty's message went into the room, yet Posty said sending is turned off. The note it got was, in the person's words, "AI is off in group, so work that starts by itself can't read it. The person can switch it on in the room, or ask you there." Seen on the office PC with the company messenger; nothing can be copied out of there.
+**Today** (read in the code 2026-12-29; not recreated, so the cause isn't proven):
+- **Where the note comes from:** `rooms.readable` (`agent/rooms.py`). It's about reading a room, but `messages_reply` (`agent/tools.py`) asks it first and hands the same words back, so Posty takes it for "sending is off".
+- **A call that gets this note sends nothing.** So the message went out another way or in another call. Which one is the first thing to find out.
+- **A fact any explanation has to fit:** the person sees AI as on in that room (2026-12-29).
+- **The screen and the check read different settings:** a room's right-click menu on the Messenger page shows Posty as Off or on from the room's Posty rules, On @Posty and On @you (`MessagesScreen.tsx`, `posty_rules`). `rooms.readable` reads the older AI level (`ai_level`), which starts at Off for every room except a bot's and which that menu neither shows nor changes. So a room can look on while the check says off. Starting a run (`rooms.trigger_on`) and waiting for a room message (`waits.posty_on`) already go by the rules; reading, searching and listing rooms still go by the level.
+- **That alone isn't enough:** a run that goes back to the person's ask passes the check whatever the level. So this run also counted as one that starts by itself, or it named another room; both are to be checked.
+- **Best lead for why it counted as starting by itself, a task's own runs:** a wake-up the app sets for a task keeps no link to what the person asked (`wakeups.add_for_task` leaves out `set_in_turn`), so `rooms.by_hand` counts it as work that starts by itself. A task's prepared messages go out through `prepared.deliver`, which doesn't ask about the AI level. The message can go out that way, and Posty's next look at the room, or next reply, then gets the note.
+- **Being tagged looks right:** the person's own @posty counts as asked by hand, and a mention's run may use the room it's in. In any other room with AI off, a mention's run gets the note.
+- **The opposite mistake is there too:** `messages_reply` answers "Sent" once the message is in the outbox. If delivery then fails (`matrix.deliver`), that run isn't told.
+- **Sent twice:** retrying the same outbox message is safe in Matrix (its id is the transaction id). A second `messages_reply` call is a new message, so a wrong "not sent" can lead to a second one.
+**Approach:** one setting per room, read in one place by the screen, starting a run, reading, searching, listing rooms and waiting for a message (`waits.posty_on` is nearly that), with the older level gone from every screen and check; one rule for whether a run goes back to the person's ask, which a task's runs follow too; sending and reading a room each with their own reason in words; and the send tool's answer taken from what really happened to the message. Then check the other tools that change something for a "failed" or "not allowed" answer after the change was made.
+**Open questions:** messengers without the newer switches have only the older level: do they get the switches too (suggested: yes, so there's one kind of setting); what a room set by hand to the older level becomes, so nobody's choice is lost; should a room that's off stop Posty from sending there when the person asked for it (suggested: no).
+**Done when:** a room that shows as on is on for every check, and one that shows as off is off for all of them, with a test that goes through each; the case is recreated with made-up rooms and the fake model, and tests cover a typed ask, an @posty, a mention, a wake-up and a task's run: each time Posty's answer matches the outbox, and no message goes out twice.
+
+## 99. HIGH PRIORITY, bug: the person's own deleted message still shows in Messenger (reported 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It only notes that read marks can't pick up a deletion that never arrives; the bug is still open.
+
+**What:** a message the person deletes in the company messenger shows as deleted in the app, as other people's do.
+**Why:** the person deleted their own message and it stayed, while one somebody else deleted did go.
+**Today** (read in the code 2026-12-29; not recreated, cause not known):
+- A deletion comes in as a Matrix redaction (`messages/matrix.py`, `import_room`) and is stored as `deleted_at` (`messages/store.py`, `ingest`). Neither looks at who wrote the message, so nothing found there treats the person's own differently.
+**To check first:**
+- Whether the bridge passes on the person's own deletions at all.
+- Whether the deletion names another copy of the message than the one shown: one sent from here or by the bridge can have a different id.
+- A deletion that arrives without its redaction event, only as an emptied message (`redacted_because`): the reader doesn't look at that.
+**Done when:** on the fake server, deleting a message the person wrote in the messenger, one Posty sent, and one from someone else each shows as deleted, live and after a restart. If the bridge never sends it, that's written down for whoever looks after the bridge.
+
+## 100. HIGH PRIORITY: reply and forward in the Messenger chat (asked 2026-12-29, for later)
+
+**What:** reply to a message and forward a message from a room's chat in Messenger.
+**Why:** the person's words: "we need to have reply, forward types of messages in messenger chat".
+**Today** (read in the code 2026-12-29):
+- **Coming in:** both have a place in what's stored (`reply_to`, `quoted`, `forwarded_from`). The Matrix reader fills in only `reply_to`.
+- **Going out:** a send can carry `reply_to` (`matrix.py`, `send`); there's no forward. What the person types in a room's chat goes to Posty, never into the room.
+**Approach:** both in the right-click menu on a message, after a mockup. Take it up with 97, which makes Posty's own answers replies.
+**Open questions:** does the person write into the room directly from here, or does Posty send it for them (today only Posty sends); where can a message be forwarded: another room, or a mail too; does the company messenger show Matrix replies and forwards as such.
+**Done when:** a reply shows what it answers and a forward shows where it's from, both here and in the messenger, and each has a row and a check in the core list.
 
 ## To try
 
