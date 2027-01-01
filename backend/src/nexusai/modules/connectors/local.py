@@ -524,6 +524,19 @@ def _flatten(error: BaseException) -> BaseException:
 
 servers = Servers()
 
+# The size a page is put back to after a run that changed it.
+VIEWPORT = {"width": 1280, "height": 720}
+
+
+def restore_browser() -> None:
+    """A run never starts with the window size another left behind (a phone size, 2027-01-01)."""
+    if not servers.running("browser"):
+        return
+    try:
+        servers.run("browser", lambda client: client.call_tool("browser_resize", VIEWPORT), 20)
+    except Exception:  # noqa: BLE001 - a browser that won't answer is started fresh next time
+        log.warning("browser_restore_failed", exc_info=True)
+
 
 STDIO = "stdio:"
 

@@ -30,7 +30,7 @@ MINE: something the person does themselves. "I have to return the books on Frida
 
 CHAT: thanks, small talk, only telling something, how they like things done from now on, a change to something already set up, or no to an offer.
 
-When you aren't sure, NOW.
+A reminder or a to-do for the person themself is NOW, however far off its time, also when something has to be looked up first to know the words or the time.\n\nWhen you aren't sure, NOW.
 
 TELLS
 

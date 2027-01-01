@@ -1640,6 +1640,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 101. The token limits are hard to find, and the budgets card is gone (asked 2026-12-29)
 
+**Built 2027-01-02** (PR 77): the limit for each agent is off by default and beside the daily limit. Left: the leftover Budgets code, and Settings wording elsewhere.
+
 **What:** the person can find and change what the agents may spend, in one place.
 **Why:** the person's words: "Where did the token budget adjustment go? I cannot find it".
 **Today** (read in the code and looked at on 4000 and 4001, 2026-12-29):
@@ -1865,6 +1867,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 113. Model errors and limits: an honest notification, and longer retries (asked 2027-01-01)
 
+**Built 2027-01-02** (PR 77), except sending a typed message again by itself after an outage longer than about a minute.
+
 **What:** when a chat stops on a token limit or a model error, the notification says that, never "A chat finished". It's tried again for long enough to outlast a short outage, and the person can see that it's waiting.
 **Why:** the person's words: "if there is an error…token limit, model error… we will get notification always like a chat has finished….need to check how much retry is happening and how should we handle…and increase the duration maybe".
 **Answered by the person, 2027-01-01:** "if there is error .. model error, token budget over … i get notification … a chat is finished on every retry and it seems like the retry is very aggressive". This fits the cause below: one notification for each run on each try. Up to 8 runs go at once, and each that's taken back announces itself, so one outage can give several at a time, first after 1 minute, then 2, 4, 8 and 15.
@@ -1883,6 +1887,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 114. An expired mail password: only the new password is asked for (asked 2027-01-01)
 
+**Built 2027-01-02** (PR 77): the details are filled in. No separate step or notification.
+
 **What:** when the mail password expires, the form has the username and servers filled in, and the person types only the new password.
 **Why:** the person's words: "when email password expires…we are not pre populating username".
 **Today** (read in the code 2027-01-01):
@@ -1895,6 +1901,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Done when:** a test expires the password on the fake company server, and typing only the new one brings mail back in the same account, with nothing else changed.
 
 ## 115. Documents: slow to open, and mail files buried under browser files (bug, reported 2027-01-01)
+
+**Built 2027-01-02** (PR 77). Not yet seen on the office PC.
 
 **What:** Documents opens fast and shows the person's files, not what a program leaves behind, such as `UrlMalBin.store` and `f_000103`.
 **Why:** the person's words: "opening documents is slow … find root cause…. Posty creating lot of files like .. urlmalbin.store, f_000103, …. So i am seeing 1Ks of them and email docs are buried".
@@ -1916,6 +1924,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Done when:** a test puts a made-up browser profile of thousands of files in `artifacts` and the list shows none of them, mail files stay on top, opening a file doesn't get slower with their number, and the person sees it on their PC.
 
 ## 116. The chat panel opens on a new chat, not on the brief or an agent's chat (asked 2027-01-01)
+
+**Built 2027-01-02** (PR 77).
 
 **What:** opening the chat gives a new one, or the person's own last chat. Never the brief's or an agent's by itself.
 **Why:** the person's words: "By default some times … brief, agents chat comes up … this should not happen by default open a new chat … if it is not prev session".
@@ -1990,6 +2000,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Done when:** a screenshot is in the workspace after one shortcut and a drag, on Windows and Mac; a page saved from Chrome opens in Loom with its address; another site or extension without the key is refused; tests cover each.
 
 ## 121. Typing and rendering slow down as a chat grows (bug, reported 2026-12-31, for later)
+
+**Built 2027-01-02** (PR 77), not timed in a browser.
 
 The full item is 98 in the person's own copy of this file, which isn't in git yet. It has a new number here because 98 is also the room with two AI settings. Not measured, and the cause isn't known.
 

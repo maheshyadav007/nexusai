@@ -179,13 +179,24 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
   };
   // Unless the details are open or known, the rest is worked out from the server name.
   const settled = async (): Promise<typeof servers> => {
-    if (details || preset) return servers;
+    if (details || preset || (editing && server === active?.profile.imap.host)) return servers;
     const found = await probe.mutateAsync(server);
     const next = { ...servers, imapPort: String(found.imap_port), smtpHost: found.smtp_host, smtpPort: String(found.smtp_port) };
     setServers(next);
     return next;
   };
   const ready = login.trim() && password && server;
+  // Changing an account starts from what's saved, so an expired password is all there is to type.
+  const change = () => {
+    if (active) {
+      const { auth, imap, smtp, address: from } = active.profile;
+      setLogin(auth.user);
+      setAddress(from ?? "");
+      setServers({ imapHost: imap.host, imapPort: String(imap.port), smtpHost: smtp.host, smtpPort: String(smtp.port), secure: imap.secure ?? true });
+    }
+    setPassword("");
+    setEditing(true);
+  };
   // What the server holds has to be known before anyone can choose how much of it to download.
   const reached = test.data?.results.find((result) => result.service === "imap")?.ok === true;
   const counts = reached ? (test.data?.counts ?? []) : [];
@@ -228,7 +239,7 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
             {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
             <div className="flex gap-2">
               {brief ? null : <Button loading={test.isPending} onClick={() => test.mutate({ profile: active.profile, count: false })}>{t("accounts.test")}</Button>}
-              <Button variant={brief ? "quiet" : undefined} onClick={() => setEditing(true)}>{t("accounts.change")}</Button>
+              <Button variant={brief ? "quiet" : undefined} onClick={change}>{t("accounts.change")}</Button>
               {brief ? null : <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(active.name)}>{t("accounts.remove")}</Button>}
             </div>
           </div>
@@ -241,14 +252,14 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
                 void settled().then((found) => test.mutate({ profile: profileWith(found), password }));
                 return;
               }
-              void settled().then((found) => save.mutate({ name: nameFor(login), profile: profileWith(found), password, pull_limit: onServer && wanted < onServer ? wanted : null }, { onSuccess: () => setEditing(false) }));
+              void settled().then((found) => save.mutate({ name: active && login.trim() === active.profile.auth.user ? active.name : nameFor(login), profile: profileWith(found), password, pull_limit: onServer && wanted < onServer ? wanted : null }, { onSuccess: () => setEditing(false) }));
             }}
           >
             {/* Setup hides the server when it's known; a domain nobody configured has to say it. */}
             {managed || (brief && !(login.trim() && !preset)) ? null : <Field label={t("accounts.server")} hint={t("accounts.server.hint")}>{({ invalid, ...control }) => <Input autoComplete="off" spellCheck={false} placeholder={t("accounts.server.placeholder")} invalid={invalid} value={servers.imapHost} onChange={(event) => setServers({ ...servers, imapHost: event.target.value })} {...control} />}</Field>}
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={t("accounts.username")} hint={t("accounts.username.hint")}>{({ invalid, ...control }) => <Input autoComplete="off" spellCheck={false} invalid={invalid} value={login} onChange={(event) => setLogin(event.target.value)} {...control} />}</Field>
-              <Field label={t("accounts.password")} hint={preset?.password_hint ?? t("accounts.password.hint")}>{({ invalid, ...control }) => <Input type="password" autoComplete="off" invalid={invalid} value={password} onChange={(event) => setPassword(event.target.value)} {...control} />}</Field>
+              <Field label={t("accounts.password")} hint={preset?.password_hint ?? t("accounts.password.hint")}>{({ invalid, ...control }) => <Input type="password" autoComplete="off" autoFocus={editing} invalid={invalid} value={password} onChange={(event) => setPassword(event.target.value)} {...control} />}</Field>
             </div>
             {managed || brief ? null : (
               <div>

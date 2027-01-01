@@ -89,6 +89,14 @@ test("a mail account can be tested, and a wrong password says so", async ({ page
   await noViolations(page);
   await dialog.getByRole("button", { name: "All 1" }).click();
   await expect(sync.getByRole("button", { name: "Get more" })).toHaveCount(0, { timeout: 20_000 });
+
+  // A password that expired is all there is to type: the account's own details are filled in.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Username" })).toHaveValue(USER);
+  await expect(page.getByRole("textbox", { name: "Server name" })).toHaveValue("127.0.0.1");
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("mail sync shows on the Schedules page and the Cockpit, and can be paused from each", async ({ page }) => {

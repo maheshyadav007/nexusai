@@ -46,8 +46,8 @@ NOTED = re.compile(
     rf"\[\[?\s*{NOTE}:(\d+)\s*\]?\]|<\s*{NOTE}:(\d+)\s*>|{_OWN}{NOTE}:(\d+)(?![\w:])"
 )
 # A messenger room has no page to cite, so it's called by its name.
-ROOM = re.compile(r"\[room[: ]\s*(\d+)\]")
-ROOM_PARTIAL = re.compile(r"\[r(?:o(?:o(?:m(?:[: ]\s*\d*)?)?)?)?$")
+ROOM = re.compile(r"\[room[: ]\s*(\d+)(?:[ #]+\d+)?\]")
+ROOM_PARTIAL = re.compile(r"\[r(?:o(?:o(?:m(?:[: ]\s*\d*(?:[ #]+\d*)?)?)?)?)?$")
 # The start of a bare key that may finish in the next chunk.
 _WORD_STARTS = "|".join(
     sorted(
