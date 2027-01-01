@@ -197,7 +197,11 @@ def say(client: TestClient, identifier: str, who: dict[str, Any], text: str, **e
 def switch(client: TestClient, room: int, level: str) -> None:
     with db().transaction() as tx:
         tx.execute(
-            "UPDATE chat_rooms SET ai_level = ?, posty_rules = NULL WHERE id = ?", (level, room)
+            "UPDATE chat_rooms SET posty_rules = ? WHERE id = ?",
+            (
+                '{"tagged":"off","posty":"off"}' if level == "off" else None,
+                room,
+            ),
         )
 
 

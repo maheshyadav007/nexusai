@@ -87,7 +87,7 @@ def test_a_sent_reply_never_starts_posty_whatever_its_echo_looks_like(
             reader.sync_once()
             ctx = agent.current().ctx
             room = matrix_tests.room_row_of(db(), matrix_room).id
-            store.set_room(ctx, room, None, None, None, store.RoomPostyRules(on_me=True))
+            store.set_room(ctx, room, None, None, None, store.RoomPostyRules(tagged="ask"))
             say(OWNER, ASK, [])
             reader.sync_once()
             wait_for(lambda: len(turns()) == 1 and idle())
@@ -326,7 +326,7 @@ def test_a_first_import_starts_nothing_and_a_morning_sync_only_last_evenings(
         ]
         post(client, "messages.ingest", fake.batch(KNOX, [fake.room("plm", "PLM")], history[:500]))
         plm = rooms(client)["plm"]["id"]
-        post(client, "messages.room.set", {"id": plm, "posty": {"on_me": True}})
+        post(client, "messages.room.set", {"id": plm, "posty": {"tagged": "ask"}})
         # Sent while the import was still going, in a batch the plugin marks as part of it.
         marked = fake.batch(
             KNOX,
@@ -432,7 +432,7 @@ def test_what_waited_when_the_app_closed_runs_once_afterwards_within_the_day(
         install(client)
         post(client, "messages.ingest", fake.batch(KNOX, [fake.room("plm", "PLM")], []))
         plm = rooms(client)["plm"]["id"]
-        post(client, "messages.room.set", {"id": plm, "posty": {"on_me": True}})
+        post(client, "messages.room.set", {"id": plm, "posty": {"tagged": "ask"}})
         live = lambda *messages: post(  # noqa: E731
             client, "messages.ingest", fake.batch(KNOX, [], list(messages))
         )

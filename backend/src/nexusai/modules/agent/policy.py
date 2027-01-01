@@ -24,7 +24,7 @@ KEEP_AUTO_MIGRATION = Migration(
     """
 INSERT OR IGNORE INTO tool_permissions (id, value)
 SELECT 1, '{"yolo": true}'
-WHERE EXISTS (SELECT 1 FROM onboarding WHERE completed = 1) OR EXISTS (SELECT 1 FROM agent_sessions);
+WHERE EXISTS (SELECT 1 FROM onboarding WHERE completed = 1) OR EXISTS (SELECT 1 FROM agent_turns);
 """,
 )
 Verdict = Literal["allow", "ask", "deny"]

@@ -1230,7 +1230,10 @@ class SessionRuntime:
             tool
             for tool in built
             if policy.mode_allows_tool(mode, tool.name, keeps)
-            and not policy.switched_off(permissions, tool.name)
+            # What someone else asked for is suggested to the person, never made for them.
+            and (origin != rooms.MENTION or tool.name not in ("create_tasks", "create_reminders"))
+            # A listed tool that's off says so when called; its twin isn't offered at all.
+            and (tool.name not in policy.TWINS or not policy.switched_off(permissions, tool.name))
         ]
         shown = tools.shown_for(engine, has_email)
         if shown is not None and suggests:

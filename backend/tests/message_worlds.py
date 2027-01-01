@@ -1397,7 +1397,18 @@ def fill(world: World, send: Callable[..., Any]) -> tuple[int, int, int]:
         send("messages.ingest", batch(world, [], later, False))
     for room in world.rooms:
         found = ours[room.id]
-        send("messages.room.set", {"id": found["id"], "ai_level": room.ai, "pinned": room.pinned})
+        send(
+            "messages.room.set",
+            {
+                "id": found["id"],
+                "posty": {
+                    "off": {"tagged": "off", "posty": "off"},
+                    "when_i_ask": {"tagged": "off", "posty": "auto"},
+                    "works_for_me": {"tagged": "ask"},
+                }[room.ai],
+                "pinned": room.pinned,
+            },
+        )
     return len(rooms), len(messages), len(recent)
 
 

@@ -477,7 +477,7 @@ def test_switches_survive_restart_and_opening_a_room_survives_matrix_down(
             reader.http.close()
 
 
-@pytest.mark.parametrize("mode", ["auto", "confirm", "plan"])
+@pytest.mark.parametrize("mode", ["auto", "ask", "off"])
 def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
     config: Config,
     matrix_fixture: Any,
@@ -485,8 +485,8 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
     script: Any,  # noqa: F811
     mode: str,
 ) -> None:
-    """The whole path: @posty in the room → a run in the room's default mode → messages_reply
-    → (approval in Confirm) → Matrix → its echo marks it sent. Plan sends nothing."""
+    """The whole path: @posty in the room → a run → messages_reply → (approval on Ask) → Matrix
+    → its echo marks it sent. Off starts nothing."""
     import re
 
     from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
@@ -512,15 +512,10 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 json={
                     "source": reader.source,
                     "send": True,
-                    "defaults": {
-                        "on_posty": True,
-                        "on_me": False,
-                        "direct_mode": mode,
-                        "behalf_mode": "plan",
-                    },
+                    "defaults": {"posty": mode},
                 },
             ).json()["messenger"]
-            assert page["send"] and page["defaults"]["direct_mode"] == mode
+            assert page["send"] and page["defaults"]["posty"] == mode
             database.add(
                 matrix_room,
                 "@mahesh.yadav:nexus.local",
@@ -535,13 +530,24 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
             room = db.fetch_all("SELECT id FROM chat_rooms WHERE source_room_id=?", (matrix_room,))[
                 0
             ]["id"]
+            if mode == "off":
+                wait_for(
+                    lambda: bool(
+                        db.fetch_all(
+                            "SELECT 1 FROM agent_room_decisions WHERE decision = 'not_run'"
+                        )
+                    )
+                )
+                assert not db.fetch_all("SELECT 1 FROM agent_turns")
+                assert not store.outbox(db, reader.source)
+                return
             session = wait_for_value(
                 lambda: db.fetch_all(
                     "SELECT session FROM agent_room_sessions WHERE room=?", (room,)
                 )
             )[0]["session"]
             runtime = agent.current()
-            if mode == "confirm":
+            if mode == "ask":
                 approval = wait_for_value(
                     lambda: client.post("/api/queries/approvals.list", json={}).json()["approvals"]
                 )[0]
@@ -561,11 +567,6 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 )
             )
             sent = store.outbox(db, reader.source)
-            if mode == "plan":
-                assert sent == []
-                assert not any("/send/" in path for path in transport.paths)
-                assert client.post("/api/queries/approvals.list", json={}).json()["approvals"] == []
-                return
             wait_for(
                 lambda: any("/send/m.room.message/" + sent[0].id in p for p in transport.paths)
             )
@@ -595,17 +596,12 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
                 db.fetch_all("SELECT COUNT(*) FROM chat_rooms WHERE posty_rules IS NOT NULL")[0][0]
                 == 0
             )
-            own = {"on_posty": False, "on_me": True, "direct_mode": "plan", "behalf_mode": "plan"}
+            own = {"messaged": "auto", "tagged": "off", "posty": "ask"}
             room = client.post(
                 "/api/commands/messages.room.set", json={"id": first, "posty": own}
             ).json()["room"]
             assert room["posty"] == own and room["posty_custom"]
-            changed = {
-                "on_posty": True,
-                "on_me": True,
-                "direct_mode": "confirm",
-                "behalf_mode": "plan",
-            }
+            changed = {"messaged": "ask", "tagged": "auto", "posty": "ask"}
             page = client.post(
                 "/api/commands/messages.messenger.set",
                 json={"source": reader.source, "defaults": changed},
@@ -636,7 +632,7 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
             assert page["defaults"] == changed and page["custom_rooms"] == []
             bad = client.post(
                 "/api/commands/messages.messenger.set",
-                json={"source": reader.source, "defaults": {**changed, "direct_mode": "nope"}},
+                json={"source": reader.source, "defaults": {**changed, "posty": "nope"}},
             )
             assert bad.status_code == 422
         finally:

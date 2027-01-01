@@ -1203,11 +1203,11 @@ def test_a_stop_as_the_run_pauses_for_an_approval_still_stops_it(
     assert not [item for item in approvals(client) if item.get("session") == session]
 
 
-def test_the_app_ships_with_yolo_on() -> None:
-    # Decided 2026-12-01. Tests start with it off (conftest), so this checks what the app uses.
+def test_the_app_ships_on_ask() -> None:
+    # Decided 2027-01-02. Someone who was on Auto stays there (test_permission_modes).
     from nexusai.contracts import agent
 
-    assert agent.YOLO_DEFAULT is True
+    assert agent.YOLO_DEFAULT is False
 
 
 def test_starting_again_stops_what_the_last_start_left_running(app_config: Config) -> None:
