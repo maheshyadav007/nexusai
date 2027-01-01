@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2027-01-02
+
+**Changed**
+- The Search window is bigger and shows more mail and documents, with its own clear button.
+
 ## 2026-12-29
 
 **Fixed**

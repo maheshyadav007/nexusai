@@ -613,3 +613,6 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   .mail-reader { display: block; }
   .mail-back { display: none; }
 }
+
+/* A search field with the app's own clear button, in place of the browser's. */
+.own-clear::-webkit-search-cancel-button { appearance: none; }
