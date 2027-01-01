@@ -24,6 +24,7 @@ import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
+import { ScrollHalf } from "@/ui/primitives/ScrollHalf";
 import { Textarea } from "@/ui/primitives/Input";
 import { Presence, Reveal, Rise } from "@/ui/primitives/Motion";
 import { WaxSeal } from "@/ui/primitives/WaxSeal";
@@ -512,7 +513,7 @@ export function TodayScreen() {
     <div data-testid="today-prep" className="flex flex-col gap-7">
       {/* The first half of the page: the greeting and the brief. A longer brief scrolls inside it,
           so the tasks always start at the middle. */}
-      <div data-testid="today-brief" className="today-half flex flex-col gap-7">
+      <ScrollHalf data-testid="today-brief">
       {developer ? null : head}
       {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "stale" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
@@ -521,7 +522,7 @@ export function TodayScreen() {
       {/* A brief from before briefs had lines is shown as it was written. */}
       {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
       {ready ? <NeedsYou needs={needs} artifact={data?.prep_artifact} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
-      </div>
+      </ScrollHalf>
       {ready ? <TwoDays agent={lead ?? ""} now={now} due={todos.today} finished={todos.done} next={todos.next} todos={todoActions} onOpenTodo={openTodo} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
       <ThroughTheDay today={dayNow} />
       {data ? <LetterEnd data={data} /> : null}

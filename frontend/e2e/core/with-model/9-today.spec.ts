@@ -283,12 +283,33 @@ test("NY-32 the divider stands at the middle of Today, whatever the brief's leng
     const body = document.querySelector("[data-page-body]")!.getBoundingClientRect();
     return Math.abs(document.querySelector('[data-testid="two-days"] section')!.getBoundingClientRect().top - (body.top + body.height / 2));
   });
+  const lines = [];
+  for (let index = 1; index <= 9; index += 1) lines.push(`**Crate ${index}** needs a label before it ships [mail:${(await judged(request, { subject: `Crate ${index}` }, { status: "waiting_on_you", importance: "high", next_action: "do" })).id}]`);
+  await runAgent(page, "brief", `use tool update_brief ${JSON.stringify({ lead: lines[0], new: lines.slice(1) })}`);
   await open(page);
   expect(await off()).toBeLessThan(2);
   // An opened brief scrolls inside its half.
   const more = needs(page).getByRole("button", { name: /more/ });
   if (await more.count()) { await more.click(); await settle(page); }
   expect(await off()).toBeLessThan(2);
+  // With more than fits, it says so, and the button brings the rest up.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await settle(page);
+  const below = page.getByRole("button", { name: "More below" });
+  const opened = needs(page).getByRole("button", { name: /more/ });
+  if (await opened.count()) await opened.click();
+  await expect(below).toBeVisible();
+  await shot(page, "NY-32-small");
+  for (let turn = 0; turn < 8 && (await below.count()); turn += 1) { await below.click(); await page.waitForTimeout(500); }
+  await expect(below).toHaveCount(0);
+  expect(await off()).toBeLessThan(2);
+  // On a phone the page scrolls as a whole.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await settle(page);
+  expect(await page.getByTestId("today-brief").evaluate((box) => getComputedStyle(box).overflowY)).toBe("visible");
+  await expect(page.getByRole("button", { name: "More below" })).toHaveCount(0);
+  await shot(page, "NY-32-phone");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.getByText("A newer brief is not available yet")).toHaveCount(0);
   await page.setViewportSize({ width: 1366, height: 768 });
   await settle(page);

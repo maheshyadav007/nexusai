@@ -2470,6 +2470,7 @@
   "cockpit.attentionCount.other": "{count} need attention",
   "cockpit.repeats": "Repeated {count} times",
   "today.brief.freshness.partial": "Written while some mail was still coming in or being read, so a few things may be missing.",
+  "today.brief.below": "More below",
   "today.brief.freshness.failed": "The latest attempt failed. Showing the last successful brief.",
   "prompts.history": "Version history",
   "prompts.restore": "Restore this version",
