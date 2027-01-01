@@ -67,21 +67,24 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 45 Mail as a row on Integrations (later)
 - 12 Meeting prep by itself from invites; the skill you ask for is there (later)
 
-**6. Today, search and settings**
+**6. Loom for other agent apps, right after the small and urgent fixes**
+- 92 Other agents use Loom over MCP, by module: mail, Messenger, tasks. A first build with mail and Messenger is on a parked branch
+
+**7. Today, search and settings**
 - 93 Today in two halves, better dividing lines
 - 96 Drag a to-do between Your day and Posty's day
 - 94 A bigger search window
 - 20 What's new, in the app
 - Core list: everything waiting for you in one list, with why and its action (NY-2 to NY-4)
 
-**7. Teams and handed-over work**
+**8. Teams and handed-over work**
 - 122 **Bug:** a plugin's skills don't reach its own agents, and setup called them verified
 - 124 **Bug:** a task shows "stopped" while its helper works, and Posty is woken for nothing
 - 123 **Bug:** the browser keeps its phone size after a run, and your screenshot isn't passed on
 - 118 A follow-up reopens the same task and chat. Reopening: now. Posty telling that it's the same work: **after evals**
 - 125 Agents open their own HTML files and read each other's paths. The preview tool: **after evals**
 
-**8. Posty's judgement, all after evals**
+**9. Posty's judgement, all after evals**
 - 103, 87 and 74 Say what's true: look first, never make it up, and "nothing needs you" only after looking. One piece of work
 - 119 Parent agents use their helpers
 - 112 Work goes to the agent that suits it
@@ -90,9 +93,8 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 91 Memory, from what the benchmark showed
 - 110 A switch that turns memory off. The switch itself could go earlier, since nothing changes while memory is on
 
-**9. Other apps and the web, mostly later**
+**10. Other apps and the web, mostly later**
 - 104 Website sign-ins with a password and a one-time code
-- 92 Posty's own tools for other agents (parked, on a branch)
 - 126, 65 and 86 A Widgets page with some built in, such as a meeting recorder; running them safely; the skill for making them (later). The skill: **after evals**
 - 120 Save from the browser, and the screenshot shortcut
 - 88 Knowledge graph, and A2A
@@ -101,7 +103,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 11 Sign-in and catalogs for plugins
 - 69 and 71 Research, and the Knox plugin (on hold)
 
-**10. Under the hood**
+**11. Under the hood**
 - 102 Clean up dead code. What touches prompts or tools: **after evals**
 - 72 Modules that reach into each other's stores
 - 35 Security sheet, tests with hostile mail, problem reports (later)
@@ -114,7 +116,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 
 **Found built, so not listed above:** 53 and 63 (Night shift's suggestions and the one memory table), 67 (the notifications header), 78 to 83, 89 and 90. 83, the error 400 on Gemini, was fixed on 2026-12-28; it was never seen again on the machine where it happened, so that isn't confirmed.
 
-**Why this order:** 1 is small and bothers every day. 2 has the three the person marked high priority. 3 and 4 are bugs seen daily, with the causes mostly known, and 5 starts with a small fix. 7 has the faults found in the Luma run that need no prompt change; the review suggests 122, 124, then 123. None of 1 to 7 has to wait, apart from the parts marked. 8 starts when the evals are done, and its results can then be measured against them.
+**Why this order:** 1 is small and bothers every day. 2 has the three the person marked high priority. 3 and 4 are bugs seen daily, with the causes mostly known, and 5 starts with a small fix. 8 has the faults found in the Luma run that need no prompt change; the review suggests 122, 124, then 123. **The bugs in 1 to 5 and 8 come first, then 6** (the person, 2027-01-01: "after small and urgent fixes"), then the larger new things in 2, 4, 5 and 7. None of 1 to 8 has to wait for the evals, apart from the parts marked. 9 starts when the evals are done, and its results can then be measured against them.
 
 ## Planning board (updated 2026-12-23)
 
@@ -1553,13 +1555,15 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Approach:** run the train memory samples again on the newest code (ask first, it spends allowance); give the benchmark search by meaning; trace the misses nobody has explained. Belongs with 80, 81 and 84.
 **Done when:** the train memory samples pass three times in a row, and nothing was changed because of the test set.
 
-## 92. Posty's own tools for other agents, by group (parked 2026-12-28)
+## 92. Posty's own tools for other agents, by group (parked 2026-12-28, next after the small and urgent fixes)
 
 **What:** the Front desk offers Posty's own tools in place of its own, in groups the person switches on for each agent. Its page shows only the groups, each opening to a tick per tool.
 **Why:** the person's aim (2026-12-28): later NexusAI is fully driven over MCP, with the same tools Posty uses.
+**Moved up by the person, 2027-01-01:** "expose loom as mcp for other agent apps … like we discussed to have module wise exposure like mail, messenger, task". It comes after the small and urgent fixes, and the groups they name are mail, Messenger and tasks.
+**Where the branch stands** (checked 2027-01-01): it has Mail and Messenger but no Tasks group, and `main` has only a tool to list tasks. It's 27 commits behind `main`, and a trial merge, not kept, shows clashes, so it's brought up to date first. It also changes `tools.py` and `policy.py`, which Posty uses: check that what Posty is sent stays the same, or that part waits for the evals.
 **Today:** the Front desk has its own mail and task tools, with folder and date limits. `list_documents` and `read_document` already have Posty's names and inputs, so connected agents won't notice the move.
 **Built, not merged:** branch `claude/front-desk-posty-tools`, only on the Mac, not on GitHub, with Mail and Messenger. `modules/agent/outside.py` runs a tool as a chat would, `GROUPS` in `modules/mcp_server/module.py` names each group's tools, and `docs/NEXUSAI_MCP_PLAN.md` there says how it works. Reading tools come on with their group; those that change or send something start off, and ticking one is the person's yes. Claude Code used it over stdio and HTTP on made-up mail. The picture of its page is `docs/design/front-desk-tools.png` on that branch. Its full tests weren't run, and its migration (`mcp_server_005`) must be numbered again if another came first.
-**Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; Documents, tasks, reminders and matters as further groups.
+**Open questions:** does the page look right (the person parked it without saying); how a search treats Kept private, together or Read by Posty first; whether folder and date limits and masking go, as on the branch; what the Tasks group holds (reading, adding, ticking off, reminders too); Documents and matters as further groups.
 **Done when:** another agent does with mail and messenger rooms what Posty can, by the switches on its page, and the old mail and task tools are gone.
 
 ## 93. Today: two halves, no "last successful brief" line, better dividing lines (asked 2026-12-28)
