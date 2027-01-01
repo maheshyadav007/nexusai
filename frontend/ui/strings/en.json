@@ -904,6 +904,7 @@
   "sessions.failed": "The session stopped",
   "sessions.prompt": "Message the agent",
   "sessions.prompt.placeholder": "Ask {agent} about your mail",
+  "sessions.prompt.placeholder.unnamed": "Ask about your mail",
   "sessions.stop": "Stop",
   "sessions.send": "Send",
   "sessions.untrusted": "This session has read mail or documents, so commands and writes outside its scratch folder always ask.",

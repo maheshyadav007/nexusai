@@ -309,13 +309,13 @@ export function Ranked({ rows }: { rows: readonly { key: string; label: string; 
   );
 }
 
-function LimitRow({ label, hint, value, save, saving }: { label: StringKey; hint: StringKey; value: number; save: (tokens: number, done?: { onSuccess: () => void }) => void; saving: boolean }) {
+function LimitRow({ cap, value, save, saving }: { cap: "usage.cap" | "usage.cap.agent"; value: number; save: (tokens: number, done?: { onSuccess: () => void }) => void; saving: boolean }) {
   const [text, setText] = useState<string | null>(null);
   const limited = value > 0 || text !== null;
   return (
     <div className="flex flex-col">
-      <SettingRow label={t(label)} description={t(hint)}>
-        <Switch label={t(label)} hideLabel checked={limited} onChange={(on) => { if (on) setText(String(value || "")); else { setText(null); save(0); } }} />
+      <SettingRow label={t(cap)} description={t(`${cap}.hint`)}>
+        <Switch label={t(cap)} hideLabel checked={limited} onChange={(on) => { if (on) setText(String(value || "")); else { setText(null); save(0); } }} />
       </SettingRow>
       {limited ? (
         <form className="flex items-end gap-2 pt-2" onSubmit={(event) => { event.preventDefault(); save(Number(text ?? value), { onSuccess: () => setText(null) }); }}>
@@ -366,8 +366,8 @@ export function UsageSettings() {
           </section>
         ) : null}
         <div className="flex flex-col gap-3">
-          <LimitRow label="usage.cap" hint="usage.cap.hint" value={data.daily_cap} save={(daily_cap, done) => setCap.mutate({ daily_cap }, done)} saving={setCap.isPending} />
-          <LimitRow label="usage.cap.agent" hint="usage.cap.agent.hint" value={data.agent_cap ?? 0} save={(daily_cap, done) => setCap.mutate({ daily_cap, per_agent: true }, done)} saving={setCap.isPending} />
+          <LimitRow cap="usage.cap" value={data.daily_cap} save={(daily_cap, done) => setCap.mutate({ daily_cap }, done)} saving={setCap.isPending} />
+          <LimitRow cap="usage.cap.agent" value={data.agent_cap ?? 0} save={(daily_cap, done) => setCap.mutate({ daily_cap, per_agent: true }, done)} saving={setCap.isPending} />
         </div>
       </div>
     </Card>

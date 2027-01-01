@@ -21,6 +21,7 @@ import { useAttaching } from "./Attaching";
 import { ModelPicker, type ModelChoice } from "./ChatControls";
 import { ChatViewActions } from "./ChatViewActions";
 import { Composer } from "./Composer";
+import { askPlaceholder } from "./askPlaceholder";
 import { SessionHeader } from "./SessionHeader";
 import { SessionChat } from "./SessionChat";
 
@@ -50,7 +51,7 @@ export function NewChat() {
         value={text}
         onChange={setText}
         onSubmit={() => send(text)}
-        placeholder={t("sessions.prompt.placeholder", { agent: lead })}
+        placeholder={askPlaceholder(lead)}
         label={t("sessions.prompt")}
         busy={assistant.starting}
         attaching={attaching}
