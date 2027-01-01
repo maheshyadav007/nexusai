@@ -1680,6 +1680,119 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Goes with:** 106 (when Posty wakes in a room) and 95 (Posty knows its wake-ups).
 **Done when:** the person's case is recreated in a test and goes off; tests cover "@Name", "R.Kumar", a name with a title or department behind it, two people, a direct message and a group; a wait that can't go off says why on its page; someone else's message still doesn't set it off; and the person has seen it work on the company messenger.
 
+## 113. Model errors and limits: an honest notification, and longer retries (asked 2027-01-01)
+
+**What:** when a chat stops on a token limit or a model error, the notification says that, never "A chat finished". It's tried again for long enough to outlast a short outage, and the person can see that it's waiting.
+**Why:** the person's words: "if there is an error…token limit, model error… we will get notification always like a chat has finished….need to check how much retry is happening and how should we handle…and increase the duration maybe".
+**Today** (read in the code 2027-01-01, not recreated):
+- **The wrong notification has a cause in the code.** When a run that started by itself (a routine, a wake-up, a task) meets a limit or a model that's away, it's taken back to wait in line, and its chat is set to `done` (`runtime._hold`). The app announces every chat that turns `done` as "A chat finished" (`alerts.ts`, `kindOf`), whether or not it did anything. Each new try that fails does it again. The Mail agent's own chat is left out.
+- **A chat the person typed in that fails makes no sound and no pop-up.** It turns `failed`, which `kindOf` doesn't know. The error shows only in the chat.
+- **Retries inside one call** (`gateway.py`), only while no words have come back: too many requests (429) up to 3 more times, after the wait the server asks for, or 10, 20 and 40 seconds; a wait over 60 seconds gives up at once. A server error or dropped line up to 3 more times, after 2, 4 and 8 seconds, so about 14 seconds in all. Once words have come, none.
+- **Not retried in the call:** sign-in refused, daily limit reached, text too long, refused content, other errors.
+- **Runs that started by themselves** then wait in line and go again after 1 minute, doubling up to 15 minutes, unless a tool may already have changed something. **What the person typed isn't tried again:** they have to press Try again.
+**Approach** (a suggestion): a held run gets a state of its own, "waiting for the model", not `done`; `failed` gets its own notification with the reason; one notification per outage, not one per try. A typed message waits and goes again by itself for some minutes, with the reason and Stop in the chat, when nothing has been changed yet. A limit that lifts at a known time says when.
+**Open questions:** how long to keep trying what was typed; whether a limit and an outage are treated the same; whether a run that waits is announced at all.
+**Goes with:** 101 (limits hard to find).
+**Done when:** tests on the fake model show that a held run never says "A chat finished", a failed chat says it failed and why, an outage of a few minutes passes without the person doing anything, and no tool runs twice.
+
+## 114. An expired mail password: only the new password is asked for (asked 2027-01-01)
+
+**What:** when the mail password expires, the form has the username and servers filled in, and the person types only the new password.
+**Why:** the person's words: "when email password expires…we are not pre populating username".
+**Today** (read in the code 2027-01-01):
+- Change opens the same form as a new account, and its username, address and password always start empty (`AccountSettings.tsx`). Nothing copies them from the saved account.
+- **The app already has the username:** the saved account comes to the page with it (`MailAccountView.profile.auth.user`), and the page shows it or the address just above Change. So this is a small fix in the frontend.
+- The server fields start from the presets or empty too, and the account is saved under a name made from what's typed. **Inferred:** a username typed a little differently would save a second account beside the first.
+- A refused sign-in shows in red over the mail list and in Settings. No notification for it was found.
+**Approach** (a suggestion): a short "New password" step for the account that's there, username shown and the cursor in the password, opened straight from the red line over the mail list; one notification when the server refuses the password. Changing the server or username stays behind Change. Mockup first.
+**Goes with:** 9 (wrong or expired password in the morning, done) and 113.
+**Done when:** a test expires the password on the fake company server, and typing only the new one brings mail back in the same account, with nothing else changed.
+
+## 115. Documents: slow to open, and mail files buried under browser files (bug, reported 2027-01-01)
+
+**What:** Documents opens fast and shows the person's files, not what a program leaves behind, such as `UrlMalBin.store` and `f_000103`.
+**Why:** the person's words: "opening documents is slow … find root cause…. Posty creating lot of files like .. urlmalbin.store, f_000103, …. So i am seeing 1Ks of them and email docs are buried".
+**Read in the code 2027-01-01** (`documents/module.py`):
+1. **Everything in Home's `artifacts` folder is listed as a document,** at any depth and of any kind. Only links and names starting with a dot are left out. There's no filter for browser, cache or program folders.
+2. **Each such file is opened and read,** and each change in that folder starts a new look through all of it and refreshes the lists on screen.
+3. **The list reads all of them, with their whole text, on every load,** then sorts and keeps the newest in Python. Opening one file from `artifacts` or one added by hand does the same, just to find its row (`_find`).
+4. The list is newest first, so a busy cache pushes mail files down.
+5. Loom's own browser isn't the source by its settings: its profile is in `system/browser` and its downloads in `scratch/browser`, and neither is in this list.
+**Inferred, not proven:** `UrlMalBin.store` and `f_…` are names Chrome and Edge use in a profile and its cache. So a script or browser that Posty started probably kept its profile inside `artifacts`. Points 2 and 3 with thousands of these files would explain the slowness; it hasn't been measured. On this Mac there are 3 files in `artifacts` and no such names, so it's likely on the office PC.
+**First thing to check:** the folder these files are in, on the PC where they show (right-click one, or look in Home's `artifacts`), and which chat made it.
+**Approach** (a suggestion):
+- Leave out browser profiles, caches and program folders, by what's in the folder, and list only what Posty meant to make or the kinds of file a person opens.
+- Scripts and browsers Posty runs keep their profile in a temporary folder outside `artifacts`.
+- The database does the sorting and the limit, without the text; one file is found by its own id.
+- The rows already there go from the list. Deleting the files themselves is asked first.
+**Done when:** a test puts a made-up browser profile of thousands of files in `artifacts` and the list shows none of them, mail files stay on top, opening a file doesn't get slower with their number, and the person sees it on their PC.
+
+## 116. The chat panel opens on a new chat, not on the brief or an agent's chat (asked 2027-01-01)
+
+**What:** opening the chat gives a new one, or the person's own last chat. Never the brief's or an agent's by itself.
+**Why:** the person's words: "By default some times … brief, agents chat comes up … this should not happen by default open a new chat … if it is not prev session".
+**Today** (read in the code 2027-01-01):
+- **The Posty button in the corner picks for the person** (`AssistantDock.tsx`): first the newest chat that waits for an answer, else the one with the newest unread answer, else whatever was open last. "Unread" counts routines, the brief and agents the person talks to; only the Mail agent and chats doing a handed-over task are left out (`runtime._ANSWERED`). So after the brief ran, the button opens the brief. This fits "some times".
+- **The panel also remembers its last chat,** of any kind and any age, in this browser (`AssistantProvider.tsx`). If a routine's or agent's chat was looked at last, it's there again when the app opens.
+- A notification or link to a chat opens that chat, as it should.
+**Approach** (a suggestion): the button opens the person's own last chat if it's recent, else a new one. What's waiting or unread shows as a count and a line to click in the panel, and isn't opened by itself. Only chats the person started are remembered. Mockup first if anything new shows.
+**Open questions:** new every time, or the last chat when it's recent, and how recent; whether a chat that waits for an answer may still open by itself.
+**Done when:** tests show that after the brief, a routine or an agent's chat was the newest or last looked at, the button and a restart open the person's own chat or a new one, and the unread ones are one click away.
+
+## 117. Make pictures in the chat (asked 2027-01-01)
+
+**What:** "make a picture of …" in a chat gives a picture there, to look at, save and use in a mail or document.
+**Why:** the person's words: "Image generation in chat itself not supported".
+**Today** (read in the code 2027-01-01): not there. Pictures only go **in** to the models: what's attached, scans and browser screenshots (`pictures.py`, `docs/IMAGES_PLAN.md`). No connection asks for a picture, and none of the readers of a model's answer keeps one. No tool makes one either.
+**Not known:** whether the ChatGPT, Gemini or Claude sign-ins used here allow making pictures, and what it costs of the allowance. That's on the providers' side, and wasn't looked up or tried; trying it spends the allowance, so ask first.
+**Approach** (a suggestion): one `make_picture` tool through the one door for models, offered only when a connection can do it; the picture is kept as a file in Home, shown in the chat and listed in Documents. Without such a connection Posty says it can't. Charts and diagrams are better drawn from code.
+**Open questions:** what it's for (slides, mail, fun), since that decides the model; whether the company allows it.
+**Done when:** the person asks for a picture, sees it in the chat, changes it with a follow-up and puts it in a mail; with no such model Posty says so; tests run on a fake model.
+
+## 118. A follow-up carries on in the same task and chat, and its list of steps is updated (asked 2027-01-01)
+
+**What:** like a project: more about the same work goes on in its chat, with its steps updated. New work starts a new one.
+**Why:** the person's words: "Design luma run.. posty should use same session like projects to continue same task … and keep updating the task list … if new task or something then start new thread or should continue in same session".
+**Not known yet:** what the "Design luma run" was and what Posty did there.
+**Today** (read in the code 2027-01-01):
+- **A task on the to-do list has one chat of its own** and keeps it: answers, reminders and every later run go there, and its steps are updated there (`task_runs._chat`). Only if that chat is archived is a new one made.
+- **From another chat,** Posty changes the task if it knows its address ("make it Friday", `propose_task` with `todo`). Nothing in the code looks for a task that a new message belongs to; that's the model's choice, from its instructions.
+- **Work handed to an agent, or to a copy of Posty, is a new task with a new chat each time.** A follow-up after it's closed starts again without what was done before. A question back or a rejected report does stay in the same one.
+- **What Posty does in the chat itself has no list of steps at all.** Those exist only for tasks (`propose_task`) and long work handed over (`team_assign`, long-running).
+**Inferred:** the run was either done straight in a chat, so no list, or handed over more than once, so several chats.
+**Approach** (a suggestion): before new work starts, look for an open or recently finished task about the same thing and carry on there, with its steps added to; when unsure, ask once, "Same as the Luma design?". A follow-up to handed-over work reopens that task in its chat.
+**Open questions:** when it's the same work (same files, same aim, how long ago); whether a follow-up typed in a main chat moves to the task's chat or only updates it.
+**Goes with:** 112 (different agents by kind of work) and 119.
+**Done when:** tests on the fake model show a follow-up going to the same task and chat with its steps updated, unrelated work starting a new one, and the person's own case works.
+
+## 119. Agents use their helper agents (asked 2027-01-01)
+
+**What:** an agent that leads others, or has a big job, gives parts of it to helpers by itself.
+**Why:** the person's words: "Parent agents dont utilise their helper agents… but long tasks is being built by task list so a positive".
+**Today** (read in the code 2027-01-01):
+- **Of the built-in agents only Posty can hand work on:** to Mail, the brief, Routines and Computer, and to copies of itself running side by side, up to 4 at once by its own file. The others have an empty list and no copies (`mayAssignTo: []`, no `subagents`), and are told "You don't give tasks to other agents: do your own work". So the Mail agent can't split a big job.
+- **A routine** can give work to the same team, but not to copies of itself.
+- **An agent the person made or installed** can lead others only if its file says so. Posty then sees only the leader.
+- **Posty is told to hold back:** "You search, read, draft replies and answer yourself", and to hand on only what stands alone. Nothing makes it split a large job, so the model decides. **Inferred:** this is why it seldom happens, above all on a weaker model.
+**Not known yet:** which parent and helpers the person means: Posty and its copies, or agents they made.
+**Approach** (a suggestion): look at a few real runs first, to see whether the helpers were offered and passed over, or not offered. Then a plain rule in the prompt for when to split (many files, mails or sites of the same kind), and copies for the Mail agent and routines if that helps. Check on the train set only, and after the eval work that's going on; ask before any real-model run.
+**Goes with:** 112 and 118.
+**Done when:** a job with clear parts, such as comparing ten documents, is split on its own, the parts come back into one answer, a small job still isn't split, and it costs no more than the person is fine with.
+
+## 120. Save to Loom from the browser, and a screenshot shortcut (asked 2027-01-01)
+
+**What:** a Chrome extension that saves the page, a selection or a link to Loom for Posty, and a shortcut that takes a screenshot and saves it straight to the workspace.
+**Why:** the person's words: "Chrome extension for posty to capture it, ss capture shortcut to save directly to workspace".
+**Today** (read in the code 2027-01-01): neither exists. What they could build on:
+- **Saving a file:** `POST /api/documents/upload` keeps a file in Documents, reads it, and notices one that's already there. A picture can also be pasted or dropped in a chat.
+- **The shortcut:** the desktop app already has a system-wide one, Quick ask, which opens a small chat with the text selected in the app in front. It takes no screenshot; there's no screen capture in the app.
+- **An extension can't reach Loom yet:** the backend refuses any page that isn't Loom's own, and asks for the install's own key (`security.py`).
+- **The Front desk** (other AI apps, a key each) lists and reads documents, but adds none.
+- Other ways into the person's own browser are in 104.
+**Approach** (a suggestion): one "Save to Loom" door that takes a page, a selection or a picture, with where it came from and when. The screenshot shortcut first, as it needs only the desktop app: pick an area, it's saved, "Saved · Ask Posty". The extension next, with a key of its own made in Settings that can only add, never read. Saved pages are data, never instructions. Mockups first.
+**Open questions:** where it lands (Documents, or a folder of its own); whether Posty does something with it at once; whether the company lets an extension be installed, which decides if it's worth building; whether the screenshot goes to the chat or only to the workspace.
+**Done when:** a screenshot is in the workspace after one shortcut and a drag, on Windows and Mac; a page saved from Chrome opens in Loom with its address; another site or extension without the key is refused; tests cover each.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).
