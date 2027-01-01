@@ -2,6 +2,11 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2027-01-02
+
+**Added**
+- Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
+
 ## 2026-12-29
 
 **Fixed**

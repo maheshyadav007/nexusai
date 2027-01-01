@@ -327,6 +327,11 @@ def _provider_row(ctx: Context) -> dict[str, Any]:
     return json.loads(rows[0]["value"]) if rows else {"provider": "chatgpt"}
 
 
+def chatgpt_model(ctx: Context) -> str | None:
+    """The ChatGPT model picked, whatever the default provider is."""
+    return _selected(ctx)
+
+
 def active_settings(ctx: Context) -> ActiveModel:
     raw = _provider_row(ctx)
     if system := ctx.config.system_model:

@@ -1927,6 +1927,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 117. Make pictures in the chat (asked 2027-01-01)
 
+**Built 2027-01-02, tried only on the fake model:** `make_picture` (ChatGPT sign-in), shown in the chat, kept in Documents, changed by a follow-up. Row PC-48. Not checked: that the real ChatGPT sign-in returns a picture here, and what it uses of the allowance.
+
 **What:** "make a picture of …" in a chat gives a picture there, to look at, save and use in a mail or document.
 **Why:** the person's words: "Image generation in chat itself not supported".
 **Decided by the person, 2027-01-01:** if the model can make pictures, the chat supports it: the picture shows in the chat itself, and zooming opens it the way documents open. Any model that can do it, not one in particular.

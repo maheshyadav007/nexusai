@@ -29,15 +29,18 @@ from nexusai.modules.agent import guard as guards
 from nexusai.modules.agent.guard import DataGuard
 from nexusai.modules.agent.providers import (
     UNREADABLE_KEY,
+    ChatGptProvider,
     Chunk,
     Message,
     ModelFlagged,
+    ModelNotConfigured,
     ModelProvider,
     ModelRateLimited,
     ModelRequest,
     ModelResponseInvalid,
     ModelServerError,
     ModelUnavailable,
+    Picture,
     RawText,
     ReasoningChunk,
     TextChunk,
@@ -47,6 +50,7 @@ from nexusai.modules.agent.providers import (
     active_provider,
     provider_named,
 )
+from nexusai.modules.models import module as models
 
 log = structlog.get_logger()
 MIGRATION = Migration(
@@ -729,3 +733,41 @@ def set_cap(db: Database, cap: int) -> None:
             " ON CONFLICT (id) DO UPDATE SET daily_cap = excluded.daily_cap",
             (cap,),
         )
+
+
+def make_picture(
+    ctx: Context, *, agent: str, session: str | None, prompt: str, base: Picture | None = None
+) -> bytes:
+    """A picture from the ChatGPT sign-in, the only one here that makes them. The words are masked
+    and the call is counted like any other; a picture given to change goes as it is."""
+    db = ctx.bus.db
+    cap = daily_cap(db, ctx.config.agent.daily_token_cap)
+    if cap and used_today(db) >= cap:
+        raise DailyCapReached(
+            "Today's model limit is used up. Raise it in Settings, or wait until tomorrow."
+        )
+    masked = DataGuard(db, guards.load_rules(ctx.config.home)).mask(prompt)
+    model = models.chatgpt_model(ctx)
+    if not model:
+        raise ModelNotConfigured("Pictures need the ChatGPT sign-in, in Settings, Models.")
+    pacer.take_turn(
+        ctx.config.agent.model_calls_per_minute, ctx.config.agent.rate_limit_longest_wait
+    )
+    data, usage = ChatGptProvider(ctx).picture(model, masked, base)
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO model_calls (time, day, session, agent, provider, model, layers, status,"
+            " turn, input_tokens, output_tokens) VALUES (?, ?, ?, ?, 'chatgpt', ?, ?, 'done', ?, ?, ?)",
+            (
+                datetime.now(UTC).isoformat(),
+                _today(),
+                session,
+                agent,
+                model,
+                json.dumps([{"name": "Picture asked for", "real": prompt, "masked": masked}]),
+                open_turn(tx, session),
+                usage.input_tokens,
+                usage.output_tokens,
+            ),
+        )
+    return data

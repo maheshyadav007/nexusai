@@ -48,6 +48,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 ## The web and the data
 
 - `web_search`, `news_search`, `web_fetch`.
+- `make_picture`: draws a picture from words, or changes one made earlier. It needs the ChatGPT sign-in, and the picture is kept in Documents.
 - `read_database`: one read-only query, for counting and comparing.
 
 ## Memory and instructions
