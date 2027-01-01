@@ -25,7 +25,7 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 
 Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
 
-Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-thread-tjp83e`, 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; it's called **98 (typing)** here and needs a new number.
+Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-thread-tjp83e`, 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
 
 **1. Errors and limits**
 - 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
@@ -50,7 +50,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 
 **4. Chat panel**
 - 116 **Bug:** the brief's or an agent's chat opens by itself
-- 98 (typing) **Bug:** typing slows down in long chats
+- 121 **Bug:** typing slows down in long chats
 - 117 Pictures made in the chat. Showing them: now. Making them: **after evals**
 - 109 The model's own titles while it thinks, and readable chat names
 - 66 A line in the chat when a permission changes
@@ -72,10 +72,16 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 20 What's new, in the app
 - Core list: everything waiting for you in one list, with why and its action (NY-2 to NY-4)
 
-**7. Posty's judgement, all after evals**
+**7. Teams and handed-over work**
+- 122 **Bug:** a plugin's skills don't reach its own agents, and setup called them verified
+- 124 **Bug:** a task shows "stopped" while its helper works, and Posty is woken for nothing
+- 123 **Bug:** the browser keeps its phone size after a run, and your screenshot isn't passed on
+- 118 A follow-up reopens the same task and chat. Reopening: now. Posty telling that it's the same work: **after evals**
+- 125 Agents open their own HTML files and read each other's paths. The preview tool: **after evals**
+
+**8. Posty's judgement, all after evals**
 - 103, 87 and 74 Say what's true: look first, never make it up, and "nothing needs you" only after looking. One piece of work
 - 119 Parent agents use their helpers
-- 118 A follow-up stays in the same task and chat
 - 112 Work goes to the agent that suits it
 - 95 Posty knows its wake-ups and can read those chats
 - 84 Fewer tool calls: keeping what it finds is built (80, 81), measuring is left
@@ -83,7 +89,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 110 A switch that turns memory off. The switch itself could go earlier, since nothing changes while memory is on
 - 65 and 86 Charts, dashboards and widgets, with the skill for them (later)
 
-**8. Other apps and the web, mostly later**
+**9. Other apps and the web, mostly later**
 - 104 Website sign-ins with a password and a one-time code
 - 92 Posty's own tools for other agents (parked, on a branch)
 - 120 Save from the browser, and the screenshot shortcut
@@ -93,7 +99,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 11 Sign-in and catalogs for plugins
 - 69 and 71 Research, and the Knox plugin (on hold)
 
-**9. Under the hood**
+**10. Under the hood**
 - 102 Clean up dead code. What touches prompts or tools: **after evals**
 - 72 Modules that reach into each other's stores
 - 35 Security sheet, tests with hostile mail, problem reports (later)
@@ -106,7 +112,7 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 
 **Found built, so not listed above:** 53 and 63 (Night shift's suggestions and the one memory table), 67 (the notifications header), 78 to 83, 89 and 90. 83, the error 400 on Gemini, was fixed on 2026-12-28; it was never seen again on the machine where it happened, so that isn't confirmed.
 
-**Why this order:** 1 is small and bothers every day. 2 has the three the person marked high priority. 3 and 4 are bugs seen daily, with the causes mostly known, and 5 starts with a small fix. None of 1 to 6 has to wait, apart from the parts marked. 7 starts when the evals are done, and its results can then be measured against them.
+**Why this order:** 1 is small and bothers every day. 2 has the three the person marked high priority. 3 and 4 are bugs seen daily, with the causes mostly known, and 5 starts with a small fix. 7 has the faults found in the Luma run that need no prompt change; the review suggests 122, 124, then 123. None of 1 to 7 has to wait, apart from the parts marked. 8 starts when the evals are done, and its results can then be measured against them.
 
 ## Planning board (updated 2026-12-23)
 
@@ -1852,14 +1858,14 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 **What:** like a project: more about the same work goes on in its chat, with its steps updated. New work starts a new one.
 **Why:** the person's words: "Design luma run.. posty should use same session like projects to continue same task … and keep updating the task list … if new task or something then start new thread or should continue in same session".
-**Answered by the person, 2027-01-01:** it was a task they started in a session, in the app, to design a Luma. That run is being reviewed in a thread of its own; its findings belong here and in 119.
+**Answered by the person, 2027-01-01:** it was a task they started in a session, in the app, to design a Luma.
+**What the review of that run found:** the follow-up started from zero. Work that was handed over and verified can't be reopened, so it became a new task and session that read everything again, and the revision never showed in Posty's list of steps. The five sessions read about 2.5 million input tokens; designing the page itself took about 0.26 million.
 **Today** (read in the code 2027-01-01):
 - **A task on the to-do list has one chat of its own** and keeps it: answers, reminders and every later run go there, and its steps are updated there (`task_runs._chat`). Only if that chat is archived is a new one made.
 - **From another chat,** Posty changes the task if it knows its address ("make it Friday", `propose_task` with `todo`). Nothing in the code looks for a task that a new message belongs to; that's the model's choice, from its instructions.
 - **Work handed to an agent, or to a copy of Posty, is a new task with a new chat each time.** A follow-up after it's closed starts again without what was done before. A question back or a rejected report does stay in the same one.
 - **What Posty does in the chat itself has no list of steps at all.** Those exist only for tasks (`propose_task`) and long work handed over (`team_assign`, long-running).
-**Inferred:** the run was either done straight in a chat, so no list, or handed over more than once, so several chats.
-**Approach** (a suggestion): before new work starts, look for an open or recently finished task about the same thing and carry on there, with its steps added to; when unsure, ask once, "Same as the Luma design?". A follow-up to handed-over work reopens that task in its chat.
+**Approach** (a suggestion): before new work starts, look for an open or recently finished task about the same thing and carry on there, with its steps added to; when unsure, ask once, "Same as the Luma design?". A follow-up to handed-over work reopens that task in its chat, also after it was verified, and the revision is added as a step.
 **Open questions:** when it's the same work (same files, same aim, how long ago); whether a follow-up typed in a main chat moves to the task's chat or only updates it.
 **Goes with:** 112 (different agents by kind of work) and 119.
 **Done when:** tests on the fake model show a follow-up going to the same task and chat with its steps updated, unrelated work starting a new one, and the person's own case works.
@@ -1869,15 +1875,15 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **What:** an agent that leads others, or has a big job, gives parts of it to helpers by itself.
 **Why:** the person's words: "Parent agents dont utilise their helper agents… but long tasks is being built by task list so a positive".
 **Answered by the person, 2027-01-01:** they had a design team made for the Luma. It was made, but the parent agent did all the work. Long-running tasks work mostly all the time.
-**What that points to** (read in the code): a parent of a team the person installed or had made can give work to its members, but it's told "Do the work yourself unless it stands on its own, with its own inputs and output" right after their names (`cards.py`). So its own instructions lean towards doing it alone. **Inferred** until the review of that run is in.
+**What that points to** (read in the code): a parent of a team the person installed or had made can give work to its members, but it's told "Do the work yourself unless it stands on its own, with its own inputs and output" right after their names (`cards.py`). So its own instructions lean towards doing it alone. The review of that run adds: Posty gave all three steps to the design lead. The lead's own rules say to do steps that depend on each other itself, and when Posty rebuilt the team, the line telling it to give work to the builder and motion agents was dropped. The team also never had its skills (122).
 **Today** (read in the code 2027-01-01):
 - **Of the built-in agents only Posty can hand work on:** to Mail, the brief, Routines and Computer, and to copies of itself running side by side, up to 4 at once by its own file. The others have an empty list and no copies (`mayAssignTo: []`, no `subagents`), and are told "You don't give tasks to other agents: do your own work". So the Mail agent can't split a big job.
 - **A routine** can give work to the same team, but not to copies of itself.
 - **An agent the person made or installed** can lead others only if its file says so. Posty then sees only the leader.
 - **Posty is told to hold back:** "You search, read, draft replies and answer yourself", and to hand on only what stands alone. Nothing makes it split a large job, so the model decides. **Inferred:** this is why it seldom happens, above all on a weaker model.
-**Approach** (a suggestion): look at a few real runs first, to see whether the helpers were offered and passed over, or not offered. Then a plain rule in the prompt for when to split (many files, mails or sites of the same kind), and copies for the Mail agent and routines if that helps. Check on the train set only, and ask before any real-model run.
+**Approach** (a suggestion): a team's lead gets hand-over rules of its own, the steps of a plan name who does them, and rebuilding a team keeps what its lead was told. Then a plain rule in the prompt for when to split (many files, mails or sites of the same kind), and copies for the Mail agent and routines if that helps. Check on the train set only, and ask before any real-model run.
 **Evals:** all of it changes prompts, so it waits until they finish.
-**Goes with:** 112 and 118.
+**Goes with:** 112, 118 and 122.
 **Done when:** a job with clear parts, such as comparing ten documents, is split on its own, the parts come back into one answer, a small job still isn't split, and it costs no more than the person is fine with.
 
 ## 120. Save to Loom from the browser, and a screenshot shortcut (asked 2027-01-01, for later)
@@ -1894,6 +1900,45 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Approach** (a suggestion): one "Save to Loom" door that takes a page, a selection or a picture, with where it came from and when. The screenshot shortcut first, as it needs only the desktop app: pick an area, it's saved, "Saved · Ask Posty". The extension next, with a key of its own made in Settings that can only add, never read. Saved pages are data, never instructions. Mockups first.
 **Open questions:** where the notes are kept, since there's no Notes page; whether the company lets an extension be installed, which decides if it's worth building.
 **Done when:** a screenshot is in the workspace after one shortcut and a drag, on Windows and Mac; a page saved from Chrome opens in Loom with its address; another site or extension without the key is refused; tests cover each.
+
+## 121. Typing and rendering slow down as a chat grows (bug, reported 2026-12-31, for later)
+
+The full item is 98 in the person's own copy of this file, which isn't in git yet. It has a new number here because 98 is also the room with two AI settings. Not measured, and the cause isn't known.
+
+## 122. A plugin's skills reach its own agents, and setup checks that they do (bug, found 2027-01-01)
+
+**What:** an agent that comes with a plugin can use that plugin's skills, and setup says "verified" only when each agent can really load them.
+**Why:** found in the Luma run. The designer asked for `frontend-design` and `theme-factory` and was told it had neither.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): skills made with a plugin go to Posty only by default, and get the plugin's name in front, so the agent's own names for them don't match. They were also one-line stubs. Setup still reported them "installed and verified".
+**Approach** (a suggestion): a plugin's skills go to its own agents; a skill that's already there can be given to an agent as it is; setup loads each skill as each agent, and says what's missing.
+**Goes with:** 119.
+**Done when:** a test makes a plugin with two agents and a skill, each agent loads it by the name in its file, and a skill that's missing or empty is reported, not called verified.
+
+## 123. An agent's browser starts fresh each run, and the person's screenshot goes with the work (bug, found 2027-01-01)
+
+**What:** a run never starts with the window size another left behind, and a picture the person gives goes along to the agent that does the work.
+**Why:** found in the Luma run: the layout fault the person reported wasn't in the page. The designer had tested at phone size (390×844) and left its browser that way, the person's screenshot matches that window, and Posty started a second task to "fix" it.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): the size stays after a run. The designer got only the screenshot's file name, not the picture.
+**Approach** (a suggestion): put the browser's size back when a run ends, also when it fails or is stopped; hand-overs carry the person's pictures to a model that can see them.
+**Done when:** a test resizes the browser in one run and the next starts at the usual size; and an agent given work about a screenshot is sent the picture.
+
+## 124. A task whose helper still works isn't "stopped", and Posty isn't woken for nothing (bug, found 2027-01-01)
+
+**What:** work handed to another agent counts as something a task waits for.
+**Why:** found in the Luma run: the task showed "stopped" while the designer was still working, and Posty was woken twice with nothing to do.
+**Today** (from the review of the Luma design run, 2027-01-01, which read the run's data and the code): a hand-over isn't counted among what a task can wait for.
+**Approach** (a suggestion): count it, say who it's waiting for, and wake Posty when the report comes.
+**Goes with:** 113 (honest states) and 118.
+**Done when:** a test on the fake model hands a step to another agent: the task shows as waiting for it, Posty runs once, when the report comes, and a helper that fails doesn't leave it waiting.
+
+## 125. Agents open their own HTML files, and read each other's paths (found 2027-01-01)
+
+**What:** an agent can look at the page it made without a web server, and a file's path works the same for every agent.
+**Why:** found in the Luma run: neither agent could open its own HTML file, so each started a web server, and Posty couldn't read the files by the paths the designer gave. One of those servers was still running afterwards, open to the network.
+**Approach** (a suggestion): a built-in preview of a file, kept on this computer, and one form of path in reports that every file tool takes. What an agent starts is stopped when its run ends.
+**Evals:** a new tool changes what agents are sent, so that part waits. Paths that work everywhere and stopping what's left running can go first.
+**Goes with:** 65 (HTML pages in the app).
+**Done when:** an agent opens and looks at its own HTML file, Posty reads it by the path in the report, and nothing is left running after the run.
 
 ## To try
 
