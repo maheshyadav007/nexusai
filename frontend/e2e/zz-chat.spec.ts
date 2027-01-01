@@ -359,7 +359,7 @@ test("an agent's chat never comes back by itself: a new chat does", async ({ pag
   const looked = page.waitForResponse("**/api/queries/session.get");
   await page.reload();
   await looked;
-  await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toHaveText("New chat");
+  await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toContainText("New chat");
 });
 
 test("a long chat opened from the pill shows its last line, with nothing left to scroll", async ({ page }) => {

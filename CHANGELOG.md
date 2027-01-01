@@ -2,6 +2,17 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2027-01-02
+
+**Fixed**
+- "A chat finished" no longer pops up each time a run is held for a limit or an unreachable model. You get one note saying why work is waiting, and a chat you typed in that fails tells you too.
+- A server error is tried again after 5, 15 and 45 seconds, so a short outage passes by itself.
+- The hidden limit of 10 million tokens a day for each agent is off. It's now beside the daily limit in Back office › Usage.
+- Opening the chat no longer brings up the brief's or an agent's chat by itself.
+- Changing a mail account starts with your username and servers filled in, so an expired password is all you type.
+- Documents opens quickly and leaves out browser and temporary files. Nothing on your disk is deleted.
+- Typing stays quick in long chats.
+
 ## 2026-12-29
 
 **Fixed**
