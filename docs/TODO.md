@@ -23,6 +23,8 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 
 ## Open to-dos by module (grouped 2027-01-01)
 
+**Nothing here is started until the person has reviewed and saved the eval results and says to start** (the person, 2027-01-01).
+
 Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
 
 Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-thread-tjp83e`, 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
@@ -87,11 +89,11 @@ Some items aren't in this copy yet: 98 to 100 are on the branch `claude/project-
 - 84 Fewer tool calls: keeping what it finds is built (80, 81), measuring is left
 - 91 Memory, from what the benchmark showed
 - 110 A switch that turns memory off. The switch itself could go earlier, since nothing changes while memory is on
-- 65 and 86 Charts, dashboards and widgets, with the skill for them (later)
 
 **9. Other apps and the web, mostly later**
 - 104 Website sign-ins with a password and a one-time code
 - 92 Posty's own tools for other agents (parked, on a branch)
+- 126, 65 and 86 A Widgets page with some built in, such as a meeting recorder; running them safely; the skill for making them (later). The skill: **after evals**
 - 120 Save from the browser, and the screenshot shortcut
 - 88 Knowledge graph, and A2A
 - 43 @claude and @gemini as teammates
@@ -1439,7 +1441,7 @@ Checked and fine: the YOLO gate, Off, untrusted marks passing along a task, the 
 
 ## 65. Interactive charts and dashboards as local artifacts (later)
 
-**Asked by the person.** Posty makes an HTML artifact with charts or a dashboard, kept under Home and opened in the app. **Approach:** the reader shows HTML in a sandbox today (item 50); decide whether scripts may run there (a separate sandboxed origin), and add a skill for making them. **Done when:** "make a dashboard of my mail this week" makes one that opens and works in the app.
+**Asked by the person.** Posty makes an HTML artifact with charts or a dashboard, kept under Home and opened in the app. **Approach:** the reader shows HTML in a sandbox today (item 50); decide whether scripts may run there (a separate sandboxed origin), and add a skill for making them. **Done when:** "make a dashboard of my mail this week" makes one that opens and works in the app. **Planned together with** 126 (the Widgets page) and 86.
 
 ## 66. Say in the chat when an approval setting changes mid-chat
 
@@ -1939,6 +1941,22 @@ The full item is 98 in the person's own copy of this file, which isn't in git ye
 **Evals:** a new tool changes what agents are sent, so that part waits. Paths that work everywhere and stopping what's left running can go first.
 **Goes with:** 65 (HTML pages in the app).
 **Done when:** an agent opens and looks at its own HTML file, Posty reads it by the path in the report, and nothing is left running after the run.
+
+## 126. A Widgets page: small live tools in Loom, some built in (asked 2027-01-01, for later)
+
+**What:** a page of widgets to look through and open, like Claude's artifacts and its Discover page. Loom brings some of its own, and a widget can show live data from a website, an API or the app.
+**Why:** the person's words: "Dynamic widgets page… which shows artifacts like claude artifacts/discover .. so we can ship some inbuilt widgets like .. audio recorder from running wsapi audio directly, can show some data dynamically from different things like pull data from website and show or api".
+**An earlier idea of theirs that belongs here** (as passed on by the coordinator): widgets are kept in Home, and the first one is a meeting recorder that writes down what was said.
+**Read as:** "wsapi" is WASAPI, Windows' own way to record sound, also what the PC itself plays. To confirm with the person.
+**Today** (read in the code 2027-01-01):
+- **No page for widgets, and nothing interactive runs in the app.** An HTML file opens in Documents as a cleaned page (`_safe_page`).
+- **The nearest thing is panels** (`modules/panels`): saved live lists, but only of mail, documents, tasks and reminders, with no outside data and no code of their own.
+- **No sound recording and no speech to text.** Both are planned for later in `docs/FEATURES.md` (MTG-1, MTG-3): started by the person for each meeting, a visible sign while it records, written down on this computer, and the sound deleted afterwards unless kept.
+**Joined with:** 65 is how a widget runs safely in the app, so it's the first step. 86 is the skill that lets Posty make good ones. Plan the three together.
+**Approach** (a suggestion): a widget is a folder in Home with its page and a short file saying what it is and what it may reach. It runs shut off from the app and the rest of the computer, and gets data only through Loom: the app's own data, or the sites and APIs named in its file. Built-in ones come with the app in the same form. Recording sound needs the desktop app, so a widget asks the app for it and never records by itself. First the page with one simple live widget, then the recorder. Mockup first.
+**Open questions:** whether panels become widgets, so there's one thing and not two; which built-in widgets come first after the recorder; how a widget refreshes outside data; whether the company allows recording meetings, and how the others in the meeting are told.
+**Goes with:** 120 and 88 (what's recorded or captured can feed the knowledge graph).
+**Done when:** the page lists the built-in widgets and the person's own; one shows live data from a site or API and can't reach anything its file doesn't name; on Windows the recorder records a meeting started by hand, shows that it's recording, and leaves a written record in Home.
 
 ## To try
 
