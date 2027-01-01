@@ -584,9 +584,7 @@ class SessionRuntime:
                 task=rooms.context_text(self.db, room) if room is not None else "",
                 agent=agent,
                 cause="gateway:app",
-                context={"room": room, "permission_mode": rooms.mode_for(self.db, room)}
-                if room is not None
-                else None,
+                context={"room": room} if room is not None else None,
                 items=items,
             ),
             retry,
@@ -1227,7 +1225,13 @@ class SessionRuntime:
             ),
             setting_up=keeps,
         )
-        built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name, keeps)]
+        permissions = policy.load_permissions(self.db)
+        built[:] = [
+            tool
+            for tool in built
+            if policy.mode_allows_tool(mode, tool.name, keeps)
+            and not policy.switched_off(permissions, tool.name)
+        ]
         shown = tools.shown_for(engine, has_email)
         if shown is not None and suggests:
             shown = shown | policy.SUGGESTING
@@ -1346,7 +1350,7 @@ class SessionRuntime:
         layers.append(
             Layer(
                 "Permission mode",
-                f"PERMISSION MODE: {mode.name}. {mode.instructions}"
+                f"PERMISSION MODE: {mode.id.capitalize()}. {mode.instructions}"
                 f" {prepared.how_it_sends(self.ctx, session, mode, keeps)}".rstrip(),
             )
         )
@@ -1843,7 +1847,11 @@ class SessionRuntime:
 
     def _remember(self, row: Any) -> list[Any]:
         """Allows this kind for the session, and everything of that kind already waiting."""
-        if not policy.can_remember(row["tool"], self.row(row["session"]).untrusted):
+        from nexusai.modules.agent import rooms
+
+        room = rooms.room_of(self.db, row["session"])
+        untrusted = self.row(row["session"]).untrusted
+        if not policy.can_remember(row["tool"], untrusted, row["kind"], room):
             return []
         policy.allow_for_session(self.db, row["session"], row["kind"])
         return self.db.fetch_all(
@@ -2186,6 +2194,8 @@ def ui_call(call: str) -> str:
 
 
 def approvals_view(db: Any) -> ApprovalList:
+    from nexusai.modules.agent import rooms
+
     rows = db.fetch_all(
         "SELECT a.*, s.title AS session_title, s.untrusted AS untrusted FROM tool_approvals a JOIN agent_sessions s ON s.id = a.session"
         " WHERE a.status = 'pending' ORDER BY a.id"
@@ -2210,7 +2220,12 @@ def approvals_view(db: Any) -> ApprovalList:
                     if row["tool"] in policy.TOOLS_BY_NAME
                     else row["tool"].replace("_", " ")
                 ),
-                can_remember=policy.can_remember(row["tool"], bool(row["untrusted"])),
+                can_remember=policy.can_remember(
+                    row["tool"],
+                    bool(row["untrusted"]),
+                    row["kind"],
+                    rooms.room_of(db, row["session"]),
+                ),
             )
             for row in rows
         ]

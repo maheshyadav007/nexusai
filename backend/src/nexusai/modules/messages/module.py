@@ -53,6 +53,7 @@ messages_module = Module(
         store.OUTBOX_WAIT_MIGRATION,
         store.OUTBOX_ECHO_MIGRATION,
         store.CONNECTED_MIGRATION,
+        store.REPLY_RULES_MIGRATION,
     ],
 )
 INBOX_SUFFIXES = {".json", ".jsonl"}
@@ -116,16 +117,10 @@ def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
 
 @messages_module.command("messages.room.set")
 def set_room(command: SetRoom, ctx: Context) -> RoomView:
-    if command.posty is not None:
-        from nexusai.modules.agent.policy import permission_mode
-
-        permission_mode(command.posty.direct_mode)
-        permission_mode(command.posty.behalf_mode)
     store.set_room(
         ctx,
         command.id,
         command.pinned,
-        command.ai_level,
         command.reply_where,
         command.posty,
         command.reset,
@@ -271,11 +266,6 @@ def get_messenger(query: GetMessenger, ctx: Context) -> MessengerPage:
 
 @messages_module.command("messages.messenger.set")
 def set_messenger(command: SetMessenger, ctx: Context) -> MessengerPage:
-    if command.defaults is not None:
-        from nexusai.modules.agent.policy import permission_mode
-
-        permission_mode(command.defaults.direct_mode)
-        permission_mode(command.defaults.behalf_mode)
     matrix.set_messenger(ctx, command)
     return matrix.page(ctx.bus.db)
 

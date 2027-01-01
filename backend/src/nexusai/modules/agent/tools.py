@@ -335,7 +335,10 @@ def _guarded(
     *,
     marks_untrusted: bool = False,
     asked_by_person: bool = False,
+    room: int | None = None,
 ) -> str:
+    """`room`: the chat a send goes into. Its own setting (Ask or Auto), carried by a run it
+    started, decides in place of the tool's."""
     db = ctx.bus.db
     run_context, moved = run_context_of(ctx, session)
     if moved is not None:
@@ -345,7 +348,7 @@ def _guarded(
         reason = "Plan mode only reads and proposes; this action was not performed."
         _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
         return f"Not allowed: {reason}"
-    kind = f"{tool}:{path.parent if path else ''}"
+    kind = policy.send_kind(room) if room is not None else f"{tool}:{path.parent if path else ''}"
     # A tool restarts from the top after a decision. A no stands, whatever was allowed since.
     decided = _approval_row(ctx, session, call_id)
     if decided is not None and decided["status"] == "denied":
@@ -372,7 +375,12 @@ def _guarded(
         approved_by = "routine"
     else:
         untrusted = _is_untrusted(ctx, session)
-        granted = policy.allowed_for_session(db, session, kind) and not mode.confirm_actions
+        granted = policy.allowed_for_session(db, session, kind)
+        own = run_context.get("send") or {}
+        level = own.get("level") if room is not None and own.get("room") == room else None
+        from nexusai.modules.agent import rooms
+
+        here = rooms.room_of(db, session)
         if permissions.yolo:
             permissions = permissions.model_copy(update={"full_computer_access": True})
         if (
@@ -395,16 +403,24 @@ def _guarded(
             home=ctx.config.home,
             permissions=policy.for_tool(permissions, tool),
             untrusted=untrusted,
-            session_allowed=granted and policy.can_remember(tool, untrusted),
+            session_allowed=granted and policy.can_remember(tool, untrusted, kind, here),
         )
         if decision.verdict == "ask" and granted and untrusted:
             # Allowed for the session before it read mail; say why it asks again rather than seem broken.
             decision = policy.Decision(
-                "ask", "Asking again: this chat has read mail or documents since you allowed it."
+                "ask",
+                "Asking again: this chat has read messages, mail or documents since you allowed it.",
             )
         approved_by = "settings"
-        if permissions.yolo and decision.verdict == "ask":
-            decision = policy.Decision("allow", "YOLO is on in Settings.")
+        if level is not None and decision.verdict != "deny":
+            if level == "auto":
+                decision = policy.Decision("allow", "This chat is on Auto.")
+            elif granted:
+                decision = policy.Decision("allow", "You allowed this for this session.")
+            else:
+                decision = policy.Decision("ask", "This chat is on Ask.")
+        elif permissions.yolo and decision.verdict == "ask":
+            decision = policy.Decision("allow", "Auto is on in Settings.")
         if asked_by_person and decision.verdict == "ask" and not mode.confirm_actions:
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
@@ -3459,6 +3475,7 @@ def build_tools(
             text,
             False,
             work,
+            room=room,
         )
 
     def _may_control(task: int) -> str | None:
@@ -4011,21 +4028,30 @@ def build_tools(
         thread_id: int, body: str, tool_call_id: str, attachments: list[str] | None = None
     ) -> str:
         rows = ctx.bus.db.fetch_all(
-            "SELECT id, from_addr, subject FROM messages WHERE thread_id = ? ORDER BY date DESC LIMIT 1",
+            "SELECT id, thread_id, from_addr, subject FROM messages WHERE thread_id = ?"
+            " ORDER BY date DESC LIMIT 1",
             (thread_id,),
         )
         if not rows:
             return "That conversation no longer exists."
         subject = rows[0]["subject"]
+        return _guarded(
+            ctx, session, tool_call_id, "save_draft", "data", None,
+            f"Save a draft reply: {subject}", body, True,
+            lambda: save_reply(rows[0], body, attachments),
+        )  # fmt: skip
+
+    def save_reply(row: Any, body: str, attachments: list[str] | None) -> str:
+        thread_id, subject = row["thread_id"], row["subject"]
         files, note = _attached(attachments or [])
         try:
-            to = [Recipient(address=rows[0]["from_addr"])]
+            to = [Recipient(address=row["from_addr"])]
         except ValueError:
             to = []
         _keep_draft(
             Draft(
                 thread_id=thread_id,
-                reply_to_message_id=rows[0]["id"],
+                reply_to_message_id=row["id"],
                 to=to,
                 subject=subject if subject.lower().startswith("re:") else f"Re: {subject}",
                 body=outgoing.with_signature(ctx, body),

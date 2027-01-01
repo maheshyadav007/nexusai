@@ -817,7 +817,6 @@ def page(db: Any) -> MessengerPage:
         (found.id,),
     )
     defaults = store.defaults_of(found)
-    assert defaults is not None  # a Matrix source always has room defaults
     return MessengerPage(
         messenger=Messenger(
             source=found.id,

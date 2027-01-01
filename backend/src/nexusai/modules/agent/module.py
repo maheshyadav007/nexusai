@@ -82,7 +82,6 @@ from nexusai.contracts.agent import (
     GetMattersWeek,
     GetModelCall,
     GetPartVersions,
-    GetPermissionModes,
     GetPermissions,
     GetPluginFiles,
     GetQuietHours,
@@ -155,7 +154,6 @@ from nexusai.contracts.agent import (
     PartVersions,
     PausePipeline,
     PauseTeamTask,
-    PermissionModes,
     Permissions,
     PinSession,
     PipelineList,
@@ -534,6 +532,7 @@ agent_module = Module(
         session_lines.ASKING_MIGRATION,
         session_lines.REOPENED_MIGRATION,
         wait_checks.MIGRATION,
+        policy.KEEP_AUTO_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -1468,14 +1467,6 @@ def decide_approvals(command: DecideApprovals, ctx: Context) -> AgentDone:
 def get_permissions(query: GetPermissions, ctx: Context) -> Permissions:
     saved = policy.load_permissions(ctx.bus.db)
     return saved.model_copy(update={"mode": policy.active_mode_id(saved)})
-
-
-@agent_module.query("permissions.modes")
-def get_permission_modes(query: GetPermissionModes, ctx: Context) -> PermissionModes:
-    return PermissionModes(
-        modes=list(policy.PERMISSION_MODES),
-        active=policy.active_mode_id(policy.load_permissions(ctx.bus.db)),
-    )
 
 
 @agent_module.command("permissions.save")

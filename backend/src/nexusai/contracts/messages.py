@@ -40,10 +40,14 @@ MessageKind = Literal[
 MessageFormat = Literal["plain", "html", "markdown"]
 # Who may read a room: nobody but the person (off), an agent when the person asks there, or
 # Posty working for them when they're tagged (later, C7).
-AiLevel = Literal["off", "when_i_ask", "works_for_me"]
+# What Posty does when something wakes it in a chat: nothing, prepare and wait, or send.
+Reply = Literal["off", "ask", "auto"]
 ReplyWhere = Literal["nexusai", "source"]
 Install = Literal["company", "personal"]
-Tag = Literal["from_me", "mentions_posty", "mentions_me", "mentions_my_team", "mentions_all"]
+# to_me: a one-to-one message to the person that doesn't name them.
+Tag = Literal[
+    "from_me", "mentions_posty", "mentions_me", "to_me", "mentions_my_team", "mentions_all"
+]
 # Why a message only gets its tags, starting nothing and notifying nobody: it came with its
 # source's first import, or it was sent too long ago.
 Held = Literal["first_import", "old"]
@@ -263,10 +267,12 @@ class ListMessageSources(BaseModel):
 class RoomPostyRules(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    on_posty: bool = True
-    on_me: bool = False
-    direct_mode: str = Field(default="auto", min_length=1, max_length=64)
-    behalf_mode: str = Field(default="plan", min_length=1, max_length=64)
+    # In a one-to-one chat: when the other person writes.
+    messaged: Reply = "off"
+    # In a group: when someone mentions the person, or replies to them.
+    tagged: Reply = "ask"
+    # Anywhere: when the person calls Posty, or replies to what it sent for them.
+    posty: Reply = "auto"
 
 
 class RoomRow(BaseModel):
@@ -285,10 +291,8 @@ class RoomRow(BaseModel):
     last_at: str | None
     last_text: str | None
     pinned: bool
-    ai_level: AiLevel
-    # What starts Posty here: the room's own choice, else its messenger's defaults. None: this
-    # source uses the AI level instead.
-    posty: RoomPostyRules | None = None
+    # What starts Posty here: the room's own choice, else its messenger's defaults.
+    posty: RoomPostyRules
     posty_custom: bool = False
     reply_where: ReplyWhere
     # The room set where answers go itself, instead of following its messenger.
@@ -374,7 +378,6 @@ class SetRoom(BaseModel):
 
     id: int
     pinned: bool | None = None
-    ai_level: AiLevel | None = None
     posty: RoomPostyRules | None = None
     reply_where: ReplyWhere | None = None
     # Back to following the messenger's defaults.
@@ -462,7 +465,6 @@ class MessageTagged(BaseModel):
     room: int
     message: int
     tag: Tag
-    ai_level: AiLevel
     room_kind: RoomKind
     source: str
     sender: str

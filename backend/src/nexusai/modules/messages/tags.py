@@ -111,9 +111,13 @@ def tags_for(
     person: Who,
     agent_handles: set[str],
     own_send: bool = False,
+    answers: str | None = None,
 ) -> list[Tag]:
     """`own_send`: NexusAI sent it (echoes.py). It's a reply of its own, never an ask or a
-    mention: in a bot room it would otherwise answer itself forever."""
+    mention: in a bot room it would otherwise answer itself forever.
+
+    `answers`: what this message replies to, when it's the person's: "posty" (Posty sent it for
+    them) or "me". A reply to Posty's message calls Posty; a reply to the person's mentions them."""
     if own_send:
         return ["from_me"]
     found: list[Tag] = []
@@ -130,7 +134,7 @@ def tags_for(
             if person.exact
             else bool(start and start.group(1).casefold() in agent_handles)
         )
-        if room_kind == "bot" or named_agent:
+        if room_kind == "bot" or named_agent or answers == "posty":
             found.append("mentions_posty")
         return found
     resolved = {ref.source_person_id for ref in message.mentions} | {
@@ -138,6 +142,7 @@ def tags_for(
     }
     if (
         resolved & person.ids
+        or answers is not None
         or (not person.exact and mentions.words_named(text, list(person.own_words), person.me))
         or (
             person.exact
@@ -146,6 +151,9 @@ def tags_for(
         )
     ):
         found.append("mentions_me")
+    elif room_kind == "direct" and not says_first(text, person.agent_words or POSTY_WORDS):
+        # "@posty" from the other person is for their own, not a message to this one.
+        found.append("to_me")
     groups = {group.casefold().lstrip("@") for group in message.mentioned_groups}
     if person.team_words and (
         groups & {word.casefold() for word in person.team_words}

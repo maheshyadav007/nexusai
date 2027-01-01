@@ -188,7 +188,8 @@ def write(
             return said(refused, "refused")
         task = asks_again(ctx, task, letter)
     else:
-        at_once = task_runs.sending_for(db, policy.mode_for_context(db, context)) == "auto"
+        tool = "messages_reply" if letter.kind == "room" else "send_mail"
+        at_once = task_runs.sending_for(db, policy.mode_for_context(db, context), tool) == "auto"
     at_once = at_once and may_send
     earlier = db.fetch_all(
         "SELECT id, state FROM task_messages WHERE session = ? AND tool_call = ?", (session, call)

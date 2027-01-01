@@ -129,7 +129,7 @@ def paused(ctx: Context, session: str, waiting: bool) -> None:
         work.note(_actor(ctx), task.id, needs="")
 
 
-def sending_for(db: Database, mode: PermissionMode) -> Sending:
+def sending_for(db: Database, mode: PermissionMode, tool: str = "send_mail") -> Sending:
     """What a new task does with its messages, from the mode it was set up in."""
     if mode.read_only:
         return "prepare"
@@ -137,7 +137,7 @@ def sending_for(db: Database, mode: PermissionMode) -> Sending:
         return "ask"
     if mode.yolo:
         return "auto"
-    allowed = policy.for_tool(policy.load_permissions(db), "send_mail").send
+    allowed = policy.for_tool(policy.load_permissions(db), tool).send
     return "auto" if allowed == "allow" else "ask"
 
 
@@ -150,7 +150,7 @@ def mode_of(db: Database, task: Task) -> PermissionMode:
     if db.fetch_all("SELECT 1 FROM tasks WHERE id = ? AND asks_first = 1", (task.id,)):
         return policy.permission_mode("confirm")
     chosen = policy.active_mode_id(policy.load_permissions(db))
-    return policy.permission_mode("auto" if chosen == "auto" else "custom")
+    return policy.permission_mode("auto" if chosen == "auto" else "ask")
 
 
 # Starting runs
