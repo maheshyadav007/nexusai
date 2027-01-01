@@ -1,4 +1,4 @@
-.PHONY: setup dev start run serve backend frontend check speed eval-mail eval-skills test-start test-backend test-serve test-company test-reset test-messages test-say
+.PHONY: eval-workbench-check eval-workbench setup dev start run serve backend frontend check speed eval-mail eval-skills test-start test-backend test-serve test-company test-reset test-messages test-say
 
 setup:
 	cd backend && uv sync
@@ -84,3 +84,11 @@ test-say:
 test-reset:
 	rm -rf $(TEST_DIR)
 	@echo "The test instance is wiped. Stop it first if it was running, then make test-start."
+
+# Free stateful eval checks: strict catalogues, oracle mutation tests and real-app fake-model controls.
+eval-workbench-check:
+	cd backend && uv run python evals/workbench_cli.py validate && uv run pytest -q tests/test_workbench.py
+
+# Full offline diagnostic suite; each run gets a new immutable output directory.
+eval-workbench:
+	cd backend && uv run python evals/workbench_cli.py run --mode reference --split all --jobs 4
