@@ -24,8 +24,6 @@ import { Composer } from "./Composer";
 import { SessionHeader } from "./SessionHeader";
 import { SessionChat } from "./SessionChat";
 
-const MAIL_AGENT = "mail-agent";
-
 export function NewChat() {
   const assistant = useAssistant();
   const lead = useLeadName();
@@ -156,11 +154,8 @@ export function AssistantDock() {
   const sessions = useSessions("");
   const waiting = useWaitingCount();
   const running = sessions.data?.running ?? 0;
-  // A chat waiting on the person, such as the first meeting, is what the pill opens.
-  const waitingChat = (sessions.data?.sessions ?? []).find((row) => row.status === "waiting" && row.id !== MAIL_AGENT);
-  // Answers the person hasn't seen; the pill opens the newest when nothing waits on them.
+  // Answers the person hasn't seen. Counted on the pill, never opened by it (2027-01-01).
   const fresh = useUnreadAnswers().data?.items ?? [];
-  const opens = waitingChat?.id ?? fresh[0]?.session;
   const dragging = useDragging();
   // The session page already is this conversation, and two live views of one chat would fight.
   // Sorting is one focused step, and the pill would sit on its "Sort my mail" button. On Messenger
@@ -174,8 +169,8 @@ export function AssistantDock() {
         <Panel key="panel" />
       ) : !pill ? null : (
         // Put away, the chat is a small pill in the corner again (2026-12-05: the bar under every page
-        // was too much). It opens the panel, at the chat that waits on the person if any.
-        <RiseButton key="pill" onClick={() => (opens ? assistant.openSession(opens) : assistant.setOpen(true))} onDragEnter={(event) => { if (canAsk(event)) assistant.openDraft(); }} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
+        // was too much). It opens the panel where the person left it, or on a new chat.
+        <RiseButton key="pill" onClick={() => assistant.setOpen(true)} onDragEnter={(event) => { if (canAsk(event)) assistant.openDraft(); }} data-testid="assistant-pill" className="assistant-pill ai-glow focus-ring fixed bottom-4 right-4 z-dock flex items-center gap-2 rounded-full px-4 py-2 text-md font-medium text-ink-primary shadow-overlay">
           <Icon name="chat" />
           {t("chat.pill", { agent: lead })}
           {fresh.length ? (

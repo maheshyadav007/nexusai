@@ -6,7 +6,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import appConfig from "@/app.config.json";
 import type { CreateSession } from "@/ui/client/contracts.generated";
 import { ApiRequestError, query } from "@/ui/client/api";
-import { clearChatDraft, getChatDraft, setChatDraft, leaveFirstMessage, useAttach, useCreateSession } from "@/ui/client/sessions";
+import { clearChatDraft, getChatDraft, isManagedSession, setChatDraft, leaveFirstMessage, useAttach, useCreateSession } from "@/ui/client/sessions";
 import { useToast } from "@/ui/primitives/Toast";
 import { MOST_ATTACHED, type Attached } from "@/ui/shell/things";
 import { t } from "@/ui/strings";
@@ -138,8 +138,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const saved = remembered();
     setWanted(saved.open);
-    setSession(saved.session);
     setRestored(true);
+    // Only the person's own chat comes back. The brief's or an agent's never opens by itself.
+    const id = saved.session;
+    if (!id) return;
+    void query("session.get", { id }).then(
+      (found) => { if (!isManagedSession(found.session)) setSession((current) => current ?? id); },
+      () => undefined,
+    );
   }, []);
   useEffect(() => {
     if (!restored) return;

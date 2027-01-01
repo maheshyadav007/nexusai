@@ -309,8 +309,7 @@ export function Ranked({ rows }: { rows: readonly { key: string; label: string; 
   );
 }
 
-/** A meter, not a limit: what the model was used for, today or this week. */
-export function LimitRow({ label, hint, value, save, saving }: { label: StringKey; hint: StringKey; value: number; save: (tokens: number, done?: { onSuccess: () => void }) => void; saving: boolean }) {
+function LimitRow({ label, hint, value, save, saving }: { label: StringKey; hint: StringKey; value: number; save: (tokens: number, done?: { onSuccess: () => void }) => void; saving: boolean }) {
   const [text, setText] = useState<string | null>(null);
   const limited = value > 0 || text !== null;
   return (
@@ -328,7 +327,8 @@ export function LimitRow({ label, hint, value, save, saving }: { label: StringKe
   );
 }
 
-function UsageSettings() {
+/** A meter, not a limit: what the model was used for, today or this week. */
+export function UsageSettings() {
   const [period, setPeriod] = useState<"today" | "week">("today");
   const usage = useUsage(period);
   const setCap = useSetCap();
