@@ -6,11 +6,13 @@ Posty hands work to; its answer is its report; the person can @ it; it leaves wi
 import json
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
-from nexusai.modules.agent import cards, installs, tools
+from nexusai.modules.agent import cards, installs, skills, tools
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import TextChunk, ToolCall
+from nexusai.modules.connectors import local
 from test_agent_work import wait
 from test_team import (
     TeamScript,
@@ -217,3 +219,45 @@ def test_the_built_in_plugins_list_their_server_skills_and_agents(client: TestCl
     # Its files can be read on its page.
     paths = client.post("/api/queries/plugins.files", json={"name": "browser"}).json()["paths"]
     assert "skills/browser-use/SKILL.md" in paths
+
+
+def test_a_plugins_skills_reach_its_own_agents_and_a_missing_one_is_said(
+    client: TestClient, script: TeamScript
+) -> None:
+    ctx = agent.current().ctx
+
+    def file(name: str, needs: str) -> str:
+        return f"---\nname: {name}\ndescription: Makes pages.\nskills: {needs}\n---\nDesign.\n"
+
+    found = installs.propose_files(
+        ctx,
+        {
+            ".claude-plugin/plugin.json": json.dumps({"name": "studio", "version": "1.0.0"}),
+            "agents/designer.md": file("designer", "theme"),
+            "agents/builder.md": file("builder", "theme, motion"),
+            "skills/theme/SKILL.md": "---\nname: theme\ndescription: Colours.\n---\nUse ink.\n",
+            "skills/empty/SKILL.md": "---\nname: empty\ndescription: Nothing.\n---\n",
+        },
+        "a folder",
+        "person",
+    )
+    done = installs.one_step(ctx, found)
+    assert any("motion" in line and "builder" in line for line in done.skipped)
+    assert any("no instructions" in line for line in done.skipped)
+    for who in ("studio:designer", "studio:builder"):
+        assert "Use ink." in skills.load(ctx, "s", who, "theme")
+    # Another agent still doesn't get it.
+    assert "No skill called theme" in skills.load(ctx, "s", "mail", "theme")
+
+
+def test_a_run_that_resized_the_browser_puts_it_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[Any] = []
+
+    class Held:
+        def call_tool(self, name: str, arguments: dict[str, Any]) -> None:
+            asked.append((name, arguments))
+
+    monkeypatch.setattr(local.servers, "running", lambda _: True)
+    monkeypatch.setattr(local.servers, "run", lambda _, work, seconds: work(Held()))
+    local.restore_browser()
+    assert asked == [("browser_resize", {"width": 1280, "height": 720})]

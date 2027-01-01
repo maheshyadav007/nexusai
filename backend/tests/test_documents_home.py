@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from nexusai.kernel.config import Config
+from nexusai.modules.documents import module as documents
 from nexusai.modules.mail.extract import extract_detail
 from nexusai.modules.semantic.module import chunks_of, place_of
 from test_agent_work import Script, app_config, client, script, wait  # noqa: F401
@@ -460,3 +461,21 @@ def test_each_file_gets_the_right_view(name: str, kind: str) -> None:
     from nexusai.modules.documents.module import reader_kind
 
     assert reader_kind(name, "ready") == kind
+
+
+def test_a_browser_profile_among_the_artifacts_isnt_listed(tmp_path: Path) -> None:
+    for name in (
+        "Report.md",
+        "run/profile/Local State",
+        "run/profile/Default/Preferences.json",
+        "run/Cache/page.html",
+        "run/UrlMalBin.store",
+        "run/f_000103",
+        "run/notes.txt",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    found = sorted(p.relative_to(tmp_path).as_posix() for p in documents._made_files(tmp_path))
+    assert found == ["Report.md", "run/notes.txt"]
+    # Nothing is deleted.
+    assert (tmp_path / "run/f_000103").exists()

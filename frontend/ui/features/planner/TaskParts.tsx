@@ -288,6 +288,7 @@ export function useNext(task: Task): string {
   const when = useWhen();
   if (!task.started || task.done_by !== "posty" || task.status === "done" || task.needs) return "";
   if (task.start_at) return t("task.starts.when", { when: when(task.start_at) });
+  if (task.handed) return t("task.next.waiting", { who: task.handed });
   const next = nextIs(task);
   const quiet = quietOnes(task);
   if (next && task.nudge_at) return t(next === "remind" ? "task.next.remind" : "task.next.tell", { when: when(task.nudge_at) });
