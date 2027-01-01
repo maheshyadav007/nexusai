@@ -613,3 +613,10 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
   .mail-reader { display: block; }
   .mail-back { display: none; }
 }
+
+/* Today's divider stands at the middle of the page, whatever the brief's length (2027-01-02).
+   The body is measured for it: 50cqh is half of what's on screen. */
+.page-body:has(.today-half) { container-type: size; }
+@media (min-width: 640px) {
+  .today-half { height: calc(50cqh - var(--space-7)); overflow-y: auto; flex: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
+}

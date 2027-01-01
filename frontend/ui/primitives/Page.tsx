@@ -49,7 +49,7 @@ export function Page({ children, wide = false, fill = false, workspace = false, 
 /** What scrolls on a page: everything under its header, so the scrollbar starts there too and not
  *  beside the page's name (2026-12-26). Its page is a `page-frame`. */
 export function PageBody({ children }: { children: ReactNode }) {
-  return <div data-page-body className="min-h-0 flex-1 overflow-y-auto">{children}</div>;
+  return <div data-page-body className="page-body min-h-0 flex-1 overflow-y-auto">{children}</div>;
 }
 
 /** A page's name, its views right after it, a few words on what's here (a count), and its actions, in
