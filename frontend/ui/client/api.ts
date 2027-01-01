@@ -20,7 +20,7 @@ import type { CancelCliSignIn, GetProviders, OpenCliTerminal, ProviderList, Sign
 import type { CancelTeamTask, CardList, GetTeamTask, ListCards, ListTeamTasks, NoteOnTeamTask, RenameAgent, ResetAgentName, RetryTeamTask, SetMascot, TeamTaskList, TeamTaskView } from "./contracts.generated";
 import type { FilesMade, ListFilesMade, SessionLines } from "./contracts.generated";
 import type { ContinueTeamTask, PauseTeamTask, ResumeTeamTask } from "./contracts.generated";
-import type { GetMessageSummary, GetMessenger, MessengerPage, RetrySend, SetMessenger, MessageSummary, FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom } from "./contracts.generated";
+import type { GetMessageSummary, GetMessenger, MessengerPage, RetrySend, SetMessenger, MessageSummary, FoundMessages, GetRoom, ListRoomSessions, ListRooms, MarkRoomRead, OpenRoomSession, RoomList, RoomSession, RoomSessionList, RoomView, SearchMessages, SetRoom, SendToRoom, ForwardMessage, EditMessage, DeleteMessage, MessageDone } from "./contracts.generated";
 import type { MarkFolderRead } from "./contracts.generated";
 import type { GetMailMe, GetNamedYou, MailMe, MePreview, NamedYouList, NotAboutMe, PreviewMe, PreviewRule, RuleMatches, RulePreview } from "./contracts.generated";
 import type { CategoryRulePreview, ListMixedFolders, MixedFolders, PreviewCategoryRule, SplitFolders } from "./contracts.generated";
@@ -437,6 +437,10 @@ interface Commands {
   "team.continue": [ContinueTeamTask, TeamTaskView];
   "messages.read": [MarkRoomRead, RoomView];
   "messages.room.set": [SetRoom, RoomView];
+  "messages.send": [SendToRoom, MessageDone];
+  "messages.forward": [ForwardMessage, MessageDone];
+  "messages.edit": [EditMessage, MessageDone];
+  "messages.delete": [DeleteMessage, MessageDone];
   "messages.messenger.set": [SetMessenger, MessengerPage];
   "messages.outbox.retry": [RetrySend, MessengerPage];
   "messages.roomSession": [OpenRoomSession, RoomSession];
