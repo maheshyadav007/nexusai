@@ -78,6 +78,62 @@ How far to trust it (read in the code, not tried on the real messenger):
 
 **Announcement channel the person can't post in:** nothing can be sent, so its menu has one item, "Posty reads it", on by default. Off keeps it out of the brief.
 
+## Replies and forwarding (to-dos 97 and 100)
+
+Asked by the person on 2027-01-02: a reply to Posty's reply starts Posty without a tag, and Posty ignores it when it wasn't meant for Posty (an FYI to someone else). That judgement is in Posty's playbook, not in code. The rest of this section is Claude's proposal.
+
+### Today (read in the code, not run)
+
+- A reply coming in is stored (`chat_messages.reply_to`) and shown as a quote. What it replies to starts nothing.
+- A send can carry `reply_to` (`matrix.send`), but Posty is shown numbers ("#42"), not the id it needs, so its answers aren't replies.
+- The chat's message menu has Copy and "Ask Posty about this". What the person types goes to Posty, never into the chat. There is no forward.
+- Matrix marks thread messages as replies for older apps (`is_falling_back`). The reader doesn't check, so each would look like a reply.
+- A send carries only the words and the reply link, not `m.mentions`, so an @name Posty writes may notify nobody.
+- **The Knox bridge is one-way** (`KNOX_MATRIX_BRIDGE.md`): nothing sent from Loom reaches Knox until Knox has a send API. Replies written in Knox do come in, as Matrix replies.
+
+### When a reply starts Posty
+
+| What happens | Starts Posty | Setting |
+|---|---|---|
+| You reply to a message Posty sent for you | Yes. It may stay silent | When you tag Posty |
+| The same, with @posty | Yes, and it answers | When you tag Posty |
+| The same, tagging a colleague | Yes. Usually silent | When you tag Posty |
+| You reply to an older Posty message | Yes. Only the reply's age counts | When you tag Posty |
+| You reply to your own or someone else's words, no @posty | No | |
+| Someone replies to a message of yours, typed or sent by Posty | Yes | When someone tags you (DMs: When someone messages you) |
+| The same reply also tags you | Once, not twice | |
+| Someone replies to somebody else | No | |
+
+- "A message Posty sent" is known from the outbox (`chat_outbox`, `echoes.py`), not from its words. Posty's own message coming back never starts anything.
+- Counting replies to anything you wrote, not only Posty's messages, is a choice made here: it is what a reply means in every messenger.
+- Off still means off, and another Posty's "Via" message is never answered on Auto.
+
+**While Posty is busy.** A new reply waits, and the next run gets everything together. If a card is waiting for your answer and you reply again, the card is withdrawn unsent, and the next run, which is told what the draft said, offers a new one or stays silent. A reply edited before the run is read as it now is; a deleted one starts nothing.
+
+### What the app gives Posty
+
+The reply, the message it answers (and who wrote each), who is tagged, the lines around them and what came since, and a tool `stay_silent` that ends the run. A silent run leaves no message, card, notification or unread mark. Posty's read mark still moves, and the run is in the session's history.
+
+### How Posty answers
+
+The app makes the answer a reply to the message that started the run (the newest, if several), so the model fills in no id. It stays in the thread, lists that person in `m.mentions`, and goes as a plain message if the original was deleted.
+
+### Playbook wording (draft; not applied until the evals are done)
+
+> **Replies in a chat.** You were started by a reply. Read it, the message it answers and the lines after.
+> It is for you if it asks you for something, corrects you, or answers something you asked. It is for {person} if someone else expects an answer from them.
+> It is not for you if it is meant for someone else (an FYI, a colleague tagged with nothing asked of you), or only thanks or agrees. Then call `stay_silent` and do nothing else.
+> If {person} wrote @posty, it is for you. When unsure, stay silent: they can tag you.
+
+### Reply and forward for the person
+
+- Right-click a message: **Reply**, **Forward**, Copy, Ask Posty about this.
+- **Reply:** "Replying to Neha Rao" appears above the box, and the box reads "Message sync-platform-dev". Enter sends into the chat as you, with no approval card, since they are your own words. Esc or × goes back to asking Posty. It lasts for one message.
+- **Forward:** pick a chat, add a line if you like, Forward. Matrix has no forwarding, so a copy is sent that starts "Forwarded from Neha Rao" and carries `io.nexusai.forwarded_from`, which Loom reads. Files go along. Forwarding into a mail is for later.
+- Both are missing where you can't post or the messenger can't send (Knox today).
+
+**Done when** (fake server): each row of the table starts what it says; an FYI reply leaves no trace in the chat; Posty's answer and the person's reply show as replies in another Matrix app; a thread message isn't taken as a reply. How often Posty judges right needs the real model, so ask first.
+
 ## Read marks
 
 Two readers, two marks per chat: **read by me** and **read by Posty**.

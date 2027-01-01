@@ -1612,7 +1612,7 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 97. Messenger: Posty answers as a reply, and a reply to it wakes Posty without a tag (asked 2026-12-29)
 
-**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles when Posty wakes: every DM message where DMs are switched on, mentions in groups. It doesn't settle replies without a tag.
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md), "Replies and forwarding". It is newer than what follows: Posty's playbook judges whether a reply is meant for it.
 
 **What:** in a room, Posty's answer is posted as a reply to the message that asked. When the person replies to that answer, Posty carries on without "@posty". It stays silent when the reply is meant for others, such as "somebody check this answer".
 **Why:** the person's words: "if i again reply to it without tag then we can allow posty trigger to work", but "posty should be so intelligent that it should not reply based on the context". They called it tricky.
@@ -2010,6 +2010,8 @@ Not fixed. Under Confirm mode the choice is saved and never used; a chat that re
 **Done when:** on the fake server, deleting a message the person wrote in the messenger, one Posty sent, and one from someone else each shows as deleted, live and after a restart. If the bridge never sends it, that's written down for whoever looks after the bridge.
 
 ## 100. HIGH PRIORITY: reply and forward in the Messenger chat (asked 2026-12-29, for later)
+
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md), "Replies and forwarding". It proposes answers to the open questions below.
 
 **What:** reply to a message and forward a message from a room's chat in Messenger.
 **Why:** the person's words: "we need to have reply, forward types of messages in messenger chat".
