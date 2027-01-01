@@ -2,6 +2,10 @@
 
 How NexusAI's agents are checked on the real model, what each run costs, and what the runs found. See [the agent harness plan](AGENT_HARNESS_PLAN.md), section 8, for the design.
 
+## Stateful cross-source work
+
+[Workbench](WORKBENCH.md) adds an isolated, versioned email/messenger evaluation runner with state and approval oracles, persistent worlds, memory ablations, long-context checks, failure analysis and local score/coverage charts. Run `make eval-workbench-check` for free contracts and `make eval-workbench` for scripted reference validation. Live commands require the explicit test sign-in and chosen model; scripted scores never count as model performance. The older suites below remain separate diagnostics.
+
 ## Rules
 
 - **Nothing runs on the real model without the person's go-ahead.** Every eval spends their ChatGPT allowance.

@@ -125,6 +125,8 @@ async function prepareResources(resources) {
   const wheel = (await fsp.readdir(wheels)).find((file) => file.endsWith('.whl'));
   if (!wheel) throw new Error('Backend wheel was not produced.');
   await run(uv, ['pip', 'install', '--python', python, '--target', site, '--no-deps', path.join(wheels, wheel)]);
+  // The evals are for development: none of them may ride in the installer.
+  await run(python, ['-I', '-c', 'import importlib.util as u; found = [n for n in ("evals", "workbench", "nexusai.evals") if u.find_spec(n)]; assert not found, f"Evals in the app: {found}"']);
   console.log(`Removed ${await lib.trimPython(pythonRoot)} unused Python files (tests, Tcl/Tk, IDLE).`);
   await run(python, ['-I', '-c', 'import sqlcipher3, pypff, pypdfium2, cryptography, onnxruntime, tokenizers; from zoneinfo import ZoneInfo, reset_tzpath; reset_tzpath([]); [ZoneInfo(z) for z in ("UTC", "Asia/Kolkata", "America/New_York")]; from nexusai.kernel.config import load_config; from nexusai.api.desktop import DesktopControl; c=sqlcipher3.connect(":memory:"); c.execute("PRAGMA key=\'smoke\'"); assert c.execute("PRAGMA cipher_version").fetchone(); load_config(); print("Bundled native dependencies and backend imports OK")']);
   await fsp.mkdir(path.join(resources, 'node'), { recursive: true });
