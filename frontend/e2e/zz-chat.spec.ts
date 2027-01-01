@@ -354,10 +354,10 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
 });
 
 test("an agent's chat never comes back by itself: a new chat does", async ({ page }) => {
-  await page.goto("/today");
-  await page.evaluate(() => localStorage.setItem("nexusai.assistant", JSON.stringify({ open: true, session: "mail-agent" })));
+  // Saved before the app starts, as a left-open chat is.
+  await page.addInitScript(() => localStorage.setItem("nexusai.assistant", JSON.stringify({ open: true, session: "mail-agent" })));
   const looked = page.waitForResponse("**/api/queries/session.get");
-  await page.reload();
+  await page.goto("/today");
   await looked;
   await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toContainText("New chat");
 });
