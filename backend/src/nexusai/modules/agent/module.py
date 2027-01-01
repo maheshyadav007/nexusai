@@ -343,6 +343,7 @@ from nexusai.modules.mail import accounts, pst_search, pst_upload
 from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
+from nexusai.modules.models.module import makes_pictures
 from nexusai.modules.planner import outgoing
 from nexusai.modules.planner import work as planner_work
 from nexusai.modules.semantic import module as semantic
@@ -357,6 +358,7 @@ agent_module = Module(
         guard.MIGRATION,
         gateway.MIGRATION,
         gateway.GENERATION_MIGRATION,
+        gateway.AGENT_CAP_MIGRATION,
         gateway.RUN_LIMIT_MIGRATION,
         gateway.RUN_LIMIT_SINCE_MIGRATION,
         policy.MIGRATION,
@@ -1552,7 +1554,14 @@ def get_usage(query: GetUsage, ctx: Context) -> UsageView:
 
 @agent_module.command("usage.setCap")
 def set_daily_cap(command: SetDailyCap, ctx: Context) -> UsageView:
-    gateway.set_cap(ctx.bus.db, command.daily_cap)
+    if command.per_agent:
+        daily = ctx.config.agent.daily_token_cap
+        gateway.set_agent_cap(ctx.bus.db, command.daily_cap, gateway.daily_cap(ctx.bus.db, daily))
+    else:
+        gateway.set_cap(ctx.bus.db, command.daily_cap)
+    # Work waiting at the old limit carries on now.
+    if _triggers:
+        _triggers.model_changed()
     return gateway.usage_view(ctx)
 
 
@@ -3243,6 +3252,7 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
                 own_default=entry.default is not None,
             )
             for entry in policy.TOOL_ENTRIES
+            if entry.name != "make_picture" or makes_pictures(ctx)
         ],
         sections=[ToolSection(name=name, note=note) for name, note in policy.SECTIONS],
     )

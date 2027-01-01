@@ -7,6 +7,25 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Added**
 - Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
 
+**Fixed**
+- "A chat finished" no longer pops up each time a run is held for a limit or an unreachable model. You get one note saying why work is waiting, and a chat you typed in that fails tells you too.
+- A server error is tried again after 5, 15 and 45 seconds, so a short outage passes by itself.
+- The hidden limit of 10 million tokens a day for each agent is off. It's now beside the daily limit in Back office › Usage.
+- Opening the chat no longer brings up the brief's or an agent's chat by itself.
+- Changing a mail account starts with your username and servers filled in, so an expired password is all you type.
+- Documents opens quickly and leaves out browser and temporary files. Nothing on your disk is deleted.
+- Typing stays quick in long chats.
+- "Remind me" makes a reminder, also when Posty takes the request for a bigger task.
+- Posty no longer asks to keep one of the app's own notes as something you said. Names like project-falcon-phase-2-rollout can be remembered; before, they were taken for a secret key.
+- A to-do that only mentions someone, such as "review it with Priya", no longer grows a message to them.
+- When everyone has answered and a step is still open, the task tells you. Before, it waited without a word.
+- A task that waits for an agent shows who it's waiting for, and Posty isn't woken for nothing.
+- A change to finished work carries on in the same chat, with the new work as a step.
+- A plugin's agents can use that plugin's skills, and setup says which skill an agent can't load.
+- A picture you gave goes along to the agent that gets the work.
+- The browser goes back to its usual size after a run that changed it.
+- Small things: a room is shown by name, not as [room 1 #1]; Posty no longer says a draft has a new subject when it can't set one; a tool that did nothing isn't saved as a step of a skill.
+
 ## 2026-12-29
 
 **Fixed**

@@ -216,6 +216,10 @@ ProviderResolver = Callable[[Context], tuple[ModelProvider, str]]
 # Tests swap this for a fake, so no test can reach a real model.
 resolve_provider: ProviderResolver = active_provider
 # Set only by evals, to run every call at one reasoning effort. The app leaves it to the model.
+AGENT_CAP_MIGRATION = Migration(
+    "agent_gateway_cap_001", "ALTER TABLE model_limits ADD COLUMN agent_cap INTEGER;"
+)
+
 EFFORT_OVERRIDE: str | None = None
 
 
@@ -226,6 +230,22 @@ def _today() -> str:
 def daily_cap(db: Database, default: int) -> int:
     rows = db.fetch_all("SELECT daily_cap FROM model_limits")
     return int(rows[0]["daily_cap"]) if rows else default
+
+
+def agent_cap(db: Database, default: int) -> int:
+    """What each agent's background work may use in a day; 0 is no limit."""
+    rows = db.fetch_all("SELECT agent_cap FROM model_limits")
+    return int(rows[0]["agent_cap"]) if rows and rows[0]["agent_cap"] is not None else default
+
+
+def set_agent_cap(db: Database, cap: int, daily: int) -> None:
+    """`daily` fills a row that isn't there yet, so the limit for everyone stays as it was."""
+    with db.transaction() as tx:
+        tx.execute(
+            "INSERT INTO model_limits (id, daily_cap, agent_cap) VALUES (1, ?, ?)"
+            " ON CONFLICT (id) DO UPDATE SET agent_cap = excluded.agent_cap",
+            (daily, cap),
+        )
 
 
 def used_today(db: Database) -> int:
@@ -382,7 +402,7 @@ def _within_limits(
                 raise ModelUnavailable(str(error)) from error
             if attempt == config.rate_limit_retries:
                 raise
-            time.sleep(config.server_error_wait_seconds * 2**attempt)
+            time.sleep(config.server_error_wait_seconds * 3**attempt)
 
 
 def route(ctx: Context, model: str | None) -> tuple[ModelProvider, str]:
@@ -425,10 +445,10 @@ def stream_model(
     cap = daily_cap(db, ctx.config.agent.daily_token_cap)
     if cap and used_today(db) >= cap:
         raise DailyCapReached(
-            "Today's model limit is used up. Raise it in Settings, or wait until tomorrow."
+            "Today's model limit is used up. Raise it in Back office › Usage, or wait until tomorrow."
         )
     # Off by default, and then it costs nothing: no lookups on every call.
-    if session and ctx.config.team.agent_tokens_per_day:
+    if session and agent_cap(db, ctx.config.team.agent_tokens_per_day):
         from nexusai.modules.agent import monitor
 
         try:
@@ -718,6 +738,7 @@ def usage_view(ctx: Context, period: str = "today") -> UsageView:
         today=agents,
         total_today=used,
         daily_cap=cap,
+        agent_cap=agent_cap(db, ctx.config.team.agent_tokens_per_day),
         near_cap=bool(cap and used >= cap * NEAR_CAP_SHARE),
         period="week" if period == "week" else "today",
         total=sum(row.input_tokens + row.output_tokens for row in agents),

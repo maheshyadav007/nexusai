@@ -3,7 +3,7 @@
 import { copyText } from "@/ui/client/browser";
 import { desktopApi } from "@/ui/client/desktop";
 import { useRouter } from "next/navigation";
-import { createContext, use, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, memo, use, useState, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Icon } from "@/ui/icons";
@@ -119,6 +119,15 @@ const COMPONENTS: Components = {
   },
 };
 
+// Parsing is the slow part of a long chat, so the same words are parsed once.
+const Parsed = memo(function Parsed({ text }: { text: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
+      {tightCitations(text)}
+    </ReactMarkdown>
+  );
+});
+
 /** The model's words. Raw HTML in them is shown as text, never run. */
 /** `size` "lead" sets it as an opening line: larger, for one sentence that matters most. */
 const SIZES = { body: "text-md", lead: "text-lg" } as const;
@@ -126,9 +135,7 @@ export function Markdown({ text, sources = [], size = "body" }: { text: string; 
   return (
     <CitedSources value={sources}>
       <div className={`break-words text-ink-primary ${SIZES[size]}`}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={COMPONENTS} urlTransform={chatUrl}>
-          {tightCitations(text)}
-        </ReactMarkdown>
+        <Parsed text={text} />
       </div>
     </CitedSources>
   );

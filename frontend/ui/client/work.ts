@@ -312,7 +312,7 @@ export const useSetContext = () => useCommand(["session-context"], (input: { id:
 
 export const useToolCatalog = () => useReady(["permissions", "catalog"], () => query("tools.catalog", {}));
 export const useUsage = (period: "today" | "week" = "today") => useReady(["usage", period], () => query("usage.get", { period }));
-export const useSetCap = () => useCommand(["usage"], (daily_cap: number) => command("usage.setCap", { daily_cap }));
+export const useSetCap = () => useCommand(["usage"], (limit: { daily_cap: number; per_agent?: boolean }) => command("usage.setCap", limit));
 export const useQuietHours = () => useReady(["quiet"], () => query("quietHours.get", {}));
 export const useSaveQuietHours = () => useCommand(["quiet"], (input: QuietHours) => command("quietHours.save", input));
 export const useSendChecks = () => useReady(["send-checks"], () => query("sendChecks.get", {}));

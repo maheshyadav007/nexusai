@@ -84,6 +84,7 @@ from nexusai.modules.documents.module import save_upload
 from nexusai.modules.mail import accounts, outgoing, quotes, readers, store
 from nexusai.modules.mail.extract import extract_safely, looks_like_text
 from nexusai.modules.mail.module import run_search
+from nexusai.modules.models import module as models
 from nexusai.modules.planner import module as planner
 
 log = structlog.get_logger()
@@ -2143,6 +2144,11 @@ def build_tools(
     setting_up: bool = False,
 ) -> list[StructuredTool]:
     """With `setting_up`, propose_task sets up a whole task with the person (Posty's own chats)."""
+    # Not offered at all where no model here can make one, so nothing changes for those people.
+    if not models.makes_pictures(ctx):
+        withheld |= {"make_picture"}
+        if allowed is not None:
+            allowed -= {"make_picture"}
     RUN_CONTROLS[session] = control
     # A new run counts its repeats from nothing; turn ids alone can repeat after a restart.
     _SEEN.pop(session, None)
@@ -3732,10 +3738,10 @@ def build_tools(
         forget: bool = False,
         topic: MemoryTopic = "",
     ) -> str:
-        from nexusai.modules.agent import memory_rows
+        from nexusai.modules.agent import finish, memory_rows
         from nexusai.modules.mail import accounts
 
-        if not text.strip():
+        if not text.strip() or finish.echoes(text):
             return "Nothing saved."
         stop = _past_limit("write_memory")
         if stop:
@@ -4046,7 +4052,10 @@ def build_tools(
             )
         )
         drafts.remember(ctx, thread_id, body)
-        return f"Saved as a draft. Nothing was sent. The person reviews it in Drafts.{note}"
+        return (
+            "Saved as a draft under the conversation's own subject, which you can't change."
+            f" Nothing was sent. The person reviews it in Drafts.{note}"
+        )
 
     def draft_forward(thread_id: int, to: list[str], tool_call_id: str, note: str = "") -> str:
         rows = ctx.bus.db.fetch_all(

@@ -134,7 +134,7 @@ rate_limit_retries = 3
 rate_limit_wait_seconds = 10
 rate_limit_longest_wait = 60
 # A server that fails (HTTP 5xx) is tried again as many times, after this long, then twice as long.
-server_error_wait_seconds = 2
+server_error_wait_seconds = 5
 max_recent_thread_messages = 10
 max_thread_chars = 20000
 # Everything put beside one message, together. The longest are cut, and say how to read on.
@@ -175,7 +175,7 @@ max_attempts = 2
 sends_per_hour = 10
 # Background tokens one agent may use in a day; past it its background work waits for tomorrow and
 # the person's own messages still go. With the app's daily cap, the only limits on agent work.
-agent_tokens_per_day = 10000000
+agent_tokens_per_day = 0
 # An hour this many times an agent's usual hour, and at least this many tokens, raises an alert.
 spike_factor = 3
 spike_min_tokens = 50000

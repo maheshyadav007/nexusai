@@ -9,6 +9,7 @@ import shutil
 import sqlite3
 import threading
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -141,6 +142,20 @@ HTML_TYPES = {".html", ".htm"}
 DOCUMENT_TYPES = {
     ".doc", ".docx", ".docm", ".odt", ".rtf", ".hwp", ".hwpx", ".ppt", ".pptx", ".pptm", ".odp", ".eml", ".msg", ".ipynb",
 }  # fmt: skip
+# What a person opens. Anything else a program left among the artifacts isn't a document.
+OPENED_TYPES = {
+    *INLINE_TYPES, *TABLE_TYPES, *MARKDOWN_TYPES, *HTML_TYPES, *DOCUMENT_TYPES,
+    ".txt", ".json", ".xml", ".yaml", ".yml", ".toml", ".tex", ".mmd", ".ics", ".vcf",
+    ".py", ".js", ".ts", ".tsx", ".sh", ".sql", ".css",
+    ".svg", ".tif", ".tiff", ".heic", ".zip", ".mp3", ".mp4", ".wav",
+}  # fmt: skip
+# Folders of caches, packages and temporary files, by name.
+PROGRAM_FOLDERS = {
+    "cache", "caches", "code cache", "gpucache", "shadercache", "node_modules", "__pycache__",
+    "site-packages", "venv", "tmp", "temp",
+}  # fmt: skip
+# A file that marks its folder as a browser's profile (Chrome and Edge, then Firefox).
+PROFILE_MARKS = ("Local State", "Preferences", "prefs.js")
 _home_changed = threading.Event()
 
 
@@ -204,10 +219,14 @@ def _email_count(ctx: Context) -> int:
     return int(rows[0]["n"])
 
 
-def _uploads(ctx: Context) -> list[DocumentRow]:
+def _uploads(ctx: Context, only: int | None = None) -> list[DocumentRow]:
     meta = _meta(ctx)
     documents = []
-    for row in ctx.bus.db.fetch_all("SELECT * FROM documents ORDER BY added DESC"):
+    for row in ctx.bus.db.fetch_all(
+        "SELECT id, name, content_type, size, added, status, status_reason FROM documents"
+        " WHERE ?1 IS NULL OR id = ?1 ORDER BY added DESC",
+        (only,),
+    ):
         key = f"u:{row['id']}"
         folder, tags = meta.get(key, (None, []))
         documents.append(
@@ -227,10 +246,14 @@ def _uploads(ctx: Context) -> list[DocumentRow]:
     return documents
 
 
-def _home_rows(ctx: Context) -> list[DocumentRow]:
+def _home_rows(ctx: Context, only: int | None = None) -> list[DocumentRow]:
     meta = _meta(ctx)
     documents = []
-    for row in ctx.bus.db.fetch_all("SELECT * FROM home_files ORDER BY modified DESC"):
+    for row in ctx.bus.db.fetch_all(
+        "SELECT id, name, size, added, status, status_reason FROM home_files"
+        " WHERE ?1 IS NULL OR id = ?1 ORDER BY modified DESC",
+        (only,),
+    ):
         key = f"h:{row['id']}"
         folder, tags = meta.get(key, (None, []))
         documents.append(
@@ -622,10 +645,10 @@ def extract_opened(event: AppEvent, ctx: Context) -> None:
 
 
 def _find(ctx: Context, key: str) -> DocumentRow:
-    if key.startswith("u:"):
-        found = [d for d in _uploads(ctx) if d.key == key]
-    elif key.startswith("h:"):
-        found = [d for d in _home_rows(ctx) if d.key == key]
+    if key.startswith(("u:", "h:")):
+        number = key[2:]
+        rows = _uploads if key.startswith("u:") else _home_rows
+        found = rows(ctx, int(number)) if number.isdigit() else []
     else:
         parts = key.split(":")
         if len(parts) != 3:
@@ -866,19 +889,43 @@ def _read_pending(ctx: Context) -> bool:
     return True
 
 
+def _program_folder(folder: Path) -> bool:
+    """A browser profile, a cache or installed packages: a program's own, whatever is in it."""
+    return folder.name.lower() in PROGRAM_FOLDERS or any(
+        (folder / mark).is_file() for mark in PROFILE_MARKS
+    )
+
+
+def _made_files(root: Path) -> Iterator[Path]:
+    """The files in Home's artifacts that are documents. The rest stays on disk, unlisted."""
+    for where, folders, files in os.walk(root):
+        here = Path(where)
+        folders[:] = [
+            name
+            for name in folders
+            if not name.startswith(".") and not _program_folder(here / name)
+        ]
+        for name in files:
+            path = here / name
+            if name.startswith((".", "~$")) or path.suffix.lower() not in OPENED_TYPES:
+                continue
+            if path.is_file() and not path.is_symlink():
+                yield path
+
+
 def _scan_home_files(ctx: Context) -> None:
     """Keeps up with artifacts, however they got there: an agent, or the person's own editor."""
     root = ctx.config.home / INDEXED_FOLDER
     seen: dict[str, Path] = {}
-    if root.is_dir():
-        for path in root.rglob("*"):
-            if path.is_file() and not path.is_symlink() and not path.name.startswith("."):
-                relative = path.relative_to(ctx.config.home).as_posix()
-                # Linux allows names that aren't valid text, and the database can't hold those.
-                if not _has_bad_text(relative):
-                    seen[relative] = path
+    for path in _made_files(root):
+        relative = path.relative_to(ctx.config.home).as_posix()
+        # Linux allows names that aren't valid text, and the database can't hold those.
+        if not _has_bad_text(relative):
+            seen[relative] = path
     db = ctx.bus.db
-    known = {row["path"]: row for row in db.fetch_all("SELECT * FROM home_files")}
+    known = {
+        row["path"]: row for row in db.fetch_all("SELECT id, path, size, modified FROM home_files")
+    }
     changed = False
     with db.transaction() as tx:
         for relative, path in seen.items():
@@ -1278,6 +1325,7 @@ def list_home_folder(query: ListHomeFolder, ctx: Context) -> HomeFolder:
                 for path in target.iterdir()
                 if not path.name.startswith(".")
                 and not path.is_symlink()
+                and not (path.is_dir() and _program_folder(path))
                 and (target != home / "scratch" or path.is_file() or _has_files(path))
             ),
             key=lambda path: (not path.is_dir(), path.name.lower()),
