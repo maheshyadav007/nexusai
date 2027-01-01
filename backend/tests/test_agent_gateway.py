@@ -62,6 +62,7 @@ def ctx(config: Config) -> Iterator[Context]:
             guard.MIGRATION,
             gateway.MIGRATION,
             gateway.GENERATION_MIGRATION,
+            gateway.AGENT_CAP_MIGRATION,
             gateway.RUN_LIMIT_MIGRATION,
             gateway.RUN_LIMIT_SINCE_MIGRATION,
             gateway.RUN_RECORD_MIGRATION,
@@ -681,7 +682,7 @@ def test_a_server_that_fails_is_tried_again_a_few_times(
         with pytest.raises(ModelServerError):
             list(said)
     assert len(fake.requests) == calls
-    assert waits == [2, 4, 8][: calls - 1]
+    assert waits == [5, 15, 45][: calls - 1]
 
 
 @pytest.mark.parametrize(("status", "again"), [(500, True), (502, True), (400, False)])
