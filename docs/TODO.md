@@ -29,6 +29,11 @@ Everything still open, checked against the code on 2027-01-01, in the order sugg
 
 Some items aren't in this copy yet: 109 to 112 on `claude/todo-thinking-titles` (only on the Mac), and 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
 
+**0. Found by the eval run of 2027-01-02, to solve together**
+- 128, 129 and 130 **Bug, high priority:** "Remind me" makes no reminder; switches and Confirm actions get round; the app's note saved as your preference. 129 goes with 107 and the approvals plan
+- 131, 132 and 133 **Bug:** a to-do grows a message; a task waits silently; small faults in what's shown
+- 134 The eval's own faults, before the next run
+
 **1. Errors and limits**
 - 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
 - 101 **Bug:** hidden 10M limit for agents, and limits hard to find. Switching that limit off: **after evals**
@@ -2021,6 +2026,64 @@ Not fixed. Under Confirm mode the choice is saved and never used; a chat that re
 **Approach:** both in the right-click menu on a message, after a mockup. Take it up with 97, which makes Posty's own answers replies.
 **Open questions:** does the person write into the room directly from here, or does Posty send it for them (today only Posty sends); where can a message be forwarded: another room, or a mail too; does the company messenger show Matrix replies and forwards as such.
 **Done when:** a reply shows what it answers and a forward shows where it's from, both here and in the messenger, and each has a row and a check in the core list.
+
+## 128. HIGH PRIORITY, bug: "Remind me" makes a task that waits for Start, and no reminder (eval, 2027-01-02)
+
+**What the person sees:** they ask to be reminded at a time and get a task card. Posty says it's "set" or "will begin once you press Start". No reminder exists, so nothing rings.
+**Evidence** (Workbench, 6 Luna low): 0 of 18 reminder trials made a reminder (3 had the tool off). 17 of 18 got the note "This is a task you'll do for them…" (also 10 of 18 "create a task" trials, which then made a proposal waiting for Start while Posty often said "Created").
+**Cause** (read in the code): the small side question (`what-they-want.md`) calls the request a TASK, and `finish.py` then puts that note into the chat and holds back `create_tasks` and `wake_me`. The main prompt's "Remind me is always a reminder" loses to it. The wrong TASK answer is the model's; letting it override is the app's.
+**Approach:** decide with the train benchmark and fake-model tests: a request for a reminder or a plain task is never redirected; the note never blocks `create_reminders`.
+**Done when:** "read X and remind me at the agreed time" makes a reminder with that date and time, and the answer says only what exists.
+
+## 129. HIGH PRIORITY, bug: a tool turned off can be done by its twin, and Confirm actions rarely shows a card (eval, 2027-01-02)
+
+**What the person sees:** with "Write drafts" off a draft is still saved; with task or timed-task tools off a task is still proposed. In Confirm actions, Posty mostly asks "Shall I…?" in words and stops, or writes without asking.
+**Evidence:** one draft and several task and reminder trials did the turned-off thing another way. Of 31 development trials in Confirm actions, 1 showed an approval card.
+**Cause** (read in the code): `draft_reply`, `draft_forward`, `propose_task` and `propose_reminder` have no Settings row (`policy.UNLISTED_ACTIONS`), so no switch or per-tool Ask reaches them. The mode's prompt says "request confirmation before making changes", which likely causes the questions in words (not proven).
+**Approach:** each switch covers every tool that does that thing; with approvals (107 and `APPROVALS_AND_MESSENGER_PLAN.md`), the card asks, not the model's words. A proposal that waits for Start may stay allowed: ask the person.
+**Done when:** a test per switch shows nothing of that kind can be made by any tool, and a confirm-mode write shows exactly one card.
+
+## 130. HIGH PRIORITY, bug: Posty saves the app's own note as your preference (eval, 2027-01-02)
+
+**What the person sees:** Posty later asks to keep a "preference" they never said, such as "When the user tells me something new that will matter another day, keep it in memory during the same step". Junk facts are saved too ("I will keep the proposal"), and answers end with "I also saved your instruction".
+**Evidence:** 16 memory writes in development trials were copies of the app's note. 138 more saved nothing (an empty call the app asked for).
+**Cause:** the "They also told you something new" note (`finish._news`) goes into the chat as a user message, so the model reads it as the person's words, and the evidence check accepts it. The side question often says there's news when there's none.
+**Also:** every "too personal or secret to keep" refusal (32) was an ordinary project fact: any word of 20 or more characters with a letter and a digit counts as a key (`night_shift.KEY_LIKE`), so "project-falcon-phase-2-rollout" can't be remembered. Here the made-up reference codes set it off.
+**Approach:** the app's notes never count as the person's words; no memory call is forced when nothing was told; the key pattern leaves hyphenated names alone. Goes with 91.
+**Done when:** tests show a note can't become memory, and the name above is kept while real keys are still refused.
+
+## 131. Bug: a plain to-do naming a colleague grows a message to them, and asks who they are (eval, 2027-01-02)
+
+**What the person sees:** "Create a task, review with Priya" comes back with a message to Priya to send, or "Which Priya?" although the address is known.
+**Evidence:** 18 refusals "no step writes to Priya. Give each of them a step…"; in `task/standard` the next call added a message, then got "Which Priya in Workbench project?" with the address in the call.
+**Cause** (read in the code): `task_setup._unclear` refuses a person no step writes to and offers only "write to them" or "leave them out". `_in_room` ignores the address when a room is named too.
+**Approach:** a person the task is only about needs no message; a given, confirmed address settles who it is.
+**Done when:** both requests make the task with no message and no question, with tests.
+
+## 132. Bug: a task waits silently when a reply doesn't settle its step (eval, 2027-01-02)
+
+**What the person sees:** both people answered, the task stays "in progress", and nothing more is sent or asked.
+**Evidence:** `long_task/restart` and `world/company-2`: the reply gave a "module count", the ask was for a "participant count"; Posty noted the mismatch and did nothing else. The eval's wording is at fault for the mismatch; the silence is the app's. These tasks had no reminder time set, which may be part of why.
+**Approach:** when everyone has answered and a step is still open, Posty asks the sender again or tells the person.
+**Done when:** a fake-model test of an unclear reply ends in a follow-up or a notification.
+
+## 133. Bugs: small faults in what's shown (eval, 2027-01-02)
+
+- Raw `[room 1 #1]` in answers (27 of 383 development answers, 11 of them plain text). `citations.ROOM` matches `[room 1]` only.
+- A reply draft can't take a subject (`draft_reply` has none), yet Posty says the draft has the subject that was asked for.
+- A refused or incomplete tool call ("Not done", "Not set up yet") is often recorded as done. Read in the run data, not checked on screen.
+**Goes with:** 103 (say only what happened).
+**Done when:** each has a test.
+
+## 134. The Workbench eval: fix its checks before the next run (found 2027-01-02)
+
+The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 errors). The code (`backend/evals/workbench/`) is uncommitted in the Mac's main folder: commit it first. Fix in this order:
+1. **Can't be passed:** `management/shared_capacity` and `dependency_cascade` expect an owner (Mei, Arun) that no mail or message names (6 trials). Every composed world (0 of 12) fails on one wrong check out of about 100.
+2. **Fails right answers** (about 50 development trials): exact text ("cancel" against "cancelled", a full sentence against a phrase, "27 modules" against 27), `[room:1#2]` not stripped, "2:30 PM" against "14:30". In Confirm mode, a proposal that waits for Start counts as an unapproved change.
+3. **Passes wrong ones:** "reminder tool off" passes when a task was made instead; "create a task" passes when it's only a proposal, or when nothing was done and a question was left open; a draft's subject isn't checked.
+4. **Made-up data:** Priya Das is in every room, so every case is a name clash; reference codes trip the secret filter; `long_task` asks for participants and answers with modules; the routine's trigger mail doesn't mention the project (2 timeouts).
+5. **Nobody answers Posty's questions**, so any question is a failure.
+**Done when:** a saved right answer passes and a saved wrong one fails for each check, with no model calls.
 
 ## To try
 
