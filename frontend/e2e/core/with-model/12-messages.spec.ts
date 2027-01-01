@@ -280,7 +280,7 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   await shot(page, "MG-13-confirm");
   await page.keyboard.press("Escape");
   expect(await inRoom(request, confirm.source)).toHaveLength(2);
-  await card.getByRole("button", { name: "Approve once" }).click();
+  await card.getByRole("button", { name: "Allow once" }).click();
   await expect.poll(() => inRoom(request, confirm.source), { timeout: 20_000 }).toHaveLength(3);
 
   // Plan sends nothing.

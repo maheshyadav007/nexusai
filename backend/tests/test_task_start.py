@@ -214,7 +214,7 @@ def test_a_careful_mode_starts_what_only_looks_and_asks_before_each_change(
     """Research that asks the person one thing midway waited for Start (2026-12-27)."""
     connect(client, fake)
     know(client, fake, RAVI)
-    do(client, "permissions.save", mode="confirm")
+    do(client, "permissions.save", yolo=False)
     told: list[str] = []
 
     def play(run: Run) -> list[Any]:
@@ -282,7 +282,7 @@ def titles(client: TestClient) -> list[str]:
 def test_one_the_person_started_there_goes_on_without_more_questions(
     client: TestClient, script: Posty
 ) -> None:
-    do(client, "permissions.save", mode="confirm")
+    do(client, "permissions.save", yolo=False)
     script.plays["December spend"] = changes(script)
     given = spend(steps=[{"text": "Add up"}, {"text": "Read it", "waits_for": {"on": "file", "words": "spend"}}])  # fmt: skip
     found = set_up(client, script, given)
@@ -297,7 +297,7 @@ def test_one_that_started_itself_there_still_asks_after_a_restart_and_a_press_of
 ) -> None:
     script.plays["December spend"] = changes(script)
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
-        do(client, "permissions.save", mode="confirm")
+        do(client, "permissions.save", yolo=False)
         session = new_session(client)
         given = spend(steps=[{"text": "Add up"}, {"text": "File it"}])
         script.replies = [[script.call("propose_task", **given)], [TextChunk("Started.")]]
@@ -309,7 +309,7 @@ def test_one_that_started_itself_there_still_asks_after_a_restart_and_a_press_of
         [pending] = approvals(client)
         assert titles(client) == ["December spend"]
         # The next run asks too, with the chats in a freer mode by now and Start pressed.
-        do(client, "permissions.save", mode="auto")
+        do(client, "permissions.save", yolo=True)
         do(client, "tasks.start", id=number)
         do(client, "approvals.decide", id=pending["id"], choice="deny")
         wait(

@@ -120,13 +120,13 @@ test("PC-4 a question from Posty comes as choices to click, with something else"
 });
 
 test("PC-5 an approval in the chat says exactly what will happen, with Approve and Decline", async ({ page, request }) => {
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   await ask(page, "please run a command");
   const card = page.getByTestId("approval");
   await expect(card).toContainText("echo from-the-agent");
   await expect(status(page)).toContainText("Waiting for you");
   await shot(page, "PC-5");
-  await card.getByRole("button", { name: "Approve once" }).click();
+  await card.getByRole("button", { name: "Allow once" }).click();
   await expect(last(page)).toContainText("Tool said: from-the-agent");
   await say(page, "send an email");
   // A mail waits where it was written, without holding up the chat (PC-29).
@@ -146,7 +146,7 @@ test("PC-32 every card in a chat has one look: a tone darker than the page, no b
   await say(page, "ask me something");
   await page.getByTestId("question-card").getByRole("radio", { name: "Tuesday" }).click();
   await expect(page.getByTestId("answered-question")).toBeVisible();
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   await say(page, "send an email");
   const mail = page.getByTestId("prepared-message");
   await expect(mail).toBeVisible();
@@ -167,7 +167,7 @@ test("PC-32 every card in a chat has one look: a tone darker than the page, no b
     expect([...seen][0]).not.toContain(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
     await shot(page, `PC-32-${theme}`);
   }
-  for (const [card, first] of [["prepared-message", "Send"], ["approval", "Approve once"]] as const) {
+  for (const [card, first] of [["prepared-message", "Send"], ["approval", "Allow once"]] as const) {
     const box = (await page.getByTestId(card).boundingBox())!;
     const button = (await page.getByTestId(card).getByRole("button", { name: first, exact: true }).boundingBox())!;
     expect(button.x - box.x).toBeLessThan(24);

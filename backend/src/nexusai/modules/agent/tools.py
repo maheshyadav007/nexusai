@@ -4091,21 +4091,26 @@ def build_tools(
             return results.not_done(
                 f"these aren't email addresses: {', '.join(bad) or 'none given'}", "bad_input"
             )
-        forwarded = outgoing.forward(ctx, rows[0]["id"])
-        body = outgoing.with_signature(ctx, note.strip()) if note.strip() else ""
-        _keep_draft(
-            forwarded.model_copy(
-                update={"to": people, "body": f"{body}{forwarded.body}", "source": "agent"}
+
+        def work() -> str:
+            forwarded = outgoing.forward(ctx, rows[0]["id"])
+            body = outgoing.with_signature(ctx, note.strip()) if note.strip() else ""
+            _keep_draft(
+                forwarded.model_copy(
+                    update={"to": people, "body": f"{body}{forwarded.body}", "source": "agent"}
+                )
             )
-        )
-        files = (
-            f" Its attachments go with it: {', '.join(a.name for a in forwarded.attachments)}."
-            if forwarded.attachments
-            else ""
-        )
-        return (
-            f"Saved as a draft forward. Nothing was sent. The person reviews it in Drafts.{files}"
-        )
+            files = (
+                f" Its attachments go with it: {', '.join(a.name for a in forwarded.attachments)}."
+                if forwarded.attachments
+                else ""
+            )
+            return f"Saved as a draft forward. Nothing was sent. The person reviews it in Drafts.{files}"
+
+        return _guarded(
+            ctx, session, tool_call_id, "save_draft", "data", None,
+            f"Save a draft forward to {', '.join(to)}", note, True, work,
+        )  # fmt: skip
 
     def search_documents(query: str, tool_call_id: str, page: int = 1, by: str = "words") -> str:
         if by == "meaning" and "search" in by_meaning:

@@ -4,7 +4,7 @@ import { useLeadName } from "@/ui/client/home";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { GuardRule, Permissions, QuietHours, SendCheckSettings, ToolInfo, ToolSection } from "@/ui/client/contracts.generated";
-import { usePermissions, usePermissionModes, useSavePermissions } from "@/ui/client/sessions";
+import { usePermissions, useSavePermissions } from "@/ui/client/sessions";
 import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSchedules, useSendChecks, useSetCap, useSetDefaults, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
@@ -37,23 +37,22 @@ const LEVEL_OPTIONS = [
   { value: "off", label: t("permissions.off") },
 ];
 
-/** Every selector consumes the backend's shared permission-mode catalog. */
+/** The one app-wide choice: tools that change things ask first, or just run. */
 export function AgentPresets() {
   const permissions = usePermissions();
-  const modes = usePermissionModes();
   const save = useSavePermissions();
-  if (permissions.isPending || modes.isPending) return <Skeleton className="h-6 w-full" />;
-  if (permissions.isError || modes.isError) return <ErrorState title={t("permissions.error")} onRetry={() => { void permissions.refetch(); void modes.refetch(); }} />;
+  if (permissions.isPending) return <Skeleton className="h-6 w-full" />;
+  if (permissions.isError) return <ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} />;
   return (
     <fieldset disabled={save.isPending}>
       <ChoiceCards
         label={t("permissions.modes")}
-        value={permissions.data.mode ?? modes.data.active}
-        onChange={(id) => {
-          const mode = modes.data.modes.find((item) => item.id === id);
-          if (mode) save.mutate({ ...permissions.data, mode: mode.id, yolo: mode.yolo });
-        }}
-        choices={modes.data.modes.map((mode) => ({ value: mode.id, label: mode.name, description: mode.description }))}
+        value={permissions.data.yolo ? "auto" : "ask"}
+        onChange={(id) => save.mutate({ ...permissions.data, yolo: id === "auto" })}
+        choices={[
+          { value: "ask", label: t("permissions.ask"), description: t("permissions.ask.note") },
+          { value: "auto", label: t("permissions.allow"), description: t("permissions.allow.note") },
+        ]}
       />
       {save.isError ? <ErrorState title={t("permissions.error")} /> : null}
     </fieldset>
@@ -119,14 +118,12 @@ export function PermissionsSettings() {
   const value = permissions.data;
   const update = (changes: Partial<Permissions>) => save.mutate({ ...value, ...changes });
   const sections = (catalog.data.sections ?? []).filter((section) => catalog.data.tools.some((tool) => tool.section === section.name));
-  const custom = value.mode === "custom";
   return (
     <div className="flex flex-col gap-5">
       <Card title={t("permissions.modes")} description={t("permissions.modes.note", { agent: lead })}>
         <AgentPresets />
       </Card>
-      <p className="text-sm text-ink-muted">{t("permissions.custom.note")}</p>
-      <fieldset disabled={!custom || save.isPending} className={custom ? "flex flex-col gap-5" : "flex flex-col gap-5 opacity-60"}>
+      <fieldset disabled={save.isPending} className="flex flex-col gap-5">
       <Card title={t("permissions.title")} description={t("permissions.description")}>
         <div className="flex flex-col">
           {sections.map((section) => (

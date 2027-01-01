@@ -290,3 +290,14 @@ def test_what_it_cant_wait_for_is_refused_in_words(
     session = new_session(client)
     assert says in set_wait(client, script, session, **given)
     assert not listed(client, session)
+
+
+def test_a_wait_in_a_direct_message_does_not_hang_on_how_the_name_is_written(
+    client: TestClient, script: Script, room: int
+) -> None:
+    with db().transaction() as tx:
+        tx.execute("UPDATE chat_rooms SET kind = 'direct' WHERE id = ?", (room,))
+    session = new_session(client)
+    set_wait(client, script, session, room=room, message_from="R.Kumar (PLM)")
+    say(client, "m1", ANA, "On it")
+    wait(lambda: state(client, session) == "done", "the wait to run")

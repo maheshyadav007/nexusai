@@ -1,7 +1,8 @@
 "use client";
 
+import { t } from "@/ui/strings";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AiLevel, ReplyWhere, RoomPostyRules } from "./contracts.generated";
+import type { ReplyWhere, RoomPostyRules } from "./contracts.generated";
 import { command, query } from "./api";
 import { useHomeReady } from "./home";
 
@@ -40,7 +41,10 @@ function useRoomCommand<T>(run: (input: T) => Promise<unknown>) {
 }
 
 export const useMarkRoomRead = () => useRoomCommand((id: number) => command("messages.read", { id }));
-export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; ai_level?: AiLevel; posty?: RoomPostyRules; reply_where?: ReplyWhere; reset?: ("posty" | "reply_where")[] }) => command("messages.room.set", input));
+/** Off, Ask, Auto: the one set of words for what Posty does in a chat. */
+export const replyOptions = () => (["off", "ask", "auto"] as const).map((value) => ({ value, label: t(`rooms.reply.${value}`) }));
+
+export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; posty?: RoomPostyRules; reply_where?: ReplyWhere; reset?: ("posty" | "reply_where")[] }) => command("messages.room.set", input));
 export const useOpenRoomSession = () => useMutation({ mutationFn: (id: number) => command("messages.roomSession", { id }) });
 
 

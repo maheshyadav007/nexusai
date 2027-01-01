@@ -34,9 +34,9 @@ let permissions: Record<string, unknown> = {};
 test.beforeAll(async ({ request }) => {
   await request.post("/api/home/choose", { data: { path: `${process.env.E2E_HOME}/NexusAI` } });
   await request.post("/api/commands/onboarding.finish", { data: {} });
-  // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Custom.
+  // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Ask.
   permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
-  await request.post("/api/commands/permissions.save", { data: { ...permissions, mode: "custom", yolo: false } });
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
   await request.post("/api/commands/models.login.start", { data: {} });
   await expect
     .poll(async () => ((await (await request.post("/api/queries/models.status", { data: {} })).json()) as { connected: boolean }).connected, { timeout: 20_000 })
@@ -252,7 +252,7 @@ test("work folds behind a thinking line that opens to each step", async ({ page 
   const approval = page.getByTestId("approval");
   await expect(approval).toBeVisible();
   await noViolations(page);
-  await approval.getByRole("button", { name: "Approve once" }).click();
+  await approval.getByRole("button", { name: "Allow once" }).click();
   await expect(page.getByTestId("agent-message")).toContainText("Tool said:");
   const thinking = page.getByTestId("thinking");
   await expect(thinking).toContainText("1 step");
@@ -324,7 +324,9 @@ test("many requests at once are one decision, and one can be left out", async ({
 
   await openFresh(page);
   await say(page, "add three tasks");
-  await page.getByTestId("approval-group").getByRole("button", { name: "Approve for this session" }).click();
+  await page.getByTestId("approval-group").getByRole("button", { name: "Other choice" }).click();
+  await page.getByRole("menuitem", { name: "Always allow" }).click();
+  await page.getByTestId("approval-group").getByRole("button", { name: "Always allow" }).click();
   await expect(page.getByTestId("session-status")).toContainText("Done");
   await expect(page.getByTestId("approval-group")).toHaveCount(0);
   await request.post("/api/commands/permissions.save", { data: current });

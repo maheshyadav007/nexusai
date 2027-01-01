@@ -53,6 +53,21 @@ function SubMenu({ parts: P, item, icons }: { parts: Parts; item: MenuItem & { i
   );
 }
 
+function Segment({ parts: P, label, segment, disabled }: { parts: Parts; label: string; segment: NonNullable<MenuItem["segment"]>; disabled?: boolean }) {
+  return (
+    <>
+      <P.Label className="px-3 pb-1 pt-2 text-sm text-ink-muted">{label}</P.Label>
+      <P.RadioGroup value={segment.value} aria-label={label} className="mx-3 mb-2 inline-flex gap-px rounded-md bg-surface-sunken p-px">
+        {segment.options.map((option) => (
+          <P.RadioItem key={option.value} value={option.value} {...(disabled === undefined ? {} : { disabled })} onSelect={(event: Event) => { event.preventDefault(); segment.onChange(option.value); }} className="flex h-control cursor-default items-center rounded-md px-3 text-md text-ink-secondary outline-none data-[highlighted]:bg-hover data-[highlighted]:text-ink-primary data-[state=checked]:bg-selected data-[state=checked]:font-medium data-[state=checked]:text-ink-primary data-[disabled]:opacity-50">
+            {option.label}
+          </P.RadioItem>
+        ))}
+      </P.RadioGroup>
+    </>
+  );
+}
+
 function Items({ parts: P, items, afterClose }: { parts: Parts; items: readonly MenuItem[]; afterClose?: (run: () => void) => void }) {
   const icons = menuHasIcons(items);
   const disabled = (item: MenuItem) => (item.disabled === undefined ? {} : { disabled: item.disabled });
@@ -61,7 +76,9 @@ function Items({ parts: P, items, afterClose }: { parts: Parts; items: readonly 
       {items.map((item) => (
         <Fragment key={item.id}>
           {item.divider ? <P.Separator className="my-1 h-px bg-line-subtle" /> : null}
-          {item.heading ? (
+          {item.segment ? (
+            <Segment parts={P} label={item.label} segment={item.segment} {...disabled(item)} />
+          ) : item.heading ? (
             <P.Label className="px-3 pb-1 pt-2 text-sm font-medium text-ink-muted">{item.label}</P.Label>
           ) : item.checked !== undefined ? (
             <P.CheckboxItem checked={item.checked} {...disabled(item)} onSelect={(event: Event) => { if (!icons) event.preventDefault(); item.onSelect?.(); }} className={`${ROW} text-ink-primary`}>

@@ -4,14 +4,14 @@ import type { ReactNode } from "react";
 import type { Messenger, RoomPostyRules } from "@/ui/client/contracts.generated";
 import { useLeadName } from "@/ui/client/home";
 import { useMessenger, useRetrySend, useSetMessenger, useSetRoom } from "@/ui/client/messages";
-import { usePermissionModes } from "@/ui/client/sessions";
 import { Button } from "@/ui/primitives/Button";
 import { ChipInput } from "@/ui/primitives/ChipInput";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
+import { replyOptions } from "@/ui/client/messages";
+import { Segmented } from "@/ui/primitives/Segmented";
 import { Pressable } from "@/ui/primitives/Pressable";
-import { Select } from "@/ui/primitives/Select";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
@@ -33,8 +33,6 @@ function Sheet({ messenger }: { messenger: Messenger }) {
   const agent = useLeadName();
   const set = useSetMessenger();
   const retry = useRetrySend();
-  const modes = usePermissionModes();
-  const options = (modes.data?.modes ?? []).map((mode) => ({ value: mode.id, label: mode.name }));
   const busy = set.isPending;
   const save = (change: { send?: boolean; posty_tag?: boolean; posty_words?: string[]; defaults?: RoomPostyRules }) => set.mutate({ source: messenger.source, ...change });
   const rules = messenger.defaults;
@@ -63,43 +61,41 @@ function Sheet({ messenger }: { messenger: Messenger }) {
         </ul>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label>{t("messenger.posty.label", { agent })}</Label>
-          <Group>
-            <Row label={t("messenger.posty.direct", { agent })}>
-              <Select quiet label={t("rooms.posty.directMode")} value={rules.direct_mode} options={options} disabled={busy} onChange={(direct_mode) => rule({ direct_mode })} />
-              <Switch hideLabel label={t("messenger.posty.direct", { agent })} checked={!!rules.on_posty} disabled={busy} onChange={(on_posty) => rule({ on_posty })} />
+      <div className="flex flex-col gap-2">
+        <Label>{t("messenger.posty.label", { agent })}</Label>
+        <Group>
+          {WHEN.map(({ field, aside }) => (
+            <Row key={field} label={t(`rooms.posty.${field}`, { agent })} aside={aside ? t(aside) : undefined}>
+              <Segmented label={t(`rooms.posty.${field}`, { agent })} hideLabel value={rules[field]} options={replyOptions()} onChange={(value) => rule({ [field]: value })} />
             </Row>
-            <Row label={t("messenger.posty.behalf")}>
-              <Select quiet label={t("rooms.posty.behalfMode")} value={rules.behalf_mode} options={options} disabled={busy} onChange={(behalf_mode) => rule({ behalf_mode })} />
-              <Switch hideLabel label={t("messenger.posty.behalf")} checked={!!rules.on_me} disabled={busy} onChange={(on_me) => rule({ on_me })} />
-            </Row>
-            <Row label={t("messenger.words", { agent })}>
-              <span className="w-1/2 rounded-md border border-line-subtle bg-surface-page">
-                <ChipInput label={t("messenger.words", { agent })} values={messenger.posty_words} onChange={(posty_words) => save({ posty_words })} placeholder={t("messenger.words.add")} more={t("messenger.words.add")} />
-              </span>
-            </Row>
-          </Group>
-          <Label>{t("messenger.sending")}</Label>
-          <Group>
-            <Row label={t("messenger.send", { agent })}>
-              <Switch hideLabel label={t("messenger.send", { agent })} checked={messenger.send} disabled={busy} onChange={(send) => save({ send })} />
-            </Row>
-            <Row label={t("messenger.tag", { agent })}>
-              <Switch hideLabel label={t("messenger.tag", { agent })} checked={messenger.posty_tag} disabled={busy} onChange={(posty_tag) => save({ posty_tag })} />
-            </Row>
-          </Group>
-          <Label>{t("messenger.rooms")}</Label>
-          <Group>
-            <OwnRooms messenger={messenger} />
-          </Group>
-        </div>
-        <Preview send={messenger.send} tag={messenger.posty_tag} agent={agent} />
+          ))}
+        </Group>
+        <Group>
+          <Row label={t("messenger.words", { agent })}>
+            <span className="w-1/2 rounded-md border border-line-subtle bg-surface-page">
+              <ChipInput label={t("messenger.words", { agent })} values={messenger.posty_words} onChange={(posty_words) => save({ posty_words })} placeholder={t("messenger.words.add")} more={t("messenger.words.add")} />
+            </span>
+          </Row>
+          <Row label={t("messenger.tag", { agent })}>
+            <Switch hideLabel label={t("messenger.tag", { agent })} checked={messenger.posty_tag} disabled={busy} onChange={(posty_tag) => save({ posty_tag })} />
+          </Row>
+          <Row label={t("messenger.send", { agent })}>
+            <Switch hideLabel label={t("messenger.send", { agent })} checked={messenger.send} disabled={busy} onChange={(send) => save({ send })} />
+          </Row>
+        </Group>
+        <Group>
+          <OwnRooms messenger={messenger} />
+        </Group>
       </div>
     </section>
   );
 }
+
+const WHEN = [
+  { field: "messaged", aside: "messenger.dms" },
+  { field: "tagged", aside: "messenger.groups" },
+  { field: "posty", aside: undefined },
+] as const;
 
 function Label({ children }: { children: ReactNode }) {
   return <p className="mt-2 px-2 text-sm text-ink-muted first:mt-0">{children}</p>;
@@ -109,10 +105,13 @@ function Group({ children }: { children: ReactNode }) {
   return <div className="flex flex-col divide-y divide-line-subtle rounded-lg bg-surface-sunken px-1">{children}</div>;
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, aside, children }: { label: string; aside?: string | undefined; children: ReactNode }) {
   return (
     <div className="flex min-h-control items-center gap-3 px-3 py-3">
-      <span className="min-w-0 flex-1 text-md text-ink-primary">{label}</span>
+      <span className="min-w-0 flex-1 text-md text-ink-primary">
+        {label}
+        {aside ? <span className="text-ink-muted"> {aside}</span> : null}
+      </span>
       {children}
     </div>
   );
@@ -140,41 +139,5 @@ function OwnRooms({ messenger }: { messenger: Messenger }) {
         ))}
       </ul>
     </Popover>
-  );
-}
-
-/** What a room sees, as the switches stand. */
-function Preview({ send, tag, agent }: { send: boolean; tag: boolean; agent: string }) {
-  return (
-    <figure aria-label={t("messenger.preview")} className="flex flex-col gap-2 rounded-lg bg-surface-sunken p-1">
-      <figcaption className="flex items-center gap-2 px-3 pt-2 text-sm text-ink-muted">
-        <span className="text-md text-ink-primary">{t("messenger.preview.room")}</span>
-        <span className="flex-1">{t("messenger.preview.as")}</span>
-      </figcaption>
-      <div className="flex flex-col gap-3 rounded-md bg-surface-raised p-4 text-md">
-        <Line who={t("messenger.preview.them")}>{t("messenger.preview.ask")}</Line>
-        {send ? (
-          <Line who={t("messenger.preview.you")}>
-            {tag ? <span className="block text-ink-muted">{t("messenger.preview.via", { agent })}</span> : null}
-            {t("messenger.preview.answer")}
-          </Line>
-        ) : (
-          <div className="rounded-md border border-dashed border-line-strong px-3 py-2">
-            <span className="block text-sm text-ink-muted">{t("messenger.preview.only", { agent })}</span>
-            {t("messenger.preview.answer")}
-          </div>
-        )}
-      </div>
-      <p className="px-3 pb-2 text-sm text-ink-muted">{t(send ? "messenger.preview.sent" : "messenger.preview.kept")}</p>
-    </figure>
-  );
-}
-
-function Line({ who, children }: { who: string; children: ReactNode }) {
-  return (
-    <div>
-      <span className="block text-sm text-ink-muted">{who}</span>
-      <span className="text-ink-primary">{children}</span>
-    </div>
   );
 }

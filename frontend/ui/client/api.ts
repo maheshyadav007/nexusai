@@ -206,8 +206,6 @@ import type {
   BuiltInPlugins,
   SetAgentEnabled,
   GetPermissions,
-  GetPermissionModes,
-  PermissionModes,
   ListApprovals,
   ListSessions,
   ModelCallView,
@@ -633,7 +631,6 @@ interface Queries {
   "modelCall.get": [GetModelCall, ModelCallView];
   "modelReplies.get": [GetRawReplies, RawReplies];
   "permissions.get": [GetPermissions, Permissions];
-  "permissions.modes": [GetPermissionModes, PermissionModes];
   "tools.catalog": [GetToolCatalog, ToolCatalog];
   "categories.list": [ListCategories, CategoryList];
   "categories.preview": [PreviewCategoryRule, CategoryRulePreview];
