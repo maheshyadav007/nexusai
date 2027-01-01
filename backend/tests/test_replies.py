@@ -55,7 +55,10 @@ def decided(count: int) -> list[str]:
 
 
 def contexts() -> list[dict[str, Any]]:
-    return [json.loads(r["context"]) for r in db().fetch_all("SELECT context FROM agent_turns ORDER BY id")]
+    return [
+        json.loads(r["context"])
+        for r in db().fetch_all("SELECT context FROM agent_turns ORDER BY id")
+    ]
 
 
 def idle() -> bool:
@@ -208,9 +211,7 @@ def pending(client: Any) -> list[dict[str, Any]]:
     return list(post(client, "approvals.list")["approvals"])
 
 
-def test_always_allow_holds_for_that_chat_after_a_restart(
-    settings: Config, script: Script
-) -> None:
+def test_always_allow_holds_for_that_chat_after_a_restart(settings: Config, script: Script) -> None:
     me = [{"source_person_id": fake.ME["source_person_id"]}]
     with app(settings) as client:
         install(client)

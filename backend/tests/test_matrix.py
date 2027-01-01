@@ -15,6 +15,7 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import module as agent
 from nexusai.modules.messages import matrix, store
+from test_messages import post, wait
 from test_messages import script as script  # the fake model, as a fixture
 
 
@@ -955,4 +956,55 @@ def test_in_a_dm_an_at_name_from_the_mention_list_is_a_mention(
             assert not mentions_me("@PLM team update")  # a team, not the person
             assert not mentions_me("@mahesh can you check?", "group")  # groups: the id only
         finally:
+            reader.http.close()
+
+
+def test_the_person_replies_edits_forwards_and_deletes(config: Config, matrix_fixture: Any) -> None:
+    database, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        matrix._readers[reader.source] = reader
+        room = scenarios["rooms"]["identity/checks"]
+        other = database.add(room, "@other:nexus.local", "m.room.message", {"body": "Which day?"})
+
+        def row(event: str) -> Any:
+            return agent.current().db.fetch_all(
+                "SELECT * FROM chat_messages WHERE source_message_id=?", (event,)
+            )[0]
+
+        def mine() -> Any:
+            return agent.current().db.fetch_all(
+                "SELECT * FROM chat_messages WHERE from_me=1 ORDER BY id DESC LIMIT 1"
+            )[0]
+
+        try:
+            reader.sync_once()
+            asked = row(other)
+            post(
+                client,
+                "messages.send",
+                {"room": asked["room"], "text": "Friday", "reply_to": asked["id"]},
+            )
+            wait(lambda: any("/send/m.room.message/" in p for p in matrix_fixture[3].paths), "sent")
+            reader.sync_once()
+            sent = mine()
+            assert sent["reply_to"] == other
+            assert (
+                "@other:nexus.local" in json.loads(sent["raw"])["content"]["m.mentions"]["user_ids"]
+            )
+            post(client, "messages.edit", {"message": sent["id"], "text": "Monday"})
+            reader.sync_once()
+            assert row(sent["source_message_id"])["text"] == "Monday"
+            post(client, "messages.forward", {"message": asked["id"], "room": asked["room"]})
+            wait(
+                lambda: sum("/send/m.room.message/" in p for p in matrix_fixture[3].paths) == 3,
+                "forwarded",
+            )
+            reader.sync_once()
+            assert mine()["text"].startswith("Forwarded from ") and mine()["forwarded"]
+            post(client, "messages.delete", {"message": sent["id"]})
+            reader.sync_once()
+            assert row(sent["source_message_id"])["deleted_at"]
+        finally:
+            matrix._readers.clear()
             reader.http.close()
