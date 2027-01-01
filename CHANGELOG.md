@@ -12,7 +12,6 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Changing a mail account starts with your username and servers filled in, so an expired password is all you type.
 - Documents opens quickly and leaves out browser and temporary files. Nothing on your disk is deleted.
 - Typing stays quick in long chats.
-
 - "Remind me" makes a reminder, also when Posty takes the request for a bigger task.
 - Posty no longer asks to keep one of the app's own notes as something you said. Names like project-falcon-phase-2-rollout can be remembered; before, they were taken for a secret key.
 - A to-do that only mentions someone, such as "review it with Priya", no longer grows a message to them.
