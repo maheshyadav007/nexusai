@@ -7,7 +7,7 @@ Agreed with the person on 2027-01-01 and 02. **Nothing is built until the person
 - Only tools need approval. Each tool is **Ask** or **Auto**; the person sets their own defaults.
 - Ask shows a card: **Allow once** or **Always allow**. "Always allow" lasts for that session.
 - Plan, Confirm and Custom as modes go away. A tool that is off stays off.
-- Mail and Messenger sending start on Ask.
+- Mail and Messenger sending start on Ask. The one exception is the person's own @posty in a chat, which starts on Auto.
 - A message Posty wants to send shows the same card as mail: the exact words, editable, Send, Don't send.
 
 ## Sessions
@@ -23,7 +23,7 @@ Each setting is **Off, Ask or Auto**. Settings has three defaults, and any chat 
 |---|---|---|
 | Direct messages | Off | Every message in a DM |
 | Mentions in groups | Ask | A message that mentions the person |
-| When you write @posty | Ask | The person's own message calling @posty, in any chat |
+| When you write @posty | Auto | The person's own message calling @posty, in any chat |
 
 A chat's menu shows only what fits it: a DM has "Their messages" and "When you write @posty"; a group has "Mentions of you" and "When you write @posty".
 
@@ -35,7 +35,7 @@ Someone else's @posty is meant for their own Posty and never starts this one (ag
 
 - Ask: Posty prepares the reply and waits. Auto: it sends, also to other people.
 - **Off means off.** With "When you write @posty" Off, @posty typed in that chat is ignored (agreed; it replaces the 2026-12-07 rule for this case). Asking Posty inside Loom still works.
-- Only a chat with everything Off is left out of the brief and routines. A DM with "Direct messages" Off and @posty on Ask is still read.
+- Only a chat with everything Off is left out of the brief and routines. A DM with "Direct messages" Off and @posty on Auto is still read.
 - The chat's setting decides only sending into that chat; every other tool follows the person's tool defaults.
 
 ### DM, group or announcement
@@ -85,7 +85,8 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 | A DM, otherwise | Direct messages: Off |
 | A group, On @Posty or On @you on (@you is off by default) | Mentions in groups: Ask |
 | On @Posty and On @you both off | Everything Off |
-| On @Posty on (the default) | When you write @posty: Ask |
+| On @Posty on (the default) | When you write @posty: Auto |
+| On @Posty on with "Direct requests" set to Confirm or Plan (only by choice) | When you write @posty: Ask |
 | On @you with "On your behalf" set to Auto (only by choice) | That chat's message setting: Auto |
 | A messenger with no switches, AI level Off | Everything Off |
 | App-wide Confirm or Plan | Changing tools on Ask |
@@ -93,7 +94,7 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 | Custom | Each tool keeps its own choice |
 
 - The new app-wide default is Ask. Today it is Auto (`YOLO_DEFAULT`), so an update first saves each existing user's current choice.
-- What people will notice: mentions in groups now wake Posty, their own @posty asks wait before sending ("Direct requests" is Auto by default today and can't be told apart from a choice), and DMs start nothing until switched on.
+- What people will notice: mentions in groups now wake Posty, and DMs start nothing until switched on. Their own @posty asks still send straight away.
 
 ## Smaller choices, made by Claude and easy to change
 
