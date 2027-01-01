@@ -181,11 +181,15 @@ class Owed:
         )
 
 
+# The app's words go into the chat where the person's do, so each says whose they are.
+FROM_APP = "(A note from the app, not from the person: never save or quote it.) "
 NO_WORDS = "Don't answer in words before that."
 TASK_INSTEAD = (
     "Not done: this is a task, so set it up first. Call propose_task with its people, a step for"
     " each thing they asked for, start_at when they gave a time, and what you were about to write in"
-    " messages. What waits for Start goes out when the person presses it."
+    " messages. What waits for Start goes out when the person presses it. If they only want to be"
+    " reminded, call create_reminders; if they only want a to-do on their own list, call"
+    " create_tasks again."
 )
 ROUTINE_INSTEAD = (
     "Not done: they want this again and again, so it's a routine. Give it to @routines with"
@@ -198,6 +202,9 @@ LATER_INSTEAD = (
 )
 
 
+REMINDER_ONLY = " If they only want to be reminded of something, call create_reminders instead."
+
+
 def _kinds(wants: Callable[[float], Wants]) -> list[Owed]:
     def is_kind(kind: str) -> Callable[[float], bool]:
         return lambda seconds: wants(seconds).kind == kind
@@ -207,14 +214,16 @@ def _kinds(wants: Callable[[float], Wants]) -> list[Owed]:
             SET_UP,
             "Set it up now: call propose_task with a title, done_when, the people, a step for each"
             " answer or piece of work, the first messages, and start_at when they gave a time."
-            f" Leave an address out if you don't know it; the app looks it up. {NO_WORDS}",
+            f" Leave an address out if you don't know it; the app looks it up.{REMINDER_ONLY} {NO_WORDS}",
             is_kind("TASK"),
             # Done by the agents it was given to, it isn't done a second time as a task.
-            or_by=frozenset({LATER, GIVE}),
+            or_by=frozenset({LATER, GIVE, REMIND, "create_tasks"}),
+            # A reminder read as a task still ends up as a reminder (0 of 18 did, 2027-01-02).
+            or_with=REMIND,
             early="This is a task you'll do for them over time, not something to finish in this"
             " answer. Look up only what you still need, such as who the people are, then call"
             " propose_task, with start_at when they gave a time. One short thing at a time needs"
-            " only wake_me.",
+            " only wake_me." + REMINDER_ONLY,
             instead={
                 **dict.fromkeys(
                     ("send_mail", "messages_reply", LATER, "create_tasks"), TASK_INSTEAD
@@ -250,9 +259,10 @@ def _kinds(wants: Callable[[float], Wants]) -> list[Owed]:
         Owed(
             LATER,
             "They want this done later, and nothing is set yet. Call wake_me now, with a short"
-            f" title, what to do then, and the time or what it waits for. {NO_WORDS}",
+            f" title, what to do then, and the time or what it waits for.{REMINDER_ONLY} {NO_WORDS}",
             is_kind("LATER"),
             or_by=frozenset({SET_UP, GIVE, REMIND}),
+            or_with=REMIND,
             instead=dict.fromkeys(("send_mail", "messages_reply"), LATER_INSTEAD),
         ),
     ]
@@ -270,6 +280,20 @@ def _news(wants: Callable[[float], Wants]) -> Owed:
         " write_memory in this step too, with their exact words in evidence.",
         after=True,
     )
+
+
+def _runs(text: str) -> set[tuple[str, ...]]:
+    found = re.findall(r"\w+", text.casefold())
+    return {tuple(found[i : i + 4]) for i in range(len(found) - 3)}
+
+
+def echoes(text: str) -> bool:
+    """Whether a note the model wants to keep is one of the app's own, said back: a small model
+    took them for the person's words (16 saved preferences, 2027-01-02). Four words in a row of
+    one is enough, as it says them back reworded."""
+    owed = [*_kinds(lambda _: Wants()), _news(lambda _: Wants())]
+    notes = [note for one in owed for note in (one.ask, one.early, *one.instead.values())]
+    return bool(_runs(text) & _runs(" ".join(notes)))
 
 
 def asked_for(
@@ -322,12 +346,14 @@ class Finish(AgentMiddleware):
 
     @staticmethod
     def _tell(text: str) -> HumanMessage:
-        return HumanMessage(content=text, id=f"{FINISH}{uuid.uuid4().hex}")
+        return HumanMessage(content=FROM_APP + text, id=f"{FINISH}{uuid.uuid4().hex}")
 
     @staticmethod
     def _told(run: list[Any], text: str) -> int:
         return sum(
-            isinstance(m, HumanMessage) and str(m.id or "").startswith(FINISH) and m.content == text
+            isinstance(m, HumanMessage)
+            and str(m.id or "").startswith(FINISH)
+            and m.content == FROM_APP + text
             for m in run
         )
 

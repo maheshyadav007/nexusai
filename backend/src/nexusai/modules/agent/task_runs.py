@@ -298,6 +298,10 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         need(ctx, task, task.steps[_current(task)].text)
         return
     if task.waiting:
+        open_step = _all_answered(db, task)
+        if open_step and all(_is_nudge(row) for row in live):
+            # Nobody is left to wait for, and what came didn't settle it: never in silence.
+            need(ctx, task, f'They answered, but "{open_step}" is still open.')
         return
     if any(step.waits_for and step.state != "done" for step in task.steps[: _current(task) + 1]):
         return
@@ -315,6 +319,20 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         need(ctx, task, STUCK)
     else:
         pulse(ctx, runtime, task, CARRY_ON)
+
+
+def _all_answered(db: Database, task: Task) -> str | None:
+    """The first open step of someone who answered, when everyone written to has."""
+    for person in task.people:
+        sent = [m.sent for m in task.messages if m.sent and person.id in m.people]
+        if sent and not db.fetch_all(
+            "SELECT 1 FROM task_answers WHERE person = ? AND at >= ?", (person.id, max(sent))
+        ):
+            return None
+    answered = {
+        p.id for p in task.people if any(m.sent and p.id in m.people for m in task.messages)
+    }
+    return next((s.text for s in task.steps if s.state != "done" and s.person in answered), None)
 
 
 def _failed(db: Database, task: Task) -> bool:

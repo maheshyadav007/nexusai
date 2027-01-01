@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail
-from nexusai.modules.agent import channel, finish, gateway, providers
+from nexusai.modules.agent import channel, citations, finish, gateway, night_shift, providers
 from nexusai.modules.agent.providers import ModelRequest, TextChunk
 from nexusai.modules.models.chatgpt import ChatGptError
 from task_worlds import RAVI, Posty, db, idle, know
@@ -84,7 +84,9 @@ def test_a_model_that_only_answers_still_sets_the_task_up(
     say(client, new_session(client), "get the number from ravi")
     [made] = tasks(client)
     assert made["proposed"] and made["people"][0]["address"] == "ravi@example.com"
-    assert len(script.forced) == 1 and script.forced[0].must == "propose_task"
+    # It may only set the task up, or make a reminder when that's all they asked for.
+    assert len(script.forced) == 1
+    assert {tool.name for tool in script.forced[0].tools} == {"propose_task", "create_reminders"}
     assert not fake.sent
 
 
@@ -357,3 +359,36 @@ def test_a_task_and_what_they_told_are_both_kept(
     script.gives = {"write_memory": note}
     say(client, new_session(client), said)
     assert len(tasks(client)) == 1 and memories(client) == ["Ravi leads the lab"]
+
+
+def test_a_reminder_read_as_a_task_is_still_a_reminder(client: TestClient, script: Forgets) -> None:
+    remind = {"reminders": [{"title": "Call Ravi", "when": "2030-01-04T09:00"}]}
+    script.replies = [[script.call("create_reminders", **remind)], [TextChunk("I'll remind you.")]]
+    say(client, new_session(client), "remind me at 9 on friday to call ravi")
+    assert [r["title"] for r in ask(client, "reminders.list")["reminders"]] == ["Call Ravi"]
+    assert not tasks(client) and not script.forced
+
+
+def test_the_apps_own_notes_are_never_kept_as_theirs() -> None:
+    copied = "When the user tells me something new that will matter another day, keep it in memory."
+    assert finish.echoes(copied)
+    assert not finish.echoes("Their printer is on floor 3 now.")
+    assert not finish.echoes("They want mail from Ravi kept in the Work folder every week.")
+
+
+def test_a_room_marker_with_a_message_number_is_named_too() -> None:
+    assert citations.ROOM.sub("Team", "[room 1 #1] and [room:1#2]") == "Team and Team"
+
+
+@pytest.mark.parametrize(
+    "text, is_key",
+    [
+        ("project-falcon-phase-2-rollout", False),
+        ("the_q3_review_of_phase_2_plans", False),
+        ("sk-proj-a8Kd93mLqP0zXv7Bn2Rt", True),
+        ("550e8400-e29b-41d4-a716-446655440000", True),
+        ("AKIAIOSFODNN7EXAMPLE1", True),
+    ],
+)
+def test_a_hyphenated_name_isnt_taken_for_a_key(text: str, is_key: bool) -> None:
+    assert bool(night_shift.KEY_LIKE.search(text)) == is_key

@@ -1194,3 +1194,17 @@ def test_opening_a_matter_again_brings_back_the_task_that_closed_it(
         tx.execute("UPDATE threads SET status = 'waiting_on_others' WHERE id = ?", (thread,))
 
     assert matters.link(agent.current().ctx, thread) == matter
+
+
+def test_someone_a_task_is_only_about_gets_no_message(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    call = script.call(
+        "propose_task", title="Review", done_when="Reviewed",
+        steps=[{"text": "Review it with Priya"}], people=[{"name": "Priya"}],
+    )  # fmt: skip
+    say_all(client, script, session, "Create a task, review with Priya", [call], [TextChunk("Ok.")])  # fmt: skip
+    [made] = ask(client, "tasks.list")["tasks"]
+    assert not made["people"] and not made["messages"]

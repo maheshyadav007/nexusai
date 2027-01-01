@@ -211,8 +211,13 @@ NEVER = re.compile(
     r")\b",
     re.I,
 )
-# Letters and digits run together, long enough to be a key and not a word.
-KEY_LIKE = re.compile(r"(?<!\w)(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{20,}")
+# Letters and digits run together, long enough to be a key and not a word. A hyphenated name, such
+# as project-falcon-phase-2-rollout, is words: each part letters only, digits only, or very short.
+_PART = r"(?:[A-Za-z]{1,15}|\d{1,8}|[A-Za-z]\d{1,2}|\d{1,2}[A-Za-z]{1,2})"
+_NAME = rf"{_PART}(?:[-_]{_PART})+(?![\w+/=-])"
+KEY_LIKE = re.compile(
+    rf"(?<![\w+/=-])(?!{_NAME})(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{{20,}}"
+)
 
 
 def private(text: str, rules: GuardRules) -> bool:
