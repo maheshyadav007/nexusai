@@ -29,7 +29,7 @@ General fix:
 - Integration tools can be remembered too, and a helper agent uses its task's choices.
 - The card's reason says what was read ("messages" in a chat), not "mail or documents".
 
-**Open, the person decides:** whether "Always allow" is offered for sending into the same Messenger chat, although that chat holds other people's words. Recommended: yes, for that chat only; mail, commands, files and other chats keep asking. The risk: a message there could get Posty to post in that chat without asking.
+**Sending into a Messenger chat:** "Always allow" is offered for that same chat, although it holds other people's words. Mail, commands, files and other chats still ask. The risk: a message there could get Posty to post in that chat without asking. (Read from the person's "always allow in session", which includes Messenger sessions; they have been told and can change it.)
 
 ## Sessions
 
