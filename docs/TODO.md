@@ -33,6 +33,7 @@ Some items aren't in this copy yet: 78 to 90 in the person's own copy of this fi
 - 128, 129 and 130 **Bug, high priority:** "Remind me" makes no reminder; switches and Confirm actions get round; the app's note saved as your preference. 129 goes with 107 and the approvals plan
 - 131, 132 and 133 **Bug:** a to-do grows a message; a task waits silently; small faults in what's shown
 - 134 The eval's own faults, before the next run
+- 135 Then grade the final state: matters, the brief, tasks and routines
 
 **1. Errors and limits**
 - 113 **Bug:** false "A chat finished" on every try. The timing of the tries: **after evals**
@@ -2148,6 +2149,16 @@ The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 error
 4. **Made-up data:** Priya Das is in every room, so every case is a name clash; reference codes trip the secret filter; `long_task` asks for participants and answers with modules; the routine's trigger mail doesn't mention the project (2 timeouts).
 5. **Nobody answers Posty's questions**, so any question is a failure.
 **Done when:** a saved right answer passes and a saved wrong one fails for each check, with no model calls.
+
+## 135. Evals grade the final state: matters, the brief, tasks and routines (asked 2027-01-02, for the eval step)
+
+**What:** grade what the app holds at the end, not the wording, as Tau-bench does. The person: "wordings can be ignored here and final state can be verified".
+- **Matters:** the important mail and its related threads end up in one matter, checked by ids.
+- **Brief:** it refers to the important matters, checked by the references it holds. Then change the special instructions for the brief, and check that the expected references appear and others disappear.
+- **Tasks and routines:** the same kind of check. More kinds can be added.
+**What's stored that a check can read** (read in the code, not tried): `matter_threads` (which matter each thread is in) and `matter_events`; `brief_artifacts.sections` (the lead, new and open lines, each with its matter id) and `sources`; the planner's `tasks` and `reminders`; `routines`, `schedules` and `trigger_runs`.
+**Goes with:** 134, the eval's own faults first.
+**Done when:** each check passes on a right final state and fails on a wrong one, with no model calls.
 
 ## To try
 
