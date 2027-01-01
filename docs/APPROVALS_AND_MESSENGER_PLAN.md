@@ -17,12 +17,15 @@ Agreed with the person on 2027-01-01 and 02. **Nothing is built until the person
 
 ## Messenger
 
-Two settings per chat, each **Off, Ask or Auto**, both Ask by default, with app-wide defaults and an exception per chat.
+Each setting is **Off, Ask or Auto**. Settings has three defaults, and any chat can have its own.
 
-| Setting | What wakes Posty |
-|---|---|
-| Messages to me | Every message in a DM; a mention of the person in a group |
-| When you write @posty | The person's own message calling @posty |
+| Setting | Default | What wakes Posty |
+|---|---|---|
+| Direct messages | Off | Every message in a DM |
+| Mentions in groups | Ask | A message that mentions the person |
+| When you write @posty | Ask | The person's own message calling @posty, in any chat |
+
+A chat's menu shows only what fits it: a DM has "Their messages" and "When you write @posty"; a group has "Mentions of you" and "When you write @posty".
 
 Someone else's @posty is meant for their own Posty and never starts this one (agreed with the person).
 
@@ -31,9 +34,28 @@ Someone else's @posty is meant for their own Posty and never starts this one (ag
 - A message that names the person and also has @posty still counts as a mention of the person.
 
 - Ask: Posty prepares the reply and waits. Auto: it sends, also to other people.
-- Both Off: Posty is off in that chat, and the brief and routines don't read it.
-- Reading of the above, to confirm: the chat's setting decides sending into that chat; every other tool follows the person's tool defaults.
-- Reading of the above, to confirm: "When you write @posty" on Off ignores @posty typed in the messenger. This narrows the 2026-12-07 rule that @posty always works. Asking Posty inside Loom still works.
+- **Off means off.** With "When you write @posty" Off, @posty typed in that chat is ignored (agreed; it replaces the 2026-12-07 rule for this case). Asking Posty inside Loom still works.
+- Only a chat with everything Off is left out of the brief and routines. A DM with "Direct messages" Off and @posty on Ask is still read.
+- The chat's setting decides only sending into that chat; every other tool follows the person's tool defaults.
+
+### DM, group or announcement
+
+The chat list icons and the settings use the same answer (`matrix.room_kind`), in this order:
+
+1. The bridge says so in `com.nexusai.room_kind`.
+2. A DM, if Matrix lists the room in `m.direct` or marks the invite as direct.
+3. A channel, if the person can't post or anyone can join.
+4. A DM, if it has no name and exactly two members.
+5. Otherwise a group.
+
+How far to trust it (read in the code, not tried on the real messenger):
+
+- A DM stays a DM when a third person joins, because the member count isn't checked at step 2. With DMs Off, mentions there would be missed. **Change:** a room with three or more people is a group unless the bridge says otherwise. Bots don't count.
+- A named chat of two people is a group. That is usually right.
+- An open group that anyone can join is shown as a channel. **Change:** settings go by whether the person can post, so one they can post in gets the group menu.
+- `docs/KNOX_MATRIX_BRIDGE.md` tells the bridge to send `io.nexusai.room_kind`, but the code reads `com.nexusai.room_kind`. If the bridge follows that document, its label is ignored. **Change:** read both, and check the other `io.nexusai.` fields there too.
+
+**Announcement channel the person can't post in:** nothing can be sent, so its menu has one item, "Posty reads it", on by default. Off keeps it out of the brief.
 
 ## Read marks
 
@@ -59,17 +81,19 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 
 | Today | Becomes |
 |---|---|
-| On @Posty and On @you both off | Both Off |
+| A DM, with On @you on | Direct messages: Ask |
+| A DM, otherwise | Direct messages: Off |
+| A group, On @Posty or On @you on (@you is off by default) | Mentions in groups: Ask |
+| On @Posty and On @you both off | Everything Off |
 | On @Posty on (the default) | When you write @posty: Ask |
-| Otherwise, whether On @you is on or off (off is the default) | Messages to me: Ask |
-| On @you with "On your behalf" set to Auto (only by choice) | Messages to me: Auto |
-| A messenger with no switches, AI level Off | Both Off |
+| On @you with "On your behalf" set to Auto (only by choice) | That chat's message setting: Auto |
+| A messenger with no switches, AI level Off | Everything Off |
 | App-wide Confirm or Plan | Changing tools on Ask |
 | App-wide Auto | Auto |
 | Custom | Each tool keeps its own choice |
 
 - The new app-wide default is Ask. Today it is Auto (`YOLO_DEFAULT`), so an update first saves each existing user's current choice.
-- What people will notice: DMs and mentions now wake Posty, and their own @posty asks wait before sending. "Direct requests" is Auto by default today and can't be told apart from a choice, so it becomes Ask. To confirm.
+- What people will notice: mentions in groups now wake Posty, their own @posty asks wait before sending ("Direct requests" is Auto by default today and can't be told apart from a choice), and DMs start nothing until switched on.
 
 ## Smaller choices, made by Claude and easy to change
 

@@ -1612,7 +1612,7 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 97. Messenger: Posty answers as a reply, and a reply to it wakes Posty without a tag (asked 2026-12-29)
 
-**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles when Posty wakes: every DM message, mentions in groups. It doesn't settle replies without a tag.
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It settles when Posty wakes: every DM message where DMs are switched on, mentions in groups. It doesn't settle replies without a tag.
 
 **What:** in a room, Posty's answer is posted as a reply to the message that asked. When the person replies to that answer, Posty carries on without "@posty". It stays silent when the reply is meant for others, such as "somebody check this answer".
 **Why:** the person's words: "if i again reply to it without tag then we can allow posty trigger to work", but "posty should be so intelligent that it should not reply based on the context". They called it tricky.
@@ -1716,7 +1716,7 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 
 ## 106. Messenger: one simple setting for when Posty wakes up, and Posty knows when to stay quiet (asked 2026-12-30, for later)
 
-**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the table suggested below: two settings per chat, each Off, Ask or Auto.
+**Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It replaces the table suggested below: defaults for DMs, group mentions and your own @posty, each Off, Ask or Auto.
 
 **What:** the person chooses when Posty wakes up in a room: on every message, or only on mentions. There's a default for each kind of room (direct messages, groups, announcements) and an exception for a single room. Awake isn't the same as speaking: Posty decides whether it has something worth saying, and is otherwise silent.
 **Why:** the person's words: "posty wakes up based on dms, groups, announcement … wakes up on all messages or mentions… so that in group also if posty has some more insights it can message … and be intelligent enough to understand when or when not to speak… since dms does not have mentions … that is why we need wakes on all messages here". The settings should be "default and specifics in a simplified and easy to follow" way.
