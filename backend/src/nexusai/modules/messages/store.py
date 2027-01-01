@@ -174,6 +174,7 @@ REPLY_RULES_MIGRATION = Migration(
     "chat_reply_rules_001",
     f"""
 ALTER TABLE chat_outbox ADD COLUMN by_person INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE chat_outbox ADD COLUMN forwarded_from TEXT;
 UPDATE chat_rooms SET posty_rules = {_rules_sql("posty_rules")} WHERE posty_rules IS NOT NULL;
 UPDATE chat_rooms SET posty_rules = CASE ai_level
   WHEN 'off' THEN '{{"messaged":"off","tagged":"off","posty":"off"}}'
@@ -815,6 +816,7 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         reply_where=reply if can_send else "nexusai",
         reply_custom=room["reply_where"] is not None,
         can_send=can_send,
+        can_change=can_send and bool(manifest and manifest.settings.get("matrix")),
         person=next(
             (
                 member["source_person_id"]
@@ -1081,7 +1083,41 @@ def _escape(word: str) -> str:
 # Sending (only for sources with `send`, after the person's approval)
 
 
-def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> OutgoingMessage:
+def source_id(db: Database, message: int) -> str | None:
+    rows = db.fetch_all("SELECT source_message_id FROM chat_messages WHERE id = ?", (message,))
+    return str(rows[0]["source_message_id"]) if rows else None
+
+
+def reply_target(db: Database, room: int, reply_to: str | None) -> str | None:
+    """The messenger's id of the message a send answers, given its id or its #number in the room.
+    A message deleted since is answered by a plain one."""
+    if not reply_to:
+        return None
+    number = reply_to.lstrip("#")
+    if number.isdigit():
+        found = db.fetch_all(
+            f"SELECT source_message_id, deleted_at FROM ({NUMBERED}) WHERE number = ?",  # noqa: S608
+            (room, int(number)),
+        )
+    else:
+        found = db.fetch_all(
+            "SELECT source_message_id, deleted_at FROM chat_messages"
+            " WHERE room = ? AND source_message_id = ?",
+            (room, reply_to),
+        )
+    if not found:
+        return reply_to
+    return None if found[0]["deleted_at"] else str(found[0]["source_message_id"])
+
+
+def queue_send(
+    ctx: Context,
+    room: int,
+    text: str,
+    reply_to: str | None,
+    by_person: bool = False,
+    forwarded_from: str | None = None,
+) -> OutgoingMessage:
     """Puts a message in the source's outbox: an event its plugin listens for, and a file in
     Home/messages/outbox/<source>/ for plugins that watch a folder. The plugin sends it and
     ingests it back with client_id set, which marks it sent."""
@@ -1109,6 +1145,7 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
         source_room_id=found["source_room_id"],
         text=text.strip(),
         reply_to=reply_to,
+        forwarded_from=forwarded_from,
         created=_now(),
     )
     folder = ctx.config.home / "messages" / "outbox" / found["source"]
@@ -1116,7 +1153,7 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "INSERT INTO chat_outbox (id, source, room, text, reply_to, created, tried,"
-            " status) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting')",
+            " status, by_person, forwarded_from) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)",
             (
                 outgoing.id,
                 outgoing.source,
@@ -1125,6 +1162,8 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
                 reply_to,
                 outgoing.created,
                 outgoing.created,
+                int(by_person),
+                forwarded_from,
             ),
         )
         work.emit("message.outgoing", outgoing.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
@@ -1219,6 +1258,7 @@ def outbox(db: Database, source: str) -> list[OutgoingMessage]:
             source_room_id=row["source_room_id"],
             text=row["text"],
             reply_to=row["reply_to"],
+            forwarded_from=row["forwarded_from"],
             created=row["created"],
             status=row["status"],
         )

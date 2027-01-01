@@ -706,6 +706,9 @@ def matter_follows_reminder(event: AppEvent, ctx: Context) -> None:
 def posty_tag(event: AppEvent, ctx: Context) -> None:
     """A tag decided at ingest: Posty answers in the room's chat when the room allows it."""
     rooms.on_tagged(ctx, current(), event.payload)
+    # A DM waits for a quiet moment: the clock has to know when that is.
+    if _scheduler:
+        _scheduler.poke()
 
 
 @agent_module.query("messages.roomSessions")

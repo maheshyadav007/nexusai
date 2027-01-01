@@ -423,6 +423,8 @@ class SessionRuntime:
                     }
                 )
                 continue
+            if json.loads(turn["context"] or "{}").get("silent"):
+                continue
             parts = self.db.fetch_all(
                 "SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (turn["id"],)
             )
@@ -1226,10 +1228,13 @@ class SessionRuntime:
             setting_up=keeps,
         )
         permissions = policy.load_permissions(self.db)
+        replied = bool((own_context.get("send") or {}).get("replied"))
         built[:] = [
             tool
             for tool in built
             if policy.mode_allows_tool(mode, tool.name, keeps)
+            # Only a run a reply started may end without a word.
+            and (tool.name != "stay_silent" or replied)
             # What someone else asked for is suggested to the person, never made for them.
             and (origin != rooms.MENTION or tool.name not in ("create_tasks", "create_reminders"))
             # A listed tool that's off says so when called; its twin isn't offered at all.
@@ -1238,6 +1243,8 @@ class SessionRuntime:
         shown = tools.shown_for(engine, has_email)
         if shown is not None and suggests:
             shown = shown | policy.SUGGESTING
+        if shown is not None and replied:
+            shown = shown | {"stay_silent"}
         if shown is not None and keeps:
             shown = shown | tools.SETTING_UP
         if subagent:
@@ -1745,6 +1752,16 @@ class SessionRuntime:
         else:
             parts.append({"type": "finish"})
         checkpoint = self._latest_checkpoint(session)
+        silent = bool(
+            self.db.fetch_all(
+                "SELECT 1 FROM agent_parts WHERE turn = ? AND part LIKE"
+                ' \'%"toolName": "stay_silent"%\'',
+                (turn,),
+            )
+        )
+        if silent:
+            # Whatever it muttered on the way out is neither shown nor counted as new.
+            parts = [part for part in parts if part.get("type") != "text-delta"]
         # The final stream parts, session state and turn closure become visible together.
         # Otherwise [DONE] can race a still-running session, or a new request can see
         # a completed session whose previous turn has not closed yet.
@@ -1768,6 +1785,17 @@ class SessionRuntime:
                 work.tx.execute(
                     "INSERT INTO agent_parts (turn, part) VALUES (?, ?)",
                     (turn, json.dumps(part, default=str)),
+                )
+            if silent:
+                work.tx.execute(
+                    "DELETE FROM agent_parts WHERE turn = ? AND part LIKE"
+                    ' \'%"type": "text-delta"%\'',
+                    (turn,),
+                )
+                work.tx.execute(
+                    "UPDATE agent_turns SET context = json_set(COALESCE(context, '{}'),"
+                    " '$.silent', 1) WHERE id = ?",
+                    (turn,),
                 )
             for payload in ({"id": session}, {"id": session, "status": status}):
                 work.emit("session.changed", payload, source="agent", trace_id=self.ctx.trace_id)

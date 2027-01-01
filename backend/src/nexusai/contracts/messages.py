@@ -298,6 +298,8 @@ class RoomRow(BaseModel):
     # The room set where answers go itself, instead of following its messenger.
     reply_custom: bool = False
     can_send: bool
+    # The person can edit and delete what they wrote here (Matrix).
+    can_change: bool = False
     # The messenger can send but this room won't let the person post (Matrix power levels).
     read_only: bool = False
     # A DM: the other person's id, so their card can open this room.
@@ -384,6 +386,42 @@ class SetRoom(BaseModel):
     reset: list[Literal["posty", "reply_where"]] = Field(default_factory=list)
 
 
+class SendToRoom(BaseModel):
+    """The person's own words into a chat, typed by them: no approval, they are theirs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    room: int
+    text: str = Field(min_length=1, max_length=4000)
+    # The message this answers.
+    reply_to: int | None = None
+
+
+class ForwardMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+    room: int
+    line: str = Field(default="", max_length=2000)
+
+
+class EditMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class DeleteMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+
+
+class MessageDone(BaseModel):
+    ok: bool = True
+
+
 class SearchMessages(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -411,6 +449,8 @@ class OutgoingMessage(BaseModel):
     source_room_id: str
     text: str
     reply_to: str | None = None
+    # Who first wrote it, when the person forwarded a message.
+    forwarded_from: str | None = None
     created: str
     status: Literal["waiting", "sent", "failed"] = "waiting"
 

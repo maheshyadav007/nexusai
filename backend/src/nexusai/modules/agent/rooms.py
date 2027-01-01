@@ -36,6 +36,7 @@ WAITING_MIGRATION = Migration(
     "agent_rooms_002", "ALTER TABLE agent_room_decisions ADD COLUMN waiting TEXT;"
 )
 ORIGIN = "room"
+WITHDRAWN = "withdrawn"
 # The tags that mean someone else wrote to the person.
 THEIRS = ("mentions_me", "to_me")
 # In a DM, Posty waits for a quiet moment, so several lines get one answer.
@@ -249,7 +250,9 @@ def _request(ctx: Context, session: str, events: list[MessageTagged]) -> TurnReq
         text,
         ORIGIN,
         words,
-        context_text(db, last.room, last.message),
+        "\n\n".join(
+            filter(None, [context_text(db, last.room, last.message), _withdrawn_text(db, session)])
+        ),
         agent=agent,
         cause=f"message:{last.message}",
         context=run_context(db, last.room, last.message, send_level(ctx, last)),
@@ -259,12 +262,16 @@ def _request(ctx: Context, session: str, events: list[MessageTagged]) -> TurnReq
 def run_context(db: Database, room: int, message: int | None, level: str) -> dict[str, Any]:
     """What a run started in a chat carries: how it sends there, and the message it answers."""
     found = (
-        db.fetch_all("SELECT source_message_id FROM chat_messages WHERE id = ?", (message,))
+        db.fetch_all(
+            "SELECT source_message_id, reply_to FROM chat_messages WHERE id = ?", (message,)
+        )
         if message is not None
         else []
     )
     answers = found[0]["source_message_id"] if found else None
-    return {"room": room, "send": {"room": room, "level": level, "reply_to": answers}}
+    replied = bool(found and found[0]["reply_to"])
+    send = {"room": room, "level": level, "reply_to": answers, "replied": replied}
+    return {"room": room, "send": send}
 
 
 def _mention_request(
@@ -352,6 +359,8 @@ def _queue(ctx: Context, runtime: Any, event: MessageTagged) -> None:
     it (start_waiting)."""
     db = ctx.bus.db
     session = open_session(ctx, runtime, event.room).session
+    if event.tag == "mentions_posty":
+        _withdraw(ctx, runtime, session, event)
     with db.transaction() as tx:
         # Room text is other people's words: the chat reads as untrusted from here, before any
         # run (now or queued) can call a tool.
@@ -365,6 +374,45 @@ def _queue(ctx: Context, runtime: Any, event: MessageTagged) -> None:
         else "It starts with what came with it.",
         session,
         waiting=event.model_dump_json(),
+    )
+
+
+def _withdraw(ctx: Context, runtime: Any, session: str, event: MessageTagged) -> None:
+    """The person replied again while a send waited for their yes: that card is withdrawn unsent,
+    and the next run is told what it said."""
+    db = ctx.bus.db
+    if not db.fetch_all(
+        "SELECT 1 FROM chat_messages WHERE id = ? AND reply_to IS NOT NULL", (event.message,)
+    ):
+        return
+    rows = db.fetch_all(
+        "SELECT id FROM tool_approvals WHERE session = ? AND tool = 'messages_reply'"
+        " AND status = 'pending'",
+        (session,),
+    )
+    if not rows:
+        return
+    with db.transaction() as tx:
+        for row in rows:
+            tx.execute("UPDATE tool_approvals SET reason = ? WHERE id = ?", (WITHDRAWN, row["id"]))
+    runtime.stop(session)
+
+
+def _withdrawn_text(db: Database, session: str) -> str:
+    rows = db.fetch_all(
+        "SELECT id, detail FROM tool_approvals WHERE session = ? AND reason = ?",
+        (session, WITHDRAWN),
+    )
+    if not rows:
+        return ""
+    with db.transaction() as tx:
+        tx.execute(
+            "UPDATE tool_approvals SET reason = 'Withdrawn.' WHERE session = ? AND reason = ?",
+            (session, WITHDRAWN),
+        )
+    return (
+        "You had drafted this and it was waiting for the person's yes when they replied again, so"
+        " it wasn't sent. Offer a new one, or stay silent:\n" + untrusted(rows[-1]["detail"])
     )
 
 

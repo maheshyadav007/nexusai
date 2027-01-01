@@ -467,6 +467,7 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "messages_thread": "read",
     "messages_search": "read",
     # The agents' own jobs, and suggestions that wait for the person's yes.
+    "stay_silent": "read",
     "update_brief": "data",
     "record_triage": "data",
     "record_groups": "data",

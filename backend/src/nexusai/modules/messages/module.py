@@ -16,7 +16,10 @@ from watchdog.observers import Observer
 
 from nexusai.contracts.events import AppEvent
 from nexusai.contracts.messages import (
+    DeleteMessage,
+    EditMessage,
     ForgetMessageSource,
+    ForwardMessage,
     FoundMessages,
     GetMessageSummary,
     GetMessenger,
@@ -27,6 +30,7 @@ from nexusai.contracts.messages import (
     ListOutbox,
     ListRooms,
     MarkRoomRead,
+    MessageDone,
     MessageSourceList,
     MessageSummary,
     MessengerPage,
@@ -36,6 +40,7 @@ from nexusai.contracts.messages import (
     RoomView,
     SaveMessageSource,
     SearchMessages,
+    SendToRoom,
     SetMessenger,
     SetRoom,
 )
@@ -113,6 +118,35 @@ def mark_read(command: MarkRoomRead, ctx: Context) -> RoomView:
         # Read here either way; Matrix hears it next time the room opens.
         log.warning("matrix_mark_read_failed", room=command.id, reason=type(error).__name__)
     return store.view(ctx.bus.db, command.id, None, 200)
+
+
+@messages_module.command("messages.send")
+def send_to_room(command: SendToRoom, ctx: Context) -> MessageDone:
+    answered = None
+    if command.reply_to is not None:
+        answered = store.reply_target(
+            ctx.bus.db, command.room, store.source_id(ctx.bus.db, command.reply_to)
+        )
+    store.queue_send(ctx, command.room, command.text, answered, by_person=True)
+    return MessageDone()
+
+
+@messages_module.command("messages.forward")
+def forward_message(command: ForwardMessage, ctx: Context) -> MessageDone:
+    matrix.forward(ctx, command.message, command.room, command.line)
+    return MessageDone()
+
+
+@messages_module.command("messages.edit")
+def edit_message(command: EditMessage, ctx: Context) -> MessageDone:
+    matrix.change(ctx, command.message, command.text)
+    return MessageDone()
+
+
+@messages_module.command("messages.delete")
+def delete_message(command: DeleteMessage, ctx: Context) -> MessageDone:
+    matrix.change(ctx, command.message, None)
+    return MessageDone()
 
 
 @messages_module.command("messages.room.set")

@@ -1348,6 +1348,14 @@ _ABOUT = Field(
 )
 
 
+class _StaySilent(BaseModel):
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
+def stay_silent(tool_call_id: str) -> str:
+    return "Nothing is shown or sent."
+
+
 class _MentionTask(BaseModel):
     title: str = Field(description="What needs doing, starting with a verb.")
     due: str | None = Field(default=None, description="YYYY-MM-DD, if it has a date.")
@@ -1598,7 +1606,7 @@ GROUP_TOOLS = frozenset({"record_groups"})
 # Search ranks at most this many, so pages go up to 25.
 SEARCH_MOST = 500
 # It ends a run, so judging simple mail takes one model call.
-ENDS_THE_RUN = frozenset({"record_triage", "record_groups", "report_run_result"})
+ENDS_THE_RUN = frozenset({"record_triage", "record_groups", "report_run_result", "stay_silent"})
 LEARNING_ORIGIN = "mail-learn"
 # Owned by the Mail agent (jobs.py). Kept as a name, since other modules read it.
 MAIL_AGENT_ONLY = jobs.JOBS["triage"].tools
@@ -3445,6 +3453,11 @@ def build_tools(
                 " Give your answer in this chat."
             )
 
+        answering = run_context_of(ctx, session)[0].get("send") or {}
+        if answering.get("room") == room:
+            # The answer is a reply to what started the run, so nobody fills in an id.
+            reply_to = reply_to or answering.get("reply_to")
+        reply_to = messages_store.reply_target(ctx.bus.db, room, reply_to)
         # Tagged before approval: the person approves exactly what goes out.
         text = prepared.tagged(ctx, room, text)
         if prepared.keeps(ctx, session):
@@ -4715,6 +4728,13 @@ def build_tools(
         )
 
     specs += work_tools.specs(ctx, guarded, _untrusted, session)
+    specs.append(
+        (
+            stay_silent,
+            _StaySilent,
+            "End the run showing and sending nothing: the reply wasn't meant for you.",
+        )
+    )
     # Only a routine's run reports a result; everywhere else the reply is the result.
     if routines.run_of(ctx.bus.db, session) is not None:
         specs.append(
