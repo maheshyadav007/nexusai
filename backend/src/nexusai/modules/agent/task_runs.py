@@ -19,7 +19,7 @@ from nexusai.contracts.planner import Sending, Task, TaskPerson, WorkStep
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import channel, clock, policy, scheduler, waits, wakeups
+from nexusai.modules.agent import cards, channel, clock, policy, scheduler, waits, wakeups
 from nexusai.modules.agent.context import WAKEUP
 from nexusai.modules.agent.prompts_builder import packaged
 from nexusai.modules.planner import module as planner
@@ -258,8 +258,23 @@ def sync(ctx: Context, runtime: Any) -> None:
                 _look(ctx, runtime, fresh)
 
 
+def _handed(db: Database, task: Task) -> str:
+    """Who is still working on something its chat gave them."""
+    if task.chat is None:
+        return ""
+    owners = db.fetch_all(
+        "SELECT DISTINCT owner FROM team_tasks WHERE assigner_session = ? AND state IN"
+        " ('queued','working','paused','waiting_budget','waiting_event') ORDER BY id",
+        (task.chat,),
+    )
+    return " and ".join(cards.name(db, row["owner"]) for row in owners)
+
+
 def _look(ctx: Context, runtime: Any, task: Task) -> None:
     db = ctx.bus.db
+    handed = _handed(db, task)
+    if handed != task.handed:
+        work.note(_actor(ctx), task.id, handed=handed)
     _set_nudge(ctx, runtime, task)
     if not task.start_at:
         # Told to start now, it doesn't start again at the time it had.
@@ -288,7 +303,8 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         if not (task.needs and _failed(db, task)):
             pulse(ctx, runtime, task, ANSWER)
         return
-    if task.ready or task.needs:
+    if task.ready or task.needs or handed:
+        # Work handed over is waited for: its report wakes Posty.
         return
     if waits_for_you(task):
         # What Posty found is what they say yes to, so it stands with the question.

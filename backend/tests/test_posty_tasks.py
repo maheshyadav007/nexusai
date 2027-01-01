@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from fake_mail import FakeMail, make_mail
 from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import gateway
+from nexusai.modules.agent import gateway, module, task_runs
 from nexusai.modules.agent.providers import TextChunk
 from task_worlds import (
     ANA,
@@ -1208,3 +1208,57 @@ def test_someone_a_task_is_only_about_gets_no_message(
     say_all(client, script, session, "Create a task, review with Priya", [call], [TextChunk("Ok.")])  # fmt: skip
     [made] = ask(client, "tasks.list")["tasks"]
     assert not made["people"] and not made["messages"]
+
+
+def test_work_handed_over_is_waited_for_not_carried_on(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    script.plays["Page"] = lambda run: [TextChunk("Noted.")]
+    made = set_up(client, script, {
+        "title": "Page", "done_when": "It's designed", "steps": [{"text": "Design the page"}],
+    }, session=session)  # fmt: skip
+    ctx = module.current().ctx
+    wait(idle, "the card")
+    with db().transaction() as tx:
+        tx.execute(
+            "UPDATE tasks SET chat = ?, started = '2030', needs = '' WHERE id = ?",
+            (session, made["id"]),
+        )
+        tx.execute(
+            "INSERT INTO team_tasks (objective, expected_output, done_criteria, assigner,"
+            " assigner_session, owner, state, budget_tokens, created, updated)"
+            " VALUES ('Design', 'x', 'x', 'session', ?, 'mail', 'working', 0, '2030', '2030')",
+            (session,),
+        )
+    before = len(db().fetch_all("SELECT 1 FROM routines WHERE task = ?", (made["id"],)))
+    task_runs.sync(ctx, module.current())
+    now = task(client, made["id"])
+    assert now["handed"] == "Mail agent" and now["stage"] == "waiting_others", now["needs"]
+    assert len(db().fetch_all("SELECT 1 FROM routines WHERE task = ?", (made["id"],))) == before
+    with db().transaction() as tx:
+        tx.execute("UPDATE team_tasks SET state = 'failed'")
+    task_runs.sync(ctx, module.current())
+    wait(lambda: not task(client, made["id"])["handed"] and idle(), "it to go on")
+
+
+def test_a_follow_up_to_a_finished_task_carries_on_in_it(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    made = set_up(client, script, {
+        "title": "Page", "done_when": "It's designed", "steps": [{"text": "Design the page"}],
+    }, session=session)  # fmt: skip
+    with db().transaction() as tx:
+        tx.execute("UPDATE tasks SET status = 'done', started = '2030' WHERE id = ?", (made["id"],))
+    script.plays["Page"] = lambda run: [TextChunk("On it.")]
+    call = script.call(
+        "propose_task", title="Page", todo=f"task:{made['id']}", done_when="Dark too",
+        steps=[{"text": "Add a dark version"}],
+    )  # fmt: skip
+    say_all(client, script, session, "Now a dark version too", [call], [TextChunk("Added.")])
+    now = task(client, made["id"])
+    assert now["status"] != "done" and len(ask(client, "tasks.list")["tasks"]) == 1
+    assert [s["text"] for s in now["steps"]][-1] == "Add a dark version"
