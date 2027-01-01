@@ -22,10 +22,10 @@ Each setting is **Off, Ask or Auto**. Settings has three defaults, and any chat 
 | Setting | Default | What wakes Posty |
 |---|---|---|
 | When someone messages you (DMs) | Off | Every message in a DM |
-| When someone tags @you (groups) | Ask | A message that mentions the person |
-| When you tag @posty | Auto | The person's own message calling @posty, in any chat |
+| When someone tags you (groups) | Ask | A message that mentions the person |
+| When you tag Posty | Auto | The person's own message calling @posty, in any chat |
 
-A chat's menu shows only what fits it: a DM has "When someone messages you" and "When you tag @posty"; a group has "When someone tags @you" and "When you tag @posty".
+A chat's menu shows only what fits it: a DM has "When someone messages you" and "When you tag Posty"; a group has "When someone tags you" and "When you tag Posty".
 
 Someone else's @posty is meant for their own Posty and never starts this one (agreed with the person).
 
@@ -34,7 +34,7 @@ Someone else's @posty is meant for their own Posty and never starts this one (ag
 - A message that names the person and also has @posty still counts as a mention of the person.
 
 - Ask: Posty prepares the reply and waits. Auto: it sends, also to other people.
-- **Off means off.** With "When you tag @posty" Off, @posty typed in that chat is ignored (agreed; it replaces the 2026-12-07 rule for this case). Asking Posty inside Loom still works.
+- **Off means off.** With "When you tag Posty" Off, @posty typed in that chat is ignored (agreed; it replaces the 2026-12-07 rule for this case). Asking Posty inside Loom still works.
 - Only a chat with everything Off is left out of the brief and routines. A DM with "When someone messages you" Off and @posty on Auto is still read.
 - The chat's setting decides only sending into that chat; every other tool follows the person's tool defaults.
 
@@ -83,10 +83,10 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 |---|---|
 | A DM, with On @you on | When someone messages you: Ask |
 | A DM, otherwise | When someone messages you: Off |
-| A group, On @Posty or On @you on (@you is off by default) | When someone tags @you: Ask |
+| A group, On @Posty or On @you on (@you is off by default) | When someone tags you: Ask |
 | On @Posty and On @you both off | Everything Off |
-| On @Posty on (the default) | When you tag @posty: Auto |
-| On @Posty on with "Direct requests" set to Confirm or Plan (only by choice) | When you tag @posty: Ask |
+| On @Posty on (the default) | When you tag Posty: Auto |
+| On @Posty on with "Direct requests" set to Confirm or Plan (only by choice) | When you tag Posty: Ask |
 | On @you with "On your behalf" set to Auto (only by choice) | That chat's message setting: Auto |
 | A messenger with no switches, AI level Off | Everything Off |
 | App-wide Confirm or Plan | Changing tools on Ask |
