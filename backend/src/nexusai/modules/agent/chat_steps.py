@@ -176,7 +176,9 @@ def goals(db: Database, session: str, before_turn: int | None = None) -> list[Go
                     Call(
                         kind_of.removeprefix("tool-"),
                         _arguments(part.get("input")),
-                        part.get("state") == "output-available",
+                        part.get("state") == "output-available"
+                        # A tool that said it did nothing didn't work either.
+                        and not str(part.get("output", "")).startswith("Not "),
                     )
                 )
         if texts:

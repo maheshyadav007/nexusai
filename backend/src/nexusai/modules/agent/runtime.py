@@ -71,6 +71,7 @@ from nexusai.modules.agent.context import PERSON, WAKEUP, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.connectors import local as browser_server
 from nexusai.modules.mail import accounts
 from nexusai.modules.semantic import module as semantic
 
@@ -1782,6 +1783,10 @@ class SessionRuntime:
                     False,
                 )
         self.notifier.wake(turn)
+        if self.db.fetch_all(
+            "SELECT 1 FROM tool_calls WHERE turn = ? AND tool LIKE '%browser_resize'", (turn,)
+        ):
+            browser_server.restore_browser()
         if self.on_turn_end is not None:
             self.on_turn_end(
                 turn, error or ("Run stopped before completion." if status == "stopped" else None)

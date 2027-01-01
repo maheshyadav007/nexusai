@@ -922,6 +922,9 @@ def _usable_skills(
     for folder, skill_files in found.items():
         try:
             parsed = skills.parse(skill_files, "yours")
+            if not parsed.body:
+                unusable.append(f"Skill {folder}: it has no instructions")
+                continue
             if parsed.name in taken:
                 name = f"{plugin}-{parsed.name}"[:64].strip("-")
                 if name in taken:
@@ -1226,8 +1229,23 @@ def one_step(
         waiting=waiting,
         servers=servers,
         needs=needs,
-        skipped=found.skipped,
+        skipped=[*found.skipped, *_unloadable(ctx, found.name)],
     )
+
+
+def _unloadable(ctx: Context, plugin: str) -> list[str]:
+    """Each skill an agent of the plugin names and can't load, so setup never calls it ready."""
+    load_agents(ctx)
+    there = skills.all_skills(ctx)
+    missing = []
+    for identifier, file in plugins.installed_agent_files().items():
+        if file.plugin != plugin:
+            continue
+        for name in skills.listed(file.front):
+            skill = there.get(skills.named_for(ctx.bus.db, identifier, name))
+            if skill is None or not skills.can_load(ctx.bus.db, skill, identifier):
+                missing.append(f"Agent {file.name} names the skill {name}, which it can't load")
+    return missing
 
 
 def _servers_from_settings(ctx: Context, text: str) -> InstallResult:

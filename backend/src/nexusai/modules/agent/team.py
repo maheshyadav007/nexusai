@@ -1610,12 +1610,14 @@ def _close(
             return "Not done: you did this task, so someone else must check it."
         if not is_assigner:
             return "Not done: only the agent that gave the task can verify or reject it."
-        if row["state"] != "reported":
+        # A follow-up on the same work reopens it, in the chat that did it.
+        reopened = action == "reject" and row["state"] == "verified"
+        if row["state"] != "reported" and not reopened:
             return (
                 f"Not done: task {task} is {row['state']}. Only a reported task can be verified "
                 "or rejected. Wait for the report."
             )
-        if action == "reject" and not _rejected_before(db, task):
+        if action == "reject" and (reopened or not _rejected_before(db, task)):
             return _send_back(ctx, row, sender, outcome, _open_run(db, session))
         state = "verified" if action == "verify" else "rejected"
         with ctx.bus.unit_of_work() as work:
@@ -1625,6 +1627,11 @@ def _close(
             )
             _message(work.tx, task, action, sender, row["owner"], outcome.strip() or state, False)
             work.emit("team.changed", {"task": task}, source="agent", trace_id=ctx.trace_id)
+        if state == "verified":
+            return (
+                f"Task {task} verified. If they later want this same work changed, reject it with"
+                " the change: it reopens where it was done."
+            )
         return f"Task {task} {state}."
     if action == "cancel":
         if not is_assigner:

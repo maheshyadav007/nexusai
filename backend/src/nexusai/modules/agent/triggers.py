@@ -15,6 +15,7 @@ from nexusai.contracts.events import AppEvent
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
+    attached,
     briefs,
     bulk_learning,
     cards,
@@ -702,6 +703,14 @@ class Triggers:
             )
             work.emit("team.changed", {"task": task}, source="agent", trace_id=self.ctx.trace_id)
 
+    def _pictures_of(self, turn: int | None) -> list[str] | None:
+        """The pictures the person gave with that message: they go with the work handed over, not
+        just their file names."""
+        rows = self.ctx.bus.db.fetch_all("SELECT items FROM agent_turns WHERE id = ?", (turn,))
+        refs = [str(item["ref"]) for item in json.loads(rows[0]["items"] or "[]")] if rows else []
+        shown = [r for r in refs if attached.pictures_in(self.ctx, [r]) != "[]"]
+        return shown or None
+
     def _wake_owner(self, row: Any) -> None:
         db = self.ctx.bus.db
         session = row["owner_session"]
@@ -771,6 +780,7 @@ class Triggers:
                 told,
                 cause=f"task:{row['id']}",
                 parent_turn=row["assigner_turn"],
+                items=self._pictures_of(row["assigner_turn"]),
             )
         lease = team._iso(team._now() + timedelta(seconds=self.ctx.config.team.lease_seconds))
 
