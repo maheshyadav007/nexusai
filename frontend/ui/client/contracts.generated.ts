@@ -1959,12 +1959,14 @@ export type Today = UsageRow[];
 export type TotalToday = number;
 export type DailyCap = number;
 export type NearCap = boolean;
+export type AgentCap = number;
 export type Period1 = "today" | "week";
 export type Total9 = number;
 export type Previous = number;
 export type Calls2 = number;
 export type ByRoutine = RoutineUsage[];
 export type DailyCap1 = number;
+export type PerAgent = boolean;
 export type Kind4 = string;
 export type Id22 = string | number | null;
 export type Title2 = string | null;
@@ -8147,6 +8149,7 @@ export interface UsageView {
   total_today: TotalToday;
   daily_cap: DailyCap;
   near_cap: NearCap;
+  agent_cap?: AgentCap;
   period?: Period1;
   total?: Total9;
   previous?: Previous;
@@ -8160,6 +8163,7 @@ export interface UsageView {
  */
 export interface SetDailyCap {
   daily_cap: DailyCap1;
+  per_agent?: PerAgent;
 }
 /**
  * Short facts only.

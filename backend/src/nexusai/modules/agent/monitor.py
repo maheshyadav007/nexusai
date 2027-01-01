@@ -207,8 +207,10 @@ def _silence(ctx: Context, runtime: Any) -> None:
 
 
 def over_daily_cap(ctx: Context, agent: str, origin: str) -> str | None:
+    from nexusai.modules.agent import gateway
+
     """Background work for an agent stops at its daily cap. The person's own messages still go."""
-    cap = ctx.config.team.agent_tokens_per_day
+    cap = gateway.agent_cap(ctx.bus.db, ctx.config.team.agent_tokens_per_day)
     if not cap or origin == cards.PERSON:
         return None
     today = _now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -220,7 +222,7 @@ def over_daily_cap(ctx: Context, agent: str, origin: str) -> str | None:
         ctx,
         "cap",
         f"cap:{agent}:{today.date().isoformat()}",
-        f"{name} reached its {cap:,} tokens for today, so its background work waits for tomorrow.",
+        f"{name} reached its {cap:,} tokens for today, so its background work waits for tomorrow. The limit is in Back office › Usage.",
         agent=agent,
     )
     return f"{name} has used its {cap:,} tokens for today. Background work waits until tomorrow."
