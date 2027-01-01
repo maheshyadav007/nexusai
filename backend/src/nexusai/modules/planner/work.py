@@ -30,7 +30,13 @@ from nexusai.modules.planner import module as planner
 from nexusai.modules.planner import parts
 
 work_module = Module(
-    name="tasks", migrations=[parts.MIGRATION, parts.START_MIGRATION, parts.ASKS_MIGRATION]
+    name="tasks",
+    migrations=[
+        parts.MIGRATION,
+        parts.START_MIGRATION,
+        parts.ASKS_MIGRATION,
+        parts.HANDED_MIGRATION,
+    ],
 )
 MOST_STEPS = 20
 
@@ -476,6 +482,7 @@ def note(ctx: Context, task: int, **values: Any) -> None:
         "nudge_at",
         "start_at",
         "asks_first",
+        "handed",
     }  # noqa: S101
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(

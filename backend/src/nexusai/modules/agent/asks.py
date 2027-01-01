@@ -7,7 +7,7 @@ from typing import Any
 
 from nexusai.contracts.agent import MemoryRow
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import briefs, memory_rows, personalization
+from nexusai.modules.agent import briefs, finish, memory_rows, personalization
 
 PER_DAY = memory_rows.LIMITS["asks_per_day"]
 MOST_ROWS = 2
@@ -44,7 +44,11 @@ def pick(ctx: Context) -> list[MemoryRow]:
     shortcut: evidence count stands in for how often a row would be pushed and for disagreeing
     feedback; rank by recall hits once the run record has enough of them."""
     asked = [i for row in _asked(ctx) for i in json.loads(row["refs"]).get("rows", [])]
-    rows = [r for r in memory_rows.listing(ctx, status="proposed") if not r.expired]
+    rows = [
+        r
+        for r in memory_rows.listing(ctx, status="proposed")
+        if not r.expired and not finish.echoes(r.text)
+    ]
     rows.sort(key=lambda r: r.updated, reverse=True)
     rows.sort(key=lambda r: (asked.count(r.id), -len(r.evidence)))
     return rows[:MOST_ROWS]

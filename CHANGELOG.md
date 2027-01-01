@@ -2,6 +2,20 @@
 
 Newest first. Each entry says what changed for the person using the app, in plain words. Updated with every merge into `main`.
 
+## 2027-01-02
+
+**Fixed**
+- "Remind me" makes a reminder, also when Posty takes the request for a bigger task.
+- Posty no longer asks to keep one of the app's own notes as something you said. Names like project-falcon-phase-2-rollout can be remembered; before, they were taken for a secret key.
+- A to-do that only mentions someone, such as "review it with Priya", no longer grows a message to them.
+- When everyone has answered and a step is still open, the task tells you. Before, it waited without a word.
+- A task that waits for an agent shows who it's waiting for, and Posty isn't woken for nothing.
+- A change to finished work carries on in the same chat, with the new work as a step.
+- A plugin's agents can use that plugin's skills, and setup says which skill an agent can't load.
+- A picture you gave goes along to the agent that gets the work.
+- The browser goes back to its usual size after a run that changed it.
+- Small things: a room is shown by name, not as [room 1 #1]; Posty no longer says a draft has a new subject when it can't set one; a tool that did nothing isn't saved as a step of a skill.
+
 ## 2026-12-29
 
 **Fixed**

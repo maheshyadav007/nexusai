@@ -3636,6 +3636,7 @@ export type StartAt = string | null;
 export type NudgeAt = string | null;
 export type Result3 = string;
 export type Needs2 = string;
+export type Handed = string;
 export type Stage1 = ("planned" | "working" | "waiting_you" | "waiting_others") | null;
 export type Ready = number;
 export type Waiting6 = number;
@@ -11736,6 +11737,7 @@ export interface Task {
   nudge_at?: NudgeAt;
   result?: Result3;
   needs?: Needs2;
+  handed?: Handed;
   stage?: Stage1;
   ready?: Ready;
   waiting?: Waiting6;
