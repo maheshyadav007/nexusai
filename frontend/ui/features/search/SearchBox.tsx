@@ -18,8 +18,8 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
 
-const MAIL_SHOWN = 10;
-const DOCUMENTS_SHOWN = 8;
+const MAIL_SHOWN = 6;
+const DOCUMENTS_SHOWN = 5;
 const SETTLE_MS = 180;
 // Search words worth knowing, one click each into the box.
 const TRY = ["from:", "has:attachment", "is:unread", "is:starred"];
