@@ -6,10 +6,10 @@ Agreed with the person on 2027-01-01 and 02. **Nothing is built until the person
 
 - Only tools need approval. Each tool is **Ask** or **Auto**; the person sets their own defaults.
 - Ask shows a card: **Allow once** or **Always allow**. "Always allow" lasts for that session.
-- The two are one button on every approval card in the app: pressing it allows once, and its arrow opens the app's dropdown with "Always allow", so "always" is never a stray press. The refusing button (Deny, Don't send) stays apart. A group card reads "Allow 3" the same way. Where "Always allow" can't hold, there is no arrow.
+- The two are one button on every approval card in the app. It starts on **Allow once** on each new card, and its arrow offers only the other choice. Picking "Always allow" turns the button into "Always allow", with "Allow once" under the arrow. Nothing is approved until the button itself is pressed. It is the app's button and dropdown menu, reused. The refusing button (Deny, Don't send) stays apart, and a group card works the same ("Allow 3"). Where "Always allow" can't hold, there is no arrow.
 - Plan, Confirm and Custom as modes go away. A tool that is off stays off.
 - Mail and Messenger sending start on Ask. The one exception is the person's own @posty in a chat, which starts on Auto.
-- Messenger uses the approval card the app already has: **Allow once** (with "Always allow" under its arrow) and **Deny**. Today it reads "Approve once" and "Approve for this session".
+- Messenger uses the approval card the app already has: the **Allow once** button with its arrow, and **Deny**. Today it reads "Approve once" and "Approve for this session".
 
 ### "Always allow" sometimes asks again (to-do 127)
 
@@ -128,10 +128,24 @@ The app makes the answer a reply to the message that started the run (the newest
 
 ### Reply and forward for the person
 
-- Right-click a message: **Reply**, **Forward**, Copy, Ask Posty about this, in the menu the app already has.
+Everything done to a message is in its right-click menu (and the keyboard's menu key), the app's own `ContextMenu`. Today it has Copy and "Ask Posty about this".
+
+| Line | Shown on | Needs building |
+|---|---|---|
+| Reply | Any message, where you can send | Yes |
+| Forward | Any message, where some chat can be sent to | Yes |
+| Copy | Any message with words | No |
+| Edit | Your own words, where you can send | Yes: Matrix `m.replace` is read, not sent |
+| Ask Posty about this | Any message | No |
+| Delete | Your own, where you can send. Last, apart, in the danger colour, and asks first | Yes: a Matrix redaction is read, not sent |
+
+A deleted message has no menu. Reactions come in and show, but are left out of the menu: sending them needs an emoji picker the app doesn't have.
+
+**One-way chats (Knox).** Nothing that sends is shown: no Reply, Edit or Delete, and Forward only if another chat can be sent to. Loom can't tell a bridged chat is one-way today, since Matrix says it can post there. **Change:** the bridge marks such rooms `io.nexusai.one_way`, Loom reads it as "can't send", and `KNOX_MATRIX_BRIDGE.md` says so.
+
 - **Reply:** "Replying to Neha Rao" appears above the box, and the box reads "Message sync-platform-dev". Enter sends into the chat as you, with no approval card, since they are your own words. Esc or × goes back to asking Posty. It lasts for one message.
 - **Forward:** pick a chat, add a line if you like, Forward. Matrix has no forwarding, so a copy is sent that starts "Forwarded from Neha Rao" and carries `io.nexusai.forwarded_from`, which Loom reads. Files go along. Forwarding into a mail is for later.
-- Both are missing where you can't post or the messenger can't send (Knox today).
+- **Edit:** the same line above the box reads "Editing your message", with your words in the box.
 
 **Done when** (fake server): each row of the table starts what it says; an FYI reply leaves no trace in the chat; Posty's answer and the person's reply show as replies in another Matrix app; a thread message isn't taken as a reply. How often Posty judges right needs the real model, so ask first.
 
