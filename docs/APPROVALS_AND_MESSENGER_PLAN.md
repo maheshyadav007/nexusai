@@ -22,12 +22,18 @@ Two settings per chat, each **Off, Ask or Auto**, both Ask by default, with app-
 | Setting | What wakes Posty |
 |---|---|
 | Messages to me | Every message in a DM; a mention of the person in a group |
-| @posty | The person writing @posty. Others' @posty never calls it, as now |
+| When you write @posty | The person's own message calling @posty |
+
+Someone else's @posty is meant for their own Posty and never starts this one (agreed with the person).
+
+- The code already does this: only the person's own message is tagged as calling Posty (`tags.tags_for`, MG-15, `test_matrix.py`).
+- New with this plan: in a DM, someone else's message that calls @posty and doesn't name the person isn't a message to them, so it wakes nothing.
+- A message that names the person and also has @posty still counts as a mention of the person.
 
 - Ask: Posty prepares the reply and waits. Auto: it sends, also to other people.
 - Both Off: Posty is off in that chat, and the brief and routines don't read it.
 - Reading of the above, to confirm: the chat's setting decides sending into that chat; every other tool follows the person's tool defaults.
-- Reading of the above, to confirm: @posty on Off ignores @posty typed in the messenger. This narrows the 2026-12-07 rule that @posty always works. Asking Posty inside Loom still works.
+- Reading of the above, to confirm: "When you write @posty" on Off ignores @posty typed in the messenger. This narrows the 2026-12-07 rule that @posty always works. Asking Posty inside Loom still works.
 
 ## Read marks
 
@@ -54,7 +60,7 @@ Nothing is re-read or answered from before the update: Posty's marks start at th
 | Today | Becomes |
 |---|---|
 | On @Posty and On @you both off | Both Off |
-| On @Posty on (the default) | @posty: Ask |
+| On @Posty on (the default) | When you write @posty: Ask |
 | Otherwise, whether On @you is on or off (off is the default) | Messages to me: Ask |
 | On @you with "On your behalf" set to Auto (only by choice) | Messages to me: Auto |
 | A messenger with no switches, AI level Off | Both Off |
