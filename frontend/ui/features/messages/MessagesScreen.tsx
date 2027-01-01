@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomPostyRules, RoomRow } from "@/ui/client/contracts.generated";
 import { useShortDate } from "@/ui/client/format";
 import { useLeadName } from "@/ui/client/home";
-import { replyOptions, ALL_ROOMS, useMarkRoomRead, useOpenRoomSession, useRoomSessions, useRooms, useSetRoom } from "@/ui/client/messages";
+import { replyOptions, useAskBeforeSending, ALL_ROOMS, useMarkRoomRead, useOpenRoomSession, useRoomSessions, useRooms, useSetRoom } from "@/ui/client/messages";
 import { usePinTodos, useTodoPins } from "@/ui/client/work";
 import { useAssistant } from "@/ui/features/assistant/AssistantProvider";
 import { RoomConversation } from "./RoomConversation";
@@ -53,6 +53,8 @@ type MenuFor = (row: RoomRow) => MenuItem[];
 /** What right-clicking a room offers: what can be set for it, and moving it to the side panel. */
 function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
   const setRoom = useSetRoom();
+  const askAgain = useAskBeforeSending();
+  const always = useRoomSessions().data?.items ?? [];
   const agent = useLeadName();
   const markRead = useMarkRoomRead();
   const openRoom = useOpenRoomSession();
@@ -81,6 +83,7 @@ function useRoomMenu(room: number, onChoose: (id: number) => void): MenuFor {
     { id: "pin-todos", label: t(pins.some((pin) => pin.room === row.id) ? "todo.unpin.room" : "todo.pin.room"), onSelect: () => pinTodos.mutate({ room: row.id, pinned: !pins.some((pin) => pin.room === row.id) }) },
     { id: "read", label: t("rooms.markRead"), disabled: !row.unread, onSelect: () => markRead.mutate(row.id) },
     ...posty,
+    ...(always.some((one) => one.room === row.id && one.always) ? [{ id: "ask-again", label: t("rooms.posty.askAgain"), onSelect: () => askAgain.mutate(row.id) }] : []),
     {
       id: "panel",
       label: t("chat.dock"),

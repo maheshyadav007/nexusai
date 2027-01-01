@@ -49,6 +49,10 @@ export const useSendToRoom = () => useRoomCommand((input: { room: number; text: 
 export const useForwardMessage = () => useRoomCommand((input: { message: number; room: number; line: string }) => command("messages.forward", input));
 export const useEditMessage = () => useRoomCommand((input: { message: number; text: string }) => command("messages.edit", input));
 export const useDeleteMessage = () => useRoomCommand((message: number) => command("messages.delete", { message }));
+export function useAskBeforeSending() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: (id: number) => command("messages.askAgain", { id }), onSuccess: () => client.invalidateQueries({ queryKey: ["room-sessions"] }) });
+}
 export const useOpenRoomSession = () => useMutation({ mutationFn: (id: number) => command("messages.roomSession", { id }) });
 
 

@@ -329,3 +329,22 @@ def test_posty_is_given_only_what_is_new_or_changed_since_it_last_read(
         given = str(script.requests[-1].messages[-1].text)
         assert "line-6 corrected" in given and "@Mahesh second" in given
         assert "line-3" in given and "line-2" not in given
+
+
+def test_ask_before_sending_again_takes_always_allow_back(settings: Config, script: Script) -> None:
+    me = [{"source_person_id": fake.ME["source_person_id"]}]
+    with app(settings) as client:
+        install(client)
+        team = chat(client, "team")
+        script.reply = send_into(team)
+        hears(client, said("a", "team", fake.ANA, "@Mahesh 1?", mentions=me))
+        card = wait(lambda: pending(client), "the card")[0]
+        post(client, "approvals.decide", {"id": card["id"], "choice": "session"})
+        wait(idle, "the run")
+        rows = client.post("/api/queries/messages.roomSessions", json={}).json()["items"]
+        assert [row["always"] for row in rows] == [True]
+        rows = post(client, "messages.askAgain", {"id": team})["items"]
+        assert [row["always"] for row in rows] == [False]
+        script.reply = send_into(team)
+        hears(client, said("b", "team", fake.ANA, "@Mahesh 2?", mentions=me))
+        wait(lambda: pending(client), "it asks again")

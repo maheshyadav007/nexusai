@@ -4959,8 +4959,10 @@ export type Room14 = number;
 export type Session26 = string;
 export type Running2 = boolean;
 export type Status30 = ("queued" | "running" | "waiting" | "done" | "failed" | "stopped") | null;
-export type Items10 = RoomSession[];
+export type Always1 = boolean;
 export type Id168 = number;
+export type Items10 = RoomSession[];
+export type Id169 = number;
 export type Room15 = number;
 export type Message9 = number;
 export type Tag4 = "from_me" | "mentions_posty" | "mentions_me" | "to_me" | "mentions_my_team" | "mentions_all";
@@ -4974,9 +4976,9 @@ export type More = boolean;
 export type Mentions3 = number;
 export type MentionsMe3 = number;
 export type MentionsPosty2 = number;
-export type Id169 = number;
+export type Id170 = number;
 export type Name80 = string;
-export type Id170 = string;
+export type Id171 = string;
 export type Room16 = number;
 export type RoomName4 = string;
 export type Text48 = string;
@@ -5009,8 +5011,8 @@ export type PostyWords1 =
   | [string, string, string, string, string, string, string, string, string]
   | [string, string, string, string, string, string, string, string, string, string]
   | null;
-export type Id171 = string;
-export type Id172 = number;
+export type Id172 = string;
+export type Id173 = number;
 export type Name82 = string;
 export type Connected = boolean;
 export type On3 = boolean;
@@ -5047,13 +5049,13 @@ export type Attachments5 = boolean;
 export type Network1 = boolean;
 export type Key13 = string;
 export type Setup = string;
-export type Id173 = number;
+export type Id174 = number;
 export type Key14 = string | null;
 export type Stdio = string;
 export type Http = string;
-export type Id174 = number;
-export type Replace = boolean;
 export type Id175 = number;
+export type Replace = boolean;
+export type Id176 = number;
 export type Name84 = string | null;
 export type On4 = boolean | null;
 export type Mail2 = boolean | null;
@@ -5066,10 +5068,10 @@ export type Places3 = ("sent" | "archive" | "drafts" | "spam" | "trash")[] | nul
 export type Days6 = (30 | 90 | 365) | null;
 export type Attachments6 = boolean | null;
 export type Network2 = boolean | null;
-export type Id176 = number;
+export type Id177 = number;
 export type Connection = number | null;
 export type Limit10 = number;
-export type Id177 = number;
+export type Id178 = number;
 export type Connection1 = number;
 export type Name85 = string;
 export type Time28 = string;
@@ -5092,7 +5094,7 @@ export type Pictures = McpPicture[];
 export type Code = string;
 export type Message10 = string;
 export type TraceId2 = string | null;
-export type Id178 = string;
+export type Id179 = string;
 export type Seq1 = number;
 export type Type2 = string;
 export type Version11 = number;
@@ -5139,7 +5141,7 @@ export type DeveloperOptions1 = boolean | null;
 export type IslandWords1 = boolean | null;
 export type SoundOff1 = string[] | null;
 export type PriorityShows1 = ("waiting_on_you" | "waiting_on_others" | "important" | "folders" | "unfiled")[] | null;
-export type Id179 = string;
+export type Id180 = string;
 export type Name88 = string;
 export type Efforts = string[];
 export type Models1 = AvailableModel[];
@@ -5165,7 +5167,7 @@ export type Provider5 = "claude-cli" | "gemini";
 export type Provider6 = "claude-cli" | "gemini";
 export type Code1 = string;
 export type Provider7 = "claude-cli" | "gemini";
-export type Id180 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
+export type Id181 = "chatgpt" | "litellm" | "claude-cli" | "gemini";
 export type State27 = "ready" | "signed_out" | "missing" | "not_set_up";
 export type Detail11 = string | null;
 export type Models2 = AvailableModel[];
@@ -5240,10 +5242,10 @@ export type About = string;
 export type Fields1 = string[];
 export type Kind43 = string | null;
 export type Kind44 = string | null;
-export type Id181 = number | null;
+export type Id182 = number | null;
 export type About1 = string;
 export type Muted1 = boolean;
-export type Id182 = number;
+export type Id183 = number;
 export type Time32 = string;
 export type Kind45 = string;
 export type Title46 = string;
@@ -5946,6 +5948,7 @@ export interface Contracts {
   OutboxList?: OutboxList;
   ListOutbox?: ListOutbox;
   RoomSession?: RoomSession;
+  AskBeforeSending?: AskBeforeSending;
   ListRoomSessions?: ListRoomSessions;
   RoomSessionList?: RoomSessionList;
   OpenRoomSession?: OpenRoomSession;
@@ -13029,7 +13032,17 @@ export interface RoomSession {
   session: Session26;
   running?: Running2;
   status?: Status30;
+  always?: Always1;
   [k: string]: unknown;
+}
+/**
+ * Takes "Always allow" back for one chat.
+ *
+ * This interface was referenced by `Contracts`'s JSON-Schema
+ * via the `definition` "AskBeforeSending".
+ */
+export interface AskBeforeSending {
+  id: Id168;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13051,7 +13064,7 @@ export interface RoomSessionList {
  * via the `definition` "OpenRoomSession".
  */
 export interface OpenRoomSession {
-  id: Id168;
+  id: Id169;
 }
 /**
  * Event payload: one tag on one message, decided at ingest without a model.
@@ -13094,7 +13107,7 @@ export interface GetMessageSummary {
  * via the `definition` "CustomRoom".
  */
 export interface CustomRoom {
-  id: Id169;
+  id: Id170;
   name: Name80;
   [k: string]: unknown;
 }
@@ -13103,7 +13116,7 @@ export interface CustomRoom {
  * via the `definition` "FailedSend".
  */
 export interface FailedSend {
-  id: Id170;
+  id: Id171;
   room: Room16;
   room_name: RoomName4;
   text: Text48;
@@ -13165,7 +13178,7 @@ export interface SetMessenger {
  * via the `definition` "RetrySend".
  */
 export interface RetrySend {
-  id: Id171;
+  id: Id172;
 }
 /**
  * Never carries its key: only `McpSetup` does.
@@ -13174,7 +13187,7 @@ export interface RetrySend {
  * via the `definition` "McpConnection".
  */
 export interface McpConnection {
-  id: Id172;
+  id: Id173;
   name: Name82;
   connected: Connected;
   on: On3;
@@ -13238,7 +13251,7 @@ export interface McpConnectionAdded {
  * via the `definition` "GetMcpSetup".
  */
 export interface GetMcpSetup {
-  id: Id173;
+  id: Id174;
 }
 /**
  * What to paste into the other agent, by how it connects.
@@ -13266,7 +13279,7 @@ export interface PrepareMcpConnection {}
  * via the `definition` "ConnectMcpConnection".
  */
 export interface ConnectMcpConnection {
-  id: Id174;
+  id: Id175;
   replace?: Replace;
 }
 /**
@@ -13276,7 +13289,7 @@ export interface ConnectMcpConnection {
  * via the `definition` "UpdateMcpConnection".
  */
 export interface UpdateMcpConnection {
-  id: Id175;
+  id: Id176;
   name?: Name84;
   on?: On4;
   mail?: Mail2;
@@ -13295,7 +13308,7 @@ export interface UpdateMcpConnection {
  * via the `definition` "RemoveMcpConnection".
  */
 export interface RemoveMcpConnection {
-  id: Id176;
+  id: Id177;
 }
 /**
  * This interface was referenced by `Contracts`'s JSON-Schema
@@ -13312,7 +13325,7 @@ export interface ListMcpCalls {
  * via the `definition` "McpCall".
  */
 export interface McpCall {
-  id: Id177;
+  id: Id178;
   connection: Connection1;
   name: Name85;
   time: Time28;
@@ -13400,7 +13413,7 @@ export interface ApiError {
  * via the `definition` "AppEvent".
  */
 export interface AppEvent {
-  id: Id178;
+  id: Id179;
   seq: Seq1;
   type: Type2;
   version: Version11;
@@ -13512,7 +13525,7 @@ export interface UpdateSettings {
  * via the `definition` "AvailableModel".
  */
 export interface AvailableModel {
-  id: Id179;
+  id: Id180;
   name: Name88;
   efforts?: Efforts;
   [k: string]: unknown;
@@ -13667,7 +13680,7 @@ export interface ProviderList {
  * via the `definition` "ProviderRow".
  */
 export interface ProviderRow {
-  id: Id180;
+  id: Id181;
   state: State27;
   detail?: Detail11;
   models?: Models2;
@@ -13979,7 +13992,7 @@ export interface ListNotifications {
  * via the `definition` "MarkNotificationsRead".
  */
 export interface MarkNotificationsRead {
-  id?: Id181;
+  id?: Id182;
 }
 /**
  * Notifications from this sender stop (NT-6); muted False lets them through again.
@@ -13996,7 +14009,7 @@ export interface MuteNotifications {
  * via the `definition` "Notification".
  */
 export interface Notification {
-  id: Id182;
+  id: Id183;
   time: Time32;
   kind: Kind45;
   title: Title46;

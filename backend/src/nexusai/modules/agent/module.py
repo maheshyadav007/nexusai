@@ -270,6 +270,7 @@ from nexusai.contracts.mail import (
     MailStatus,
 )
 from nexusai.contracts.messages import (
+    AskBeforeSending,
     ListRoomSessions,
     OpenRoomSession,
     RoomSession,
@@ -714,7 +715,12 @@ def posty_tag(event: AppEvent, ctx: Context) -> None:
 @agent_module.query("messages.roomSessions")
 def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
     """Each room's chat, and whether an agent is working in it, for the rooms' rows."""
+    return _room_sessions(ctx)
+
+
+def _room_sessions(ctx: Context) -> RoomSessionList:
     runtime = current()
+    always = {row["kind"] for row in ctx.bus.db.fetch_all("SELECT kind FROM session_allowances")}
     return RoomSessionList(
         items=[
             RoomSession(
@@ -722,6 +728,7 @@ def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
                 session=row["session"],
                 running=runtime.active_turn(row["session"]) is not None,
                 status=row["status"],
+                always=policy.send_kind(row["room"]) in always,
             )
             for row in ctx.bus.db.fetch_all(
                 "SELECT r.room, r.session, s.status FROM agent_room_sessions r"
@@ -734,6 +741,16 @@ def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
 @agent_module.command("messages.roomSession")
 def room_session(command: OpenRoomSession, ctx: Context) -> RoomSession:
     return rooms.open_session(ctx, current(), command.id)
+
+
+@agent_module.command("messages.askAgain")
+def ask_before_sending(command: AskBeforeSending, ctx: Context) -> RoomSessionList:
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "DELETE FROM session_allowances WHERE kind = ?", (policy.send_kind(command.id),)
+        )
+        work.emit("messages.changed", {}, source="agent", trace_id=ctx.trace_id)
+    return _room_sessions(ctx)
 
 
 @agent_module.on("team.changed", "agent.team_changed")

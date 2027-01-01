@@ -3954,6 +3954,7 @@
   "rooms.posty.messaged": "When someone messages you",
   "rooms.posty.tagged": "When someone tags you",
   "rooms.posty.posty": "When you tag {agent}",
+  "rooms.posty.askAgain": "Ask before sending again",
   "rooms.posty.reads": "{agent} reads it",
   "rooms.reply.off": "Off",
   "rooms.reply.ask": "Ask",

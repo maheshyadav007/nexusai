@@ -481,6 +481,16 @@ class RoomSession(BaseModel):
     # An agent is working in the room's chat right now.
     running: bool = False
     status: SessionStatus | None = None
+    # "Always allow" was chosen here: Posty sends into this chat without asking.
+    always: bool = False
+
+
+class AskBeforeSending(BaseModel):
+    """Takes "Always allow" back for one chat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
 
 
 class ListRoomSessions(BaseModel):
