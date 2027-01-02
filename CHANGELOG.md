@@ -14,6 +14,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
 
 **Fixed**
+- A picture Posty makes now shows a "Made a picture" step, Posty no longer has to search for the tool first, and the broken link under the picture is gone.
 - "A chat finished" no longer pops up each time a run is held for a limit or an unreachable model. You get one note saying why work is waiting, and a chat you typed in that fails tells you too.
 - A server error is tried again after 5, 15 and 45 seconds, so a short outage passes by itself.
 - The hidden limit of 10 million tokens a day for each agent is off. It's now beside the daily limit in Back office › Usage.
