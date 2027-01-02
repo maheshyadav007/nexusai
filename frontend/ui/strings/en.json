@@ -612,6 +612,7 @@
   "search.label": "Search mail and documents",
   "search.placeholder": "Search mail and documents",
   "search.title": "Search",
+  "search.text.clear": "Clear the words",
   "search.words": "Search for",
   "search.sender": "From",
   "search.from": "After",
