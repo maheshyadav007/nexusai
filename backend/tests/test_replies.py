@@ -12,8 +12,8 @@ import fake_messages as fake
 import test_messages as message_tests
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
+from nexusai.modules.agent import finish, policy, rooms
 from nexusai.modules.agent import module as agent
-from nexusai.modules.agent import policy, rooms
 from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.messages import store
@@ -357,6 +357,46 @@ def test_a_typed_ask_goes_by_the_chats_setting_alone(
         assert len(pending(client)) == (where == "the chat's box" and not sent)
         answers = [m.text for m in script.requests[-1].messages if m.role == "tool"]
         assert where == "the chat's box" or sent or answers[0].startswith("Ready.")
+
+
+@pytest.mark.parametrize("where", ["the chat's box", "another chat"])
+def test_a_typed_line_that_asks_for_no_send_doesnt_send_even_on_auto(
+    settings: Config, script: Script, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    monkeypatch.setattr(finish, "CHECKS", True)
+    asked: list[str] = []
+    sends = send_into(0)
+
+    def reply(request: ModelRequest) -> list[Any]:
+        if "Did they ask for a message" in request.instructions:
+            asked.append(request.messages[-1].text)
+            return [TextChunk("NO")]
+        if "Reply with three lines" in request.instructions:
+            return [TextChunk("ASKS: NONE\nKIND: CHAT\nTELLS: NONE")]
+        return sends(request)
+
+    with app(settings) as client:
+        install(client)
+        room = chat(client, "team", posty="auto")
+        sends = send_into(room)
+        script.reply = reply
+        runtime = agent.current()
+        session = (
+            post(client, "messages.roomSession", {"id": room})["session"]
+            if where == "the chat's box"
+            else runtime.create("Elsewhere", [], "session").id
+        )
+        runtime.dispatch(TurnRequest(session, "hi"))
+        wait(lambda: pending(client) or runtime.active_turn(session) is None, "a card or the end")
+        assert "Now, the person: hi" in asked[0]
+        assert not db().fetch_all("SELECT 1 FROM chat_outbox")
+        if where == "the chat's box":
+            card = pending(client)[0]
+            assert card["reason"] == "You didn't ask for this to be sent."
+            # A no stays a no, whatever the check would say the second time.
+            post(client, "approvals.decide", {"id": card["id"], "choice": "deny"})
+            wait(lambda: runtime.active_turn(session) is None, "the end")
+            assert not db().fetch_all("SELECT 1 FROM chat_outbox")
 
 
 def test_what_someone_else_wrote_cant_send_into_another_chat(

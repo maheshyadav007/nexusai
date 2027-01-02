@@ -214,6 +214,8 @@ def write(
         from nexusai.modules.agent import rooms
 
         at_once = rooms.sends_unasked(db, letter.room)
+        if at_once and task is None:
+            at_once = rooms.asked_to_send(ctx, session)
     earlier = db.fetch_all(
         "SELECT id, state FROM task_messages WHERE session = ? AND tool_call = ?", (session, call)
     )
