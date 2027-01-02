@@ -87,7 +87,7 @@ def test_a_sent_reply_never_starts_posty_whatever_its_echo_looks_like(
             reader.sync_once()
             ctx = agent.current().ctx
             room = matrix_tests.room_row_of(db(), matrix_room).id
-            store.set_room(ctx, room, None, None, None, store.RoomPostyRules(tagged="ask"))
+            store.set_room(ctx, room, None, None, store.RoomPostyRules(tagged="ask"))
             say(OWNER, ASK, [])
             reader.sync_once()
             wait_for(lambda: len(turns()) == 1 and idle())

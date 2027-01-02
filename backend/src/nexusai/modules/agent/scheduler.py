@@ -422,7 +422,7 @@ class Scheduler:
         """Chat messages that waited for their sender to be quiet."""
         from nexusai.modules.agent import module
 
-        rooms.carry_on(self.ctx, module.current())
+        rooms.run_quiet(self.ctx, module.current())
 
     def _overdue(self, now: datetime) -> None:
         """Kept tasks whose date has passed. Uses no model, and tells the person once for each

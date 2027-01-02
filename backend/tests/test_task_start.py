@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail
 from nexusai.api.app import create_app
+from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import finish, gateway, module
+from nexusai.modules.agent import finish, gateway, module, policy
 from nexusai.modules.agent.providers import TextChunk
 from task_worlds import RAVI, Posty, Run, db, idle, know, say_all, sent_to, set_up, task
 from test_agent_sessions import approvals, new_session, start_turn
@@ -178,12 +179,16 @@ def test_what_goes_to_others_waits_for_start_and_then_for_its_time(
     assert task(client, number)["stage"] == "waiting_others"
 
 
-@pytest.mark.parametrize(("chosen", "text"), [("confirm", "tonight, my spend"), ("auto", "my spend please")])  # fmt: skip
-def test_a_time_nobody_gave_or_a_careful_mode_still_waits_for_start(
-    client: TestClient, script: Posty, chosen: str, text: str
-) -> None:
-    do(client, "permissions.save", yolo=chosen == "auto")
-    found = set_up(client, script, spend(start_at=later(), start_words="tonight"), text)
+def was_confirm() -> None:
+    """Someone who had chosen Confirm actions, as the update saves them: Ask, asking per change."""
+    policy.save_permissions(db(), Permissions.model_validate(policy.upgraded({"mode": "confirm"})))
+
+
+def test_a_time_nobody_gave_still_waits_for_start(client: TestClient, script: Posty) -> None:
+    do(client, "permissions.save", yolo=True)
+    found = set_up(
+        client, script, spend(start_at=later(), start_words="tonight"), "my spend please"
+    )
     assert not found["started"] and not wakeups(found["id"])
 
 
@@ -208,13 +213,13 @@ def test_a_start_says_whose_words_it_is(client: TestClient, script: Posty) -> No
     assert "copy the person's own words" in said and not ask(client, "tasks.list")["tasks"]
 
 
-def test_a_careful_mode_starts_what_only_looks_and_asks_before_each_change(
+def test_a_task_of_a_former_confirm_user_still_asks_before_each_change(
     client: TestClient, script: Posty, fake: FakeMail
 ) -> None:
     """Research that asks the person one thing midway waited for Start (2026-12-27)."""
     connect(client, fake)
     know(client, fake, RAVI)
-    do(client, "permissions.save", yolo=False)
+    was_confirm()
     told: list[str] = []
 
     def play(run: Run) -> list[Any]:
@@ -248,24 +253,6 @@ def test_a_careful_mode_starts_what_only_looks_and_asks_before_each_change(
     assert task(client, found["id"])["ready"] == 1 and not fake.sent
 
 
-@pytest.mark.parametrize(
-    ("chosen", "given"),
-    [
-        ("confirm", {"people": [{"name": "Ravi"}], "steps": [{"text": "His number", "person": "Ravi"}]}),
-        ("confirm", {"steps": [{"text": "Read it", "waits_for": {"on": "mail", "sender": "Ravi"}}]}),
-        ("plan", {}),
-    ],
-)  # fmt: skip
-def test_what_goes_to_others_or_waits_for_something_still_needs_start_there(
-    client: TestClient, script: Posty, fake: FakeMail, chosen: str, given: dict[str, Any]
-) -> None:
-    connect(client, fake)
-    know(client, fake, RAVI)
-    do(client, "permissions.save", yolo=chosen == "auto")
-    found = set_up(client, script, spend(**given))
-    assert not found["started"] and not wakeups(found["id"])
-
-
 def changes(script: Posty) -> Any:
     def play(run: Run) -> list[Any]:
         if not run.called:
@@ -279,31 +266,21 @@ def titles(client: TestClient) -> list[str]:
     return [t["title"] for t in ask(client, "tasks.list")["tasks"]]
 
 
-def test_one_the_person_started_there_goes_on_without_more_questions(
-    client: TestClient, script: Posty
-) -> None:
-    do(client, "permissions.save", yolo=False)
-    script.plays["December spend"] = changes(script)
-    given = spend(steps=[{"text": "Add up"}, {"text": "Read it", "waits_for": {"on": "file", "words": "spend"}}])  # fmt: skip
-    found = set_up(client, script, given)
-    assert not found["started"]
-    do(client, "tasks.start", id=found["id"])
-    wait(lambda: "Made 1" in titles(client) and idle(), "the change")
-    assert not approvals(client)
-
-
-def test_one_that_started_itself_there_still_asks_after_a_restart_and_a_press_of_start(
+def test_a_task_saved_as_asking_first_still_asks_after_a_restart_and_a_press_of_start(
     app_config: Config, script: Posty
 ) -> None:
     script.plays["December spend"] = changes(script)
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
-        do(client, "permissions.save", yolo=False)
+        was_confirm()
         session = new_session(client)
         given = spend(steps=[{"text": "Add up"}, {"text": "File it"}])
         script.replies = [[script.call("propose_task", **given)], [TextChunk("Started.")]]
         start_turn(client, session, "add up my spend and file it")
         wait(lambda: approvals(client), "the first change to be asked about")
         number = next(t["id"] for t in ask(client, "tasks.list")["tasks"])
+        # As a task saved before the update is: it asks before each change, for good.
+        with db().transaction() as tx:
+            tx.execute("UPDATE tasks SET asks_first = 1 WHERE id = ?", (number,))
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
         # The question is still there, and what it asked about still not done.
         [pending] = approvals(client)

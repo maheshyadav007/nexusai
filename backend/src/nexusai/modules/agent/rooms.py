@@ -567,6 +567,16 @@ def carry_on(ctx: Context, runtime: Any) -> None:
         run_waiting(ctx, runtime, session)
 
 
+def run_quiet(ctx: Context, runtime: Any) -> None:
+    """Start the DMs that waited for quiet. Only DMs: a group's queued asks may be half of a batch
+    still coming in, and that batch's last one starts them."""
+    for row in ctx.bus.db.fetch_all(
+        "SELECT DISTINCT d.session FROM agent_room_decisions d JOIN chat_rooms r ON r.id = d.room"
+        " WHERE d.decision = 'queued' AND d.waiting IS NOT NULL AND r.kind = 'direct'"
+    ):
+        run_waiting(ctx, runtime, str(row["session"]))
+
+
 def waiting_sessions(db: Database) -> list[str]:
     return [
         str(row["session"])

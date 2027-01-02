@@ -598,4 +598,5 @@ def test_a_rooms_marks_stay_until_the_person_writes_there(settings: Config, scri
             "session": session,
             "running": False,
             "status": "done",
+            "always": False,
         } in listed
