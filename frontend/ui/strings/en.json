@@ -1481,6 +1481,7 @@
   "feedback.target.memory": "A suggestion",
   "feedback.about.memory": "A suggestion",
   "permissions.off": "Off",
+  "permissions.perChat": "Set per chat in Messenger",
   "permissions.ask": "Ask",
   "permissions.ask.note": "Does the work, and asks before it sends, deletes or runs commands.",
   "permissions.allow": "Auto",

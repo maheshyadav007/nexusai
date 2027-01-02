@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from nexusai.contracts.agent import PermissionMode, Permissions
+from nexusai.contracts.messages import RoomPostyRules
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.home import AGENT_READABLE, AGENT_WRITABLE
 from nexusai.kernel.module import CommandError
@@ -26,6 +27,23 @@ INSERT OR IGNORE INTO tool_permissions (id, value)
 SELECT 1, '{"yolo": true}'
 WHERE EXISTS (SELECT 1 FROM onboarding WHERE completed = 1) OR EXISTS (SELECT 1 FROM agent_turns);
 """,
+)
+# Sending into a chat goes by that chat's own setting only (2027-01-02). Someone who had the "Send
+# messages" row on Ask or Off, or chose to be asked before sending, mustn't start sending by itself.
+# Runs after the messages module's own migrations, so the chats' settings are already Off/Ask/Auto.
+_ASKED_BEFORE_SENDING = """EXISTS (SELECT 1 FROM tool_permissions WHERE
+  json_extract(value, '$.tools.messages_reply') IN ('ask', 'off')
+  OR json_extract(value, '$.send') = 'off' OR json_extract(value, '$.mode') IN ('confirm', 'plan'))"""
+SEND_ROW_MIGRATION = Migration(
+    "agent_policy_003",
+    f"""
+UPDATE chat_rooms SET posty_rules = replace(posty_rules, '"auto"', '"ask"')
+WHERE posty_rules IS NOT NULL AND {_ASKED_BEFORE_SENDING};
+UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults', json(replace(
+  coalesce(json_extract(manifest, '$.settings.posty_defaults'), '{RoomPostyRules().model_dump_json()}'),
+  '"auto"', '"ask"')))
+WHERE {_ASKED_BEFORE_SENDING};
+""",  # noqa: S608
 )
 Verdict = Literal["allow", "ask", "deny"]
 Action = Literal["read", "write", "command", "send", "data"]
@@ -520,6 +538,8 @@ def changes_something(tool: str) -> bool:
 
 def tool_level(permissions: Permissions, entry: ToolEntry) -> Literal["off", "ask", "allow"]:
     """What this tool is set to: its own setting, its default, or its group's."""
+    if entry.name == "messages_reply":
+        return "ask"  # Each chat's own setting decides (Settings › Messenger), not this one.
     chosen = permissions.tools.get(entry.name) or entry.default
     if chosen:
         return chosen
@@ -587,7 +607,7 @@ CONNECTOR_DEFAULT: Literal["off", "ask", "allow"] = "allow"
 SECTIONS: tuple[tuple[str, str], ...] = (
     ("Reading", "Search and read mail, documents, tasks and memory."),
     ("Mail", "File, mark and draft. Trash asks."),
-    ("Sending", "Emails and messenger replies that leave."),
+    ("Sending", "Emails that leave. Messages go by each chat."),
     ("Tasks", "Add, change and tick."),
     ("Folders and rules", "Folders, and the rules that file mail."),
     ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),

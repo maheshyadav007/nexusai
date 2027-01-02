@@ -10,7 +10,7 @@ Everything here is in Settings › Privacy › Tool permissions, apart from sens
 
 - The first card on Tool permissions, **Approvals**, is **Ask** (the default) or **Auto**. Someone who used the app before this keeps what they had.
 - **Ask:** tools that change things follow their own setting. **Auto:** the agents do everything without asking, with full computer access, sending included, and the "this chat read mail, so changes ask" rule is off. A tool that's Off stays off either way, and so does any tool that does the same thing another way.
-- A Messenger chat's own Off, Ask or Auto decides only sending into that chat.
+- Sending into a Messenger chat goes by that chat's own Off, Ask or Auto alone (Settings › Messenger or the chat's right-click menu), not by Approvals or the tool list. Every other tool, mail included, keeps its own setting. The **Send messages** row only links there.
 
 ## Each tool
 

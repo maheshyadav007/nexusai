@@ -388,7 +388,11 @@ def _guarded(
         granted = policy.allowed_for_session(db, session, kind)
         own = run_context.get("send") or {}
         level = own.get("level") if room is not None and own.get("room") == room else None
-        if level is None and asks_first:
+        if room is not None and level is None:
+            # The chat's own setting, and only for what the person asked: a run that others'
+            # words started doesn't send into another chat by itself.
+            level = "auto" if not asks_first and rooms.by_hand(db, session, room) else "ask"
+        if level == "auto" and mode.confirm_actions:
             level = "ask"
 
         here = rooms.room_of(db, session)
@@ -4602,7 +4606,7 @@ def build_tools(
         (
             messages_reply,
             _RoomReply,
-            "Send a message into a room, for a messenger that can send. Everyone in the room reads it: send only the final answer, concise and short (a line or two) unless the person asked for more. No notes, steps or sign-off; who sent it is added for you.",
+            "Send a message into a room, for a messenger that can send. Everyone in the room reads it: send only the final answer, concise and short (a line or two) unless the person asked for more. No notes, steps or sign-off; who sent it is added for you. If it isn't clear which person or chat they mean, ask before calling.",
         ),
         (
             pause_work,

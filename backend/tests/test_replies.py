@@ -308,12 +308,12 @@ def test_where_sending_was_off_auto_becomes_ask(settings: Config, script: Script
 
 @pytest.mark.parametrize(("level", "sent"), [("ask", 0), ("auto", 1)])
 @pytest.mark.parametrize("where", ["the chat's box", "another chat"])
-def test_a_typed_ask_sends_unasked_only_into_a_chat_on_auto(
+def test_a_typed_ask_goes_by_the_chats_setting_alone(
     settings: Config, script: Script, where: str, level: str, sent: int
 ) -> None:
     with app(settings) as client:
         install(client)
-        post(client, "permissions.save", Permissions(yolo=True).model_dump())
+        assert not policy.load_permissions(db()).yolo  # Approvals on Ask doesn't come into it
         room = chat(client, "team", posty=level)
         script.reply = send_into(room)
         runtime = agent.current()
@@ -331,6 +331,49 @@ def test_a_typed_ask_sends_unasked_only_into_a_chat_on_auto(
         assert len(pending(client)) == (where == "the chat's box" and not sent)
         answers = [m.text for m in script.requests[-1].messages if m.role == "tool"]
         assert where == "the chat's box" or sent or answers[0].startswith("Ready.")
+
+
+def test_what_someone_else_wrote_cant_send_into_another_chat(
+    settings: Config, script: Script
+) -> None:
+    me = [{"source_person_id": fake.ME["source_person_id"]}]
+    with app(settings) as client:
+        install(client)
+        chat(client, "team", tagged="auto")
+        other = chat(client, "other", posty="auto")
+        script.reply = send_into(other)
+        hears(client, said("a", "team", fake.ANA, "@Mahesh tell other", mentions=me))
+        decided(1)
+        wait(lambda: pending(client), "the card")
+        assert not db().fetch_all("SELECT 1 FROM chat_outbox")
+
+
+@pytest.mark.parametrize(
+    ("saved", "now"),
+    [
+        ('{"tools": {"messages_reply": "ask"}}', "ask"),
+        ('{"tools": {"messages_reply": "off"}}', "ask"),
+        ('{"mode": "confirm"}', "ask"),
+        ('{"yolo": false, "send": "ask"}', "auto"),
+    ],
+)
+def test_someone_who_set_send_messages_to_ask_doesnt_start_sending(
+    settings: Config, script: Script, saved: str, now: str
+) -> None:
+    with app(settings) as client:
+        install(client)
+        room = chat(client, "team", posty="auto")
+        with db().transaction() as tx:
+            tx.execute(
+                "INSERT OR REPLACE INTO tool_permissions (id, value) VALUES (1, ?)", (saved,)
+            )
+            tx.execute("DELETE FROM migrations WHERE id = 'agent_policy_003'")
+    with app(settings) as client:
+        rows = {r["id"]: r for r in post(client, "messages.rooms")["rooms"]}
+        assert rows[room]["posty"]["posty"] == now
+        assert chat(client, "new") and post(client, "messages.rooms")["rooms"]
+        plain = next(r for r in post(client, "messages.rooms")["rooms"] if r["name"] == "new")
+        assert plain["posty"]["posty"] == now
 
 
 def test_a_receive_only_chat_offers_nothing_to_send(settings: Config, script: Script) -> None:

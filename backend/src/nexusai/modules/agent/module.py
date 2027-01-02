@@ -536,6 +536,7 @@ agent_module = Module(
         session_lines.REOPENED_MIGRATION,
         wait_checks.MIGRATION,
         policy.KEEP_AUTO_MIGRATION,
+        policy.SEND_ROW_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None

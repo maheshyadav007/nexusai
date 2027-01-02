@@ -68,6 +68,16 @@ def how_it_sends(ctx: Context, session: str, mode: PermissionMode, kept: bool) -
         return "Request confirmation before sending." if mode.confirm_actions else ""
     task = task_runs.task_of(ctx, session)
     sending = task.sending if task is not None else task_runs.sending_for(ctx.bus.db, mode)
+    if task is None:
+        mail_goes = (
+            "send_mail sends now."
+            if sending == "auto"
+            else "send_mail sends nothing by itself: it keeps the message ready for the person to send."
+        )
+        return (
+            f"Sending: {mail_goes} messages_reply goes by the chat's own setting; its answer says"
+            " whether it was sent or kept ready. Use them when asked to send."
+        )
     if sending == "auto":
         return "Sending: send_mail and messages_reply send now."
     return (
@@ -173,7 +183,9 @@ def write(
         return moved
     db = ctx.bus.db
     permissions = policy.load_permissions(db)
-    if permissions.tools.get(tool) == "off" or permissions.send == "off":
+    if letter.kind == "mail" and (
+        permissions.tools.get(tool) == "off" or permissions.send == "off"
+    ):
         return said("Not allowed: Sending is turned off in Settings.", "refused")
     if letter.kind == "mail":
         try:
@@ -187,9 +199,16 @@ def write(
         if refused is not None:
             return said(refused, "refused")
         task = asks_again(ctx, task, letter)
+    elif letter.room is not None:
+        from nexusai.modules.agent import rooms
+
+        # The chat's own setting decides, checked below; only for what the person asked.
+        mode = policy.mode_for_context(db, context)
+        at_once = not (mode.read_only or mode.confirm_actions) and rooms.by_hand(
+            db, session, letter.room
+        )
     else:
-        tool = "messages_reply" if letter.kind == "room" else "send_mail"
-        at_once = task_runs.sending_for(db, policy.mode_for_context(db, context), tool) == "auto"
+        at_once = task_runs.sending_for(db, policy.mode_for_context(db, context)) == "auto"
     at_once = at_once and may_send
     if at_once and letter.room is not None:
         from nexusai.modules.agent import rooms

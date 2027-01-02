@@ -10,6 +10,7 @@ import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
 import { playChime } from "@/ui/client/sound";
 import { Button } from "@/ui/primitives/Button";
+import { TextLink } from "@/ui/primitives/TextLink";
 import { Card } from "@/ui/primitives/Card";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -66,10 +67,11 @@ export function AgentPresets() {
 /** One setting for a section's tools, and each tool inside for the odd one out. Tools with their own
  * safer default (trash, deleting a document) keep theirs unless set one by one. */
 function PermissionSection({ section, tools, value, update }: { section: ToolSection; tools: readonly ToolInfo[]; value: Permissions; update: (changes: Partial<Permissions>) => void }) {
-  const settable = tools.filter((tool) => !tool.own_default);
+  // Messages have no setting here: each chat's own decides.
+  const settable = tools.filter((tool) => !tool.own_default && tool.name !== "messages_reply");
   const levels = new Set(settable.map((tool) => tool.level));
   const common = levels.size === 1 ? (settable[0]?.level as Level) : undefined;
-  const differ = common ? tools.filter((tool) => tool.level !== common).length : 0;
+  const differ = common ? tools.filter((tool) => tool.level !== common && tool.name !== "messages_reply").length : 0;
   const meta = differ ? `${section.note} ${tn("permissions.section.differs", differ)}` : section.note;
   return (
     <ExpandRow
@@ -82,7 +84,11 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
     >
       {tools.map((tool) => (
         <SettingRow key={tool.name} label={tool.label} description={tool.description}>
-          <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          {tool.name === "messages_reply" ? (
+            <TextLink href="/settings?section=messenger">{t("permissions.perChat")}</TextLink>
+          ) : (
+            <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          )}
         </SettingRow>
       ))}
     </ExpandRow>
