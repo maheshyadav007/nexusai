@@ -309,6 +309,23 @@ def create_fake() -> FastAPI:
                         ),
                     },
                 )
+            elif first := re.search(r"In (\d+) minutes or on mail from (\S+): (.+)", said):
+                yield event(
+                    "response.output_item.done",
+                    item={
+                        "type": "function_call",
+                        "call_id": f"first-{uuid.uuid4().hex}",
+                        "name": "wake_me",
+                        "arguments": json.dumps(
+                            {
+                                "purpose": first[3],
+                                "minutes": int(first[1]),
+                                "mail_from": first[2],
+                                "person_asked": True,
+                            }
+                        ),
+                    },
+                )
             elif waits := re.search(r"When mail comes from (\S+): (.+)", said):
                 yield event(
                     "response.output_item.done",

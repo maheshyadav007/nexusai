@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2027-01-02
 
+**New**
+- One wake-up can wait for a time and for a mail or message, such as "remind me Friday at 3, or as soon as Ana answers". It runs once, at whichever comes first, and shows both.
+
 **Fixed**
 - Two ways a deleted Messenger message could stay on screen are closed, also for messages already stored.
 - A message Posty sends has an empty line under its "via … Posty" line.

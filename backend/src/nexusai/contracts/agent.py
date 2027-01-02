@@ -1222,8 +1222,8 @@ class WaitFor(BaseModel):
 
 
 class WakeUp(BaseModel):
-    """A routine that runs once, in the chat it was set in: at a time, or when a mail or a room
-    message comes (WAKEUPS_AND_TODOS_PLAN §4)."""
+    """A routine that runs once, in the chat it was set in: at a time, when a mail or a room
+    message comes, or at whichever of the two is first (WAKEUPS_AND_TODOS_PLAN §4)."""
 
     id: int
     # The chat it wakes. A new one, once the chat it was set in was archived.
@@ -1231,11 +1231,13 @@ class WakeUp(BaseModel):
     # A few words for lists and its line in the chat. purpose is what Posty told itself to do.
     title: str
     purpose: str
-    # In UTC. None when it waits for something to come rather than a time.
+    # In UTC. None when it only waits for something to come.
     due: str | None
     waits_for: WaitFor | None = None
     # That in words: "Mail from Ravi".
     waits_text: str = ""
+    # What it waited for came, and that set it going, not its time.
+    came: bool = False
     set_by: Literal["person", "posty", "app"]
     set_at: str
     # The run it was set in, to show it on that message.
@@ -1277,7 +1279,8 @@ class WakeUpId(BaseModel):
 
 
 class SaveWakeUp(BaseModel):
-    """Changes one that hasn't run. What's left out stays; a time or a wait replaces the other."""
+    """Changes one that hasn't run. A title or purpose left out stays. A time or a wait replaces
+    what starts it, so one with both is sent both."""
 
     model_config = ConfigDict(extra="forbid")
 

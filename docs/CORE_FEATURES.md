@@ -224,6 +224,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-46 | A task's own chat says what set Posty going, such as "Priya Nair replied" with the time, in the same box as a wake-up. The steps count the same in the title and in Posty's plan: what someone answered is done, and the next one is marked while it waits | ☑️ |
 | PC-47 | In a chat, what you type is on the right, and a trigger with no session on the other side (a wake-up, a reply, new mail, a task's start) is one box on the left with its icon, what it was and when inside. A message between two sessions is a rounder box with one line of it, and the other session's name on an arc at its corner: below going out, above coming in. A press opens that session, where the message stands whole. What a chat's own agent writes is plain text, never in a box; sent on, it has the arc under it. How work ended is said by the reply, never where it was sent | ☑️ |
 | PC-48 | A picture asked for in a chat shows there, opens like a document and is kept in Documents; a follow-up can change it. It needs the ChatGPT sign-in; without it, picture making isn't offered | 🟡 |
+| PC-49 | One wake-up can hold a time and something to wait for ("on Friday at 3, or as soon as Ana answers"). It runs once, at whichever is first, and the other is then settled, also when the app was closed at that time. Its line, its page and the Routines page say both, and Edit keeps both or swaps them | ☑️ |
 
 ## 11. Posty on mail
 

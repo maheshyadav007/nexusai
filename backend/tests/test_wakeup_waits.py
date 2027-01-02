@@ -173,6 +173,157 @@ def test_a_wait_can_run_now_or_become_a_time_and_back(client: TestClient, script
     do(client, "wakeups.save", code=409, id=wakeup, purpose="Too late")
 
 
+# A time and something to wait for: whichever is first
+
+
+def clocked() -> tuple[Any, ...]:
+    row = db().fetch_all("SELECT enabled, next_run FROM schedules WHERE kind = 'wakeup'")[0]
+    return tuple(row)
+
+
+def time_passes(client: TestClient, hours: float) -> None:
+    """Its time is now that long ago, as if the clock had moved past it."""
+    at = (datetime.now(UTC) - timedelta(hours=hours)).replace(second=0, microsecond=0)
+    with db().transaction() as tx:
+        tx.execute(
+            "UPDATE schedules SET date = ?, time = ?, next_run = CASE WHEN enabled THEN ? END"
+            " WHERE kind = 'wakeup'",
+            (f"{at:%Y-%m-%d}", f"{at:%H:%M}", at.isoformat()),
+        )
+    module._scheduler.poke()  # type: ignore[union-attr]
+
+
+def test_with_both_what_comes_first_settles_the_time(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    said = set_wait(client, script, session, mail_from="ravi", minutes=600)
+    assert "whichever is first: Mail from ravi" in said
+    found = listed(client, session)[0]
+    assert found["due"] and found["waits_text"] == "Mail from ravi"
+    assert clocked() == (1, found["due"])
+
+    fake.state.deliver(mail("Ravi <ravi@example.com>", "Early", "The total is 42 zebras."))
+    wait(lambda: state(client, session) == "done", "the wait to run")
+    assert clocked() == (0, None)
+    ran = listed(client, session)[0]
+    assert ran["came"] and not ran["late"]
+    assert any("It waited for this, and it came" in r.instructions for r in script.requests)
+    # Its time passing later starts nothing.
+    time_passes(client, 1)
+    wait(idle, "the clock to be looked at")
+    assert len(woken(session)) == 1
+
+
+def test_with_both_the_time_coming_first_settles_the_wait(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    set_wait(client, script, session, mail_from="ravi", minutes=600)
+    time_passes(client, 0.02)
+    wait(lambda: state(client, session) == "done", "its time")
+    assert not listed(client, session)[0]["came"]
+    assert any("The time came first." in r.instructions for r in script.requests)
+    fake.state.deliver(mail("Ravi <ravi@example.com>", "Too late"))
+    thread_named(client, "Too late")
+    wait(idle, "the mail to be read")
+    assert len(woken(session)) == 1
+
+
+@pytest.mark.parametrize(("hours", "ends"), [(2, "done"), (48, "missed")])
+def test_with_both_a_time_that_passed_while_closed_fires_once(
+    app_config: Config, script: Script, fake: FakeMail, hours: int, ends: str
+) -> None:
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        connect(client, fake)
+        session = new_session(client)
+        set_wait(client, script, session, mail_from="ravi", minutes=600)
+        at = (datetime.now(UTC) - timedelta(hours=hours)).replace(second=0, microsecond=0)
+        with db().transaction() as tx:
+            tx.execute(
+                "UPDATE schedules SET date = ?, time = ?, next_run = ? WHERE kind = 'wakeup'",
+                (f"{at:%Y-%m-%d}", f"{at:%H:%M}", at.isoformat()),
+            )
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        module._scheduler.poke()  # type: ignore[union-attr]
+        wait(lambda: state(client, session) == ends, f"it to be {ends}")
+        wait(lambda: ask(client, "mail.status")["state"] == "live", "mail to connect")
+        fake.state.deliver(mail("Ravi <ravi@example.com>", "After all"))
+        thread_named(client, "After all")
+        wait(idle, "the mail to be read")
+        assert state(client, session) == ends
+        assert len(woken(session)) == (ends == "done")
+
+
+def test_with_both_what_came_is_never_missed(
+    app_config: Config, script: Script, fake: FakeMail
+) -> None:
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        connect(client, fake)
+        session = new_session(client)
+        set_wait(client, script, session, mail_from="ravi", minutes=600)
+        # It comes while the chat is busy, and the app closes before it can run.
+        script.gate = threading.Event()
+        start_turn(client, session, "Something long")
+        wait(lambda: status(client, session) == "running", "the chat to be busy")
+        fake.state.deliver(mail("Ravi <ravi@example.com>", "While busy"))
+        wait(lambda: state(client, session) == "queued", "it to wait")
+        at = (datetime.now(UTC) - timedelta(days=3)).replace(second=0, microsecond=0)
+        with db().transaction() as tx:
+            tx.execute(
+                "UPDATE schedules SET date = ?, time = ? WHERE kind = 'wakeup'",
+                (f"{at:%Y-%m-%d}", f"{at:%H:%M}"),
+            )
+        script.gate.set()
+    with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as client:
+        module._scheduler.poke()  # type: ignore[union-attr]
+        wait(lambda: state(client, session) == "done", "it to run")
+        assert listed(client, session)[0]["came"] and len(woken(session)) == 1
+
+
+def test_with_both_run_now_cancel_and_undo(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    session = new_session(client)
+    set_wait(client, script, session, mail_from="ravi", when="2031-05-01T09:00")
+    wakeup = listed(client, session)[0]["id"]
+    do(client, "wakeups.cancel", id=wakeup)
+    assert clocked() == (0, None)
+    do(client, "wakeups.undo", id=wakeup)
+    assert clocked() == (1, listed(client, session)[0]["due"])
+    # New words leave both.
+    do(client, "wakeups.save", id=wakeup, purpose="Ask Ravi")
+    kept = listed(client, session)[0]
+    assert kept["due"] and kept["waits_text"] == "Mail from ravi"
+    do(client, "wakeups.runNow", id=wakeup)
+    wait(lambda: state(client, session) == "done", "Run now")
+    assert any("the person ran it now." in r.instructions for r in script.requests)
+    assert clocked() == (0, None)
+    fake.state.deliver(mail("Ravi <ravi@example.com>", "Afterwards"))
+    thread_named(client, "Afterwards")
+    wait(idle, "the mail to be read")
+    assert len(woken(session)) == 1
+
+
+def test_posty_moves_one_side_of_both_and_the_other_stays(
+    client: TestClient, script: Script
+) -> None:
+    session = new_session(client)
+    set_wait(client, script, session, mail_from="ravi", when="2031-05-01T09:00")
+    wakeup = listed(client, session)[0]["id"]
+    for given in ({"when": "2031-06-01T09:00"}, {"mail_from": "priya"}):
+        call = ToolCall("c", "change_wakeup", {"wakeup_id": wakeup, **given})
+        script.replies = [[call], [TextChunk("Moved.")]]
+        stream_parts(client, session, "Move it")
+        wait(idle, "the change")
+    found = listed(client, session)[0]
+    assert found["waits_text"] == "Mail from priya" and found["due"].startswith("2031-06")
+    assert clocked() == (1, found["due"])
+
+
 # Messages
 
 
@@ -285,8 +436,7 @@ def test_a_wait_holds_for_a_busy_chat_then_goes_next(
 @pytest.mark.parametrize(
     ("given", "says"),
     [
-        ({"mail_from": "ravi", "minutes": 5}, "give a time or what to wait for"),
-        ({"mail_from": "ravi", "minutes": 5}, "send only when or minutes, with no mail_"),
+        ({"mail_from": "ravi", "when": "2001-01-01T09:00"}, "has already passed"),
         ({"mail_from": "ravi", "room": 1}, "not both"),
         ({"message_from": "Ana"}, "Say which room"),
         ({"room": 99}, "no longer exists"),

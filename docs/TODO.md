@@ -2237,6 +2237,8 @@ The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 error
 
 ## 136. One wake-up for "when it comes, or at a time" (2027-01-02)
 
+**Built 2027-01-02** (PC-49). Not tried with the real model.
+
 "When Karthik writes, or tomorrow at 5 if not" needs two wake-ups, and the one that comes first doesn't cancel the other. One wake-up would hold both: `waits_for` with its clock left on, woken by whichever is first. Touches `wakeups.py` (due, arrival, missed, change), the tool's refusal, and how the Routines page shows it.
 
 **Also seen:** in the eval case `brief/state` (6 Luna low), Posty was told to always include the vendor contract renewal and named it in the brief's opening line with no link to the mail. For the prompt work after the true score.
