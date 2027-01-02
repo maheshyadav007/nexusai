@@ -8,6 +8,14 @@ Workbench evaluates the **NexusAI system**, including its prompts, agent routing
 
 Each scored run records the app commit, a digest of the code, model, effort and scores. The summaries are in [`backend/evals/results/workbench-2027-01-02.json`](../backend/evals/results/workbench-2027-01-02.json); the full evidence stays in `output/workbench/` on the Mac, outside git. The 2027-01-01/02 baseline ran on app `b32ec3bd` with the evaluator as first committed here (code digest `aeb59e4a…`). Add a summary for each new scored run. The evals are never part of the app build (`tests/test_packaging.py`, and a check in `desktop/release.cjs`).
 
+A run stopped by a limit, a crash or a sleeping Mac carries on with the same command plus `--resume`: cases that passed or failed aren't run again, errors are. It refuses if the app, the eval, the model or the cases changed. Four errors in a row stop a run.
+
+After a run, add it to [`backend/evals/results/WORKBENCH_HISTORY.md`](../backend/evals/results/WORKBENCH_HISTORY.md), which compares score, tokens and newly passing or failing cases across commits:
+
+```sh
+backend/.venv/bin/python backend/evals/workbench_cli.py record <run.json>... --label 2027-01-02-luna6
+```
+
 ## Foundation and research
 
 Build upon the company lab's investment, while running scored work in isolated app instances. The existing 4001/4101 company UI and `.test-instance` remain available for manual exploration. Workbench does not reset or inject benchmark cases into that Home. It reuses the actual app, gateway and tools, the existing local POP3/SMTP fixture server, and the messenger ingestion/outbox contracts. No replacement agent loop or public benchmark's tool API is placed in front of NexusAI.

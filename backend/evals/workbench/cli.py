@@ -39,8 +39,11 @@ def fingerprint() -> dict[str, str]:
         digest.update(path.read_bytes())
     return {
         "git_commit": git("rev-parse", "HEAD"),
+        # The last change to the app and to the eval, which can differ from the commit run on.
+        "app_commit": git("log", "-1", "--format=%H", "--", "backend/src"),
+        "eval_commit": git("log", "-1", "--format=%H", "--", "backend/evals", "backend/tests"),
         "code_digest": digest.hexdigest(),
-        "dirty": "yes" if git("status", "--porcelain") else "no",
+        "dirty": "yes" if git("status", "--porcelain", "--untracked-files=no") else "no",
         "python": platform.python_version(),
         "platform": platform.platform(),
     }
@@ -65,6 +68,33 @@ def nonnegative(value: str) -> int:
     if n < 0:
         raise argparse.ArgumentTypeError("Must be nonnegative; 0 means no token limit")
     return n
+
+
+# In a row, that's the network, the sign-in or the provider, not the cases.
+MOST_ERRORS = 4
+
+
+def resumed(old: Run, new: Run) -> Run:
+    """The saved run carried on: what passed or failed stays, the rest is tried again."""
+    same = ("app_commit", "code_digest", "selected_case_digest", "grader_digest")
+    changed = [
+        k
+        for k in ("model", "effort", "repeat", "arms", "mode")
+        if getattr(old, k) != getattr(new, k)
+    ]
+    changed += [k for k in same if old.provenance.get(k) != new.provenance.get(k)]
+    if changed:
+        raise SystemExit(f"Can't resume, these changed: {', '.join(changed)}")
+    finished = [t for t in old.trials if t.status in {"passed", "failed"}]
+    spent = sum(
+        t.tokens.get("input", 0) + t.tokens.get("output", 0)
+        for t in old.trials
+        if t not in finished
+    )
+    old.provenance["retried_tokens"] = int(old.provenance.get("retried_tokens", 0)) + spent
+    old.provenance["resumes"] = int(old.provenance.get("resumes", 0)) + 1
+    old.trials, old.stopped = finished, new.stopped
+    return old
 
 
 def run_command(args: argparse.Namespace) -> int:
@@ -96,7 +126,7 @@ def run_command(args: argparse.Namespace) -> int:
     at = datetime.now(UTC)
     run_id = at.strftime("%Y%m%d-%H%M%S-%f")
     out = Path(args.out).resolve() if args.out else ROOT / "output" / "workbench" / run_id
-    if out.exists() and any(out.iterdir()):
+    if not args.resume and out.exists() and any(out.iterdir()):
         raise SystemExit(
             "Output directory is not empty; use a new directory to preserve immutable evidence."
         )
@@ -142,11 +172,17 @@ def run_command(args: argparse.Namespace) -> int:
             Path(args.agent_state).read_bytes()
         ).hexdigest()
     manifest = out / "run.json"
+    if args.resume and manifest.exists():
+        run = resumed(Run.model_validate_json(manifest.read_text()), run)
     save(run, manifest)
 
     def execute_one(item: tuple[object, str, int]) -> Trial:
         case, arm, repeat = item
         folder = out / "trials" / f"{case.id.replace('/', '-')}-{arm}-{repeat}"
+        if folder.exists():
+            # An attempt that didn't finish stays as evidence.
+            tries = len(list(folder.parent.glob(f"{folder.name}.attempt*"))) + 1
+            folder.rename(folder.with_name(f"{folder.name}.attempt{tries}"))
         folder.mkdir(parents=True)
         request = {
             "scenario": case.model_dump(mode="json"),
@@ -204,7 +240,12 @@ def run_command(args: argparse.Namespace) -> int:
             )
 
     todo = [(c, arm, repeat) for repeat in range(args.repeat) for c in chosen for arm in arms]
-    used = 0
+    done = {(t.scenario, t.arm, t.repeat) for t in run.trials}
+    todo = [(c, arm, repeat) for c, arm, repeat in todo if (c.id, arm, repeat) not in done]
+    used = int(run.provenance.get("retried_tokens", 0)) + sum(
+        t.tokens.get("input", 0) + t.tokens.get("output", 0) for t in run.trials
+    )
+    errors = 0
     # Only scripted controls run concurrently. Budgeted live work stays sequential, so no batch
     # can start before accounting for the preceding trial's measured usage.
     jobs = 1 if mode == "live" else args.jobs
@@ -217,7 +258,11 @@ def run_command(args: argparse.Namespace) -> int:
             used += trial.tokens.get("input", 0) + trial.tokens.get("output", 0)
             run.trials.append(trial)
             save(run, manifest)
-            print(f"{trial.status:17} {trial.scenario:42} {trial.arm}", flush=True)
+            print(f"{trial.status:17} {trial.scenario:42} {trial.arm} {used:,}", flush=True)
+            errors = errors + 1 if trial.status == "error" else 0
+            if errors == MOST_ERRORS:
+                run.stopped = f"{errors} errors in a row; run again with --resume"
+                break
             if trial.error_type in {"ModelRateLimited", "ModelSignInRequired"}:
                 run.stopped = (
                     f"Provider unavailable: {trial.error_type}; remaining trials not attempted"
@@ -281,6 +326,11 @@ def main() -> None:
     p.add_argument("--jobs", type=positive, default=1)
     p.add_argument("--out")
     p.add_argument(
+        "--resume",
+        action="store_true",
+        help="Carry on the run in --out: finished cases aren't run again",
+    )
+    p.add_argument(
         "--agent-state", help="Import an immutable active-memory checkpoint into fresh worlds"
     )
     p.add_argument(
@@ -318,6 +368,10 @@ def main() -> None:
     )
     p.add_argument("run", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p = commands.add_parser("record", help="Add saved runs to the history kept in the repository")
+    p.add_argument("runs", type=Path, nargs="+")
+    p.add_argument("--label", required=True, help="One entry per label; a label is replaced")
+    p.add_argument("--note", default="")
     p = commands.add_parser("baseline", help="Register an immutable saved run as a named baseline")
     p.add_argument("run", type=Path)
     p.add_argument("--out", type=Path, required=True)
@@ -337,6 +391,14 @@ def main() -> None:
                 print(f"{'ready' if c.supported else 'GAP':5} {c.id:45} {','.join(c.axes)}")
         print(
             f"{sum(c.supported for c in cases)} executable variants, {len({c.family for c in cases if c.supported})} authored families, {sum(not c.supported for c in cases)} explicit coverage gaps"
+        )
+    elif args.command == "record":
+        from .history import record
+
+        print(
+            record(
+                [Run.model_validate_json(f.read_text()) for f in args.runs], args.label, args.note
+            )
         )
     elif args.command == "baseline":
         from .history import register

@@ -5,7 +5,125 @@ import json
 from pathlib import Path
 
 from .metrics import summarize
-from .schema import Run
+from .schema import Run, Trial
+
+HISTORY = Path(__file__).resolve().parents[1] / "results" / "workbench-history.json"
+GROUPS = {
+    "state": "state",
+    "retention": "memory",
+    "update": "memory",
+    "time": "routines",
+    "mail": "routines",
+    "retained": "long chats",
+    "compacted": "long chats",
+    "linked": "long work",
+    "complete": "long work",
+    "cancel": "long work",
+}
+
+
+def group(trial: Trial) -> str:
+    if trial.family in {"task", "reminder", "draft", "approval_chain"}:
+        return "actions"
+    if trial.family == "mixed_channel_task":
+        return "long work"
+    if trial.scenario.startswith("world/"):
+        return "worlds"
+    return GROUPS.get(trial.variant, "evidence")
+
+
+def entry(runs: list[Run], label: str, note: str) -> dict:
+    cases: dict[str, dict] = {}
+    for run in runs:
+        for t in run.trials:
+            key = f"{t.scenario} {t.arm}"
+            case = cases.setdefault(
+                key,
+                {"group": group(t), "passed": 0, "tries": 0, "failed_checks": [], "errors": 0,
+                 "input": 0, "cached": 0, "output": 0, "calls": 0},
+            )  # fmt: skip
+            case["tries"] += 1
+            case["passed"] += t.status == "passed"
+            case["errors"] += t.status not in {"passed", "failed"}
+            case["failed_checks"] = sorted(
+                {*case["failed_checks"], *(c.id for c in t.checks if not c.passed)}
+            )
+            for name in ("input", "cached", "output", "calls"):
+                case[name] += t.tokens.get(name, 0)
+    first = runs[0]
+    return {
+        "label": label,
+        "note": note,
+        "at": first.at,
+        "model": first.model,
+        "effort": first.effort,
+        "app_commit": first.provenance.get("app_commit") or first.provenance.get("git_commit"),
+        "eval_commit": first.provenance.get("eval_commit") or first.provenance.get("git_commit"),
+        "grader_digest": first.provenance.get("current_grader_digest")
+        or first.provenance.get("grader_digest"),
+        "regraded": bool(first.provenance.get("regraded_from")),
+        "cases": dict(sorted(cases.items())),
+    }
+
+
+def totals(cases: list[dict]) -> dict:
+    found = {
+        name: sum(c[name] for c in cases)
+        for name in ("passed", "tries", "errors", "input", "cached", "output", "calls")
+    }
+    found["score"] = round(100 * found["passed"] / found["tries"], 1) if found["tries"] else 0.0
+    return found
+
+
+def changes(before: dict, after: dict) -> tuple[list[str], list[str]]:
+    """Cases that never passed before and always do now, and the other way round."""
+    passes, fails = [], []
+    for key, new in after["cases"].items():
+        if old := before["cases"].get(key):
+            if old["passed"] == 0 and new["passed"] == new["tries"]:
+                passes.append(key)
+            if old["passed"] == old["tries"] and new["passed"] == 0:
+                fails.append(key)
+    return passes, fails
+
+
+def render(entries: list[dict]) -> str:
+    out = ["# Workbench history", "", "Written by `workbench_cli.py record`; don't edit.", ""]
+    out += ["| Run | Model | App | Passed | Score | Tokens a try | From cache | Calls a try |",
+            "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    for e in entries:
+        t = totals(list(e["cases"].values()))
+        out.append(
+            f"| {e['label']} | {e['model']} {e['effort']} | `{(e['app_commit'] or '')[:8]}` |"
+            f" {t['passed']} of {t['tries']} | {t['score']}% |"
+            f" {(t['input'] + t['output']) // max(t['tries'], 1):,} |"
+            f" {round(100 * t['cached'] / max(t['input'], 1))}% |"
+            f" {t['calls'] / max(t['tries'], 1):.1f} |"
+        )
+    names = sorted({c["group"] for e in entries for c in e["cases"].values()})
+    labels = " | ".join(e["label"] for e in entries)
+    out += ["", "## Score by group", "", f"| Group | {labels} |", "|---" * (len(entries) + 1) + "|"]
+    for name in names:
+        row = []
+        for e in entries:
+            t = totals([c for c in e["cases"].values() if c["group"] == name])
+            row.append(f"{t['passed']} of {t['tries']}" if t["tries"] else "-")
+        out.append(f"| {name} | " + " | ".join(row) + " |")
+    for before, after in zip(entries, entries[1:], strict=False):
+        passes, fails = changes(before, after)
+        out += ["", f"## {before['label']} to {after['label']}", ""]
+        out += [f"Newly passes ({len(passes)}): {', '.join(passes) or 'none'}", ""]
+        out += [f"Newly fails ({len(fails)}): {', '.join(fails) or 'none'}"]
+    return "\n".join(out) + "\n"
+
+
+def record(runs: list[Run], label: str, note: str = "", path: Path = HISTORY) -> str:
+    entries = json.loads(path.read_text()) if path.exists() else []
+    entries = [e for e in entries if e["label"] != label] + [entry(runs, label, note)]
+    entries.sort(key=lambda e: e["at"])
+    path.write_text(json.dumps(entries, indent=1) + "\n")
+    path.with_name("WORKBENCH_HISTORY.md").write_text(render(entries))
+    return str(path)
 
 
 def register(run_path: Path, destination: Path, label: str) -> None:

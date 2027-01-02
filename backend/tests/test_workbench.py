@@ -295,3 +295,37 @@ def test_a_wrong_end_state_fails(tmp_path: Path, case_id: str) -> None:
         timeout=20,
     )
     assert trial.status == "failed"
+
+
+def test_a_resumed_run_keeps_what_finished_and_history_tells_what_changed(tmp_path):
+    from workbench.cli import resumed
+    from workbench.history import record
+    from workbench.schema import Run, Trial
+
+    def trial(name, status):
+        return Trial(
+            id=name, scenario=name, family="f", split="development", variant="standard",
+            sources=["email"], axes=[], arm="adaptive", repeat=0, seed=1, status=status,
+            tokens={"input": 100, "output": 10, "cached": 40, "calls": 2},
+        )  # fmt: skip
+
+    def run(trials, app="a1"):
+        return Run(
+            suite_version="1", id="r", at="2027-01-01", mode="live", model="m", effort="light",
+            repeat=1, arms=["adaptive"], planned=[], catalog=[], trials=trials,
+            provenance={"app_commit": app},
+        )  # fmt: skip
+
+    old = run([trial("a", "passed"), trial("b", "error"), trial("c", "failed")])
+    kept = resumed(old, run([]))
+    assert [t.scenario for t in kept.trials] == ["a", "c"]
+    assert kept.provenance["retried_tokens"] == 110
+    with pytest.raises(SystemExit, match="app_commit"):
+        resumed(kept, run([], app="a2"))
+    history = tmp_path / "history.json"
+    record([run([trial("a", "failed"), trial("c", "passed")])], "one", path=history)
+    later = run([trial("a", "passed"), trial("c", "failed")])
+    later.at = "2027-01-02"
+    record([later], "two", path=history)
+    text = (tmp_path / "WORKBENCH_HISTORY.md").read_text()
+    assert "Newly passes (1): a adaptive" in text and "Newly fails (1): c adaptive" in text
