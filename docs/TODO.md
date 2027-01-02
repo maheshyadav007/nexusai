@@ -2140,6 +2140,8 @@ Not fixed. Under Confirm mode the choice is saved and never used; a chat that re
 
 **Agreed model (2027-01-02, not built):** [APPROVALS_AND_MESSENGER_PLAN.md](APPROVALS_AND_MESSENGER_PLAN.md). It only notes that read marks can't pick up a deletion that never arrives; the bug is still open.
 
+**Partly fixed (2027-01-02), cause on the office PC not proven:** on the made-up server every ordinary deletion already showed as deleted (typed elsewhere, sent from Loom, sent by Posty, live and after a restart). Two gaps were found and closed, for stored messages too: a message handed back emptied (`redacted_because`), and a redaction naming a send by the id the server answered with when its copy has another. Still open: whether the bridge passes on the person's own deletions at all, and what Posty's earlier answers in its own chat still quote.
+
 **What:** a message the person deletes in the company messenger shows as deleted in the app, as other people's do.
 **Why:** the person deleted their own message and it stayed, while one somebody else deleted did go.
 **Today** (read in the code 2026-12-29; not recreated, cause not known):

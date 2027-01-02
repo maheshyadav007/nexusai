@@ -1004,3 +1004,104 @@ def test_the_person_replies_edits_forwards_and_deletes(config: Config, matrix_fi
         finally:
             matrix._readers.clear()
             reader.http.close()
+
+
+def test_a_deleted_message_handed_back_emptied_or_by_the_sends_own_id_is_deleted(
+    config: Config, matrix_fixture: Any
+) -> None:
+    """TODO 99: both ways a deletion reached Loom without being applied, live and for what's
+    already stored."""
+    database, scenarios, _, transport = matrix_fixture
+    room = scenarios["rooms"]["identity/checks"]
+    me = "@mahesh.yadav:nexus.local"
+
+    def row(event: str) -> Any:
+        return agent.current().db.fetch_all(
+            "SELECT * FROM chat_messages WHERE source_message_id=?", (event,)
+        )[0]
+
+    def redact(event: str) -> None:
+        database.add(room, me, "m.room.redaction", {"redacts": event})
+
+    def empty(event: str) -> None:
+        """As a homeserver hands back a redacted event, with no redaction event beside it."""
+        found = database.rows("SELECT event FROM events WHERE event_id=?", (event,))[0][0]
+        pruned = json.loads(found)
+        because = {"type": "m.room.redaction", "origin_server_ts": pruned["origin_server_ts"]}
+        pruned |= {"content": {}, "unsigned": {"redacted_because": because}}
+        database.db.execute(
+            "UPDATE events SET seq = (SELECT MAX(seq) + 1 FROM events), event = ?"
+            " WHERE event_id = ?",
+            (json.dumps(pruned), event),
+        )
+        database.db.commit()
+
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100"):
+        reader = reader_for(config, matrix_fixture)
+        matrix._readers[reader.source] = reader
+        try:
+            reader.sync_once()
+            typed = database.add(room, me, "m.room.message", {"body": "Typed elsewhere"})
+            reader.sync_once()
+            empty(typed)
+            reader.sync_once()
+            assert row(typed)["deleted_at"]
+
+            rid = row(typed)["room"]
+
+            def send(text: str, by_person: bool) -> tuple[str, str]:
+                """A send whose copy comes back under another id than the server answered with."""
+                db = agent.current().db
+                out = store.queue_send(agent.current().ctx, rid, text, None, by_person=by_person)
+                wait(
+                    lambda: db.fetch_all("SELECT sent_id FROM chat_outbox WHERE id=?", (out.id,))[
+                        0
+                    ][0],
+                    "sent",
+                )
+                answered = db.fetch_all("SELECT sent_id FROM chat_outbox WHERE id=?", (out.id,))
+                other = f"$copy-{out.id}"
+                database.db.execute(
+                    "UPDATE events SET event_id = ?, event = json_set(event, '$.event_id', ?)"
+                    " WHERE event_id = ?",
+                    (other, other, answered[0][0]),
+                )
+                database.db.execute(
+                    "UPDATE transactions SET event_id = ? WHERE event_id = ?",
+                    (other, answered[0][0]),
+                )
+                database.db.commit()
+                return answered[0][0], other
+
+            # Deleted after its copy arrived: by the person's send and by Posty's.
+            for by_person in (True, False):
+                answered, copy = send(f"Sent from Loom {by_person}", by_person)
+                reader.sync_once()
+                assert not row(copy)["deleted_at"]
+                redact(answered)
+                reader.sync_once()
+                assert row(copy)["deleted_at"]
+            # Deleted before the copy was ever read.
+            answered, copy = send("Gone before it was read", False)
+            redact(answered)
+            reader.sync_once()
+            assert row(copy)["deleted_at"]
+
+            # What an older Loom stored and left showing is put right when it updates.
+            db = agent.current().db
+            with db.transaction() as tx:
+                tx.execute("UPDATE chat_messages SET deleted_at = NULL")
+            for statement in matrix.DELETIONS_MIGRATION.sql.split(";"):
+                if statement.strip():
+                    with db.transaction() as tx:
+                        tx.execute(statement)
+            assert row(typed)["deleted_at"] and row(copy)["deleted_at"]
+            assert (
+                db.fetch_all("SELECT COUNT(*) FROM chat_messages WHERE deleted_at IS NOT NULL")[0][
+                    0
+                ]
+                == 4
+            )
+        finally:
+            matrix._readers.clear()
+            reader.http.close()

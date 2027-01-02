@@ -60,6 +60,39 @@ CREATE TABLE matrix_events (
 CREATE INDEX matrix_events_room ON matrix_events(source, room, id);
 """,
 )
+# Deletions already received but not applied: a message handed back emptied, and a redaction that
+# named a send of ours by the id the server answered with, which its copy didn't have.
+DELETIONS_MIGRATION = Migration(
+    "matrix_deletions_001",
+    """
+UPDATE chat_messages SET deleted_at = (
+  SELECT strftime('%Y-%m-%dT%H:%M:%S+00:00', COALESCE(
+    json_extract(e.event, '$.unsigned.redacted_because.origin_server_ts'),
+    json_extract(e.event, '$.origin_server_ts')) / 1000, 'unixepoch')
+  FROM matrix_events e
+  WHERE e.source = chat_messages.source AND e.event_id = chat_messages.source_message_id)
+WHERE deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM matrix_events e
+  WHERE e.source = chat_messages.source AND e.event_id = chat_messages.source_message_id
+    AND json_extract(e.event, '$.unsigned.redacted_because') IS NOT NULL);
+CREATE TEMP TABLE matrix_gone AS
+SELECT source,
+  COALESCE(json_extract(event, '$.redacts'), json_extract(event, '$.content.redacts')) AS target,
+  strftime('%Y-%m-%dT%H:%M:%S+00:00', json_extract(event, '$.origin_server_ts') / 1000,
+    'unixepoch') AS at
+FROM matrix_events WHERE json_extract(event, '$.type') = 'm.room.redaction';
+CREATE INDEX temp.matrix_gone_target ON matrix_gone (source, target);
+UPDATE chat_messages SET deleted_at = (
+  SELECT g.at FROM chat_outbox o JOIN matrix_gone g ON g.source = o.source AND g.target = o.sent_id
+  WHERE o.message = chat_messages.id)
+WHERE deleted_at IS NULL AND from_me = 1 AND id IN (
+  SELECT o.message FROM chat_outbox o
+  JOIN matrix_gone g ON g.source = o.source AND g.target = o.sent_id
+  WHERE NOT EXISTS (
+    SELECT 1 FROM matrix_events e WHERE e.source = o.source AND e.event_id = o.sent_id));
+DROP TABLE matrix_gone;
+""",
+)
 
 
 class Handoff(BaseModel):
@@ -321,6 +354,27 @@ class MatrixReader:
             identity = source.identity.model_copy(update={"display_name": name[:200]})
             store.save_source(self.ctx, source.model_copy(update={"identity": identity}))
 
+    def sent_names(self, raw: list[dict[str, Any]]) -> dict[str, str]:
+        """The other name a send of ours has: the server answered with one event id, and the copy
+        that came back has another. What's done to the first is done to the copy."""
+        copies = {
+            txn: event["event_id"]
+            for event in raw
+            if (txn := event.get("unsigned", {}).get("transaction_id"))
+        }
+        received = {event["event_id"] for event in raw}
+        names = {}
+        for row in self.ctx.bus.db.fetch_all(
+            "SELECT o.id, o.sent_id, m.source_message_id AS copy FROM chat_outbox o"
+            " LEFT JOIN chat_messages m ON m.id = o.message AND m.from_me = 1"
+            " WHERE o.source = ? AND o.sent_id IS NOT NULL",
+            (self.source,),
+        ):
+            copy = copies.get(row["id"]) or row["copy"]
+            if copy and row["sent_id"] not in received:
+                names[str(row["sent_id"])] = str(copy)
+        return names
+
     def import_room(
         self,
         room: str,
@@ -440,6 +494,15 @@ class MatrixReader:
             for event in raw
             if event["type"] == "m.room.redaction"
         }
+        # A deleted message can also come back emptied, saying so itself.
+        for event in raw:
+            if because := event.get("unsigned", {}).get("redacted_because"):
+                at = because.get("origin_server_ts", event["origin_server_ts"])
+                redacted.setdefault(event["event_id"], {"origin_server_ts": at})
+        names = self.sent_names(raw)
+        for sent, copy in names.items():
+            if sent in redacted:
+                redacted.setdefault(copy, redacted[sent])
         # One pass over the history: edits and reactions by the message they point at.
         edits: dict[str, list[dict[str, Any]]] = {}
         reacted: dict[str, list[dict[str, Any]]] = {}
@@ -456,8 +519,10 @@ class MatrixReader:
         touched: set[str] = set()
         for event in events:
             content = event.get("content", {})
-            gone = by_id.get(event.get("redacts", content.get("redacts")), {})
+            target = event.get("redacts", content.get("redacts"))
+            gone = by_id.get(target, {})
             touched |= {
+                names.get(target),
                 event.get("event_id"),
                 content.get("m.relates_to", {}).get("event_id"),
                 gone.get("event_id"),

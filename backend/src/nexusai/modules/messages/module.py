@@ -60,6 +60,7 @@ messages_module = Module(
         store.CONNECTED_MIGRATION,
         store.REPLY_RULES_MIGRATION,
         store.POSTY_READ_MIGRATION,
+        matrix.DELETIONS_MIGRATION,
     ],
 )
 INBOX_SUFFIXES = {".json", ".jsonl"}
