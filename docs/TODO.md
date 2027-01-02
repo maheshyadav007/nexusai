@@ -27,7 +27,7 @@ Added 2026-11-25 from a review list of nine points: reading in parts (already it
 
 Everything still open, checked against the code on 2027-01-01, in the order suggested for building. The details are in each item. **Bug** marks a fault. **After evals** marks what changes Posty's prompts, its tools or the way model calls are made: the person decided on 2027-01-01 to hold these until the eval runs finish.
 
-Some items aren't in this copy yet: 78 to 90 in the person's own copy of this file. That copy also has another 98, about typing in long chats; here it's **121**.
+Items 78 to 90 are from the person's own copy of this file: 84 to 88 are still open, the rest are built. That copy's other 98, about typing in long chats, is **121** here.
 
 **0. Found by the eval run of 2027-01-02, to solve together**
 - 128, 129 and 130 **Bug, high priority:** "Remind me" makes no reminder; switches and Confirm actions get round; the app's note saved as your preference. 129 goes with 107 and the approvals plan
@@ -1552,6 +1552,57 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Approach, to plan:** one image part in the model request, sent only by models that can see, with Gemini first and the text way kept for the rest. In the browser, text first and a screenshot when it's needed, since images cost more tokens.
 **Open questions:** masking works on text, so a picture could carry sensitive data out unmasked: what may be sent, and does it ask? Which other models come after Gemini? How long are pictures kept, and do old ones leave the context?
 **Done when:** Gemini answers about an attached picture; browser tasks that fail on text alone pass with a screenshot; a model that can't see works as before.
+
+## 78 to 83, 89 and 90: built
+
+Copied in from the person's own copy on 2027-01-02, as done: **78** wait once for a mail or message; **79** Back button in the Windows app; **80** Posty keeps what it finds out; **81** Posty finds the hint in memory; **82** see what Night shift did; **83** Gemini's error 400 (fixed 2026-12-28, not confirmed on the machine where it happened); **89** "Fix it" on the documents notice; **90** Posty acts on its mode when it sends (the approvals change replaces those modes with Ask and Auto).
+
+## 84. Loom takes too many tool calls and finds the same things again
+
+**Still open** (checked 2027-01-02). Keeping and finding what it learned is built (80, 81). Left: count the tool calls of a few usual tasks, first and second time.
+
+**What:** Loom does a job with fewer tool calls, by keeping what it found and looking there first. With nothing there, it carries on as usual.
+**Why:** the person (point 10, made clear 2026-12-25): it's about Loom itself, which seems to look up things it already knew. Speed comes from storing findings and checking memory for the task first.
+**Today:** what Posty finds isn't used in the next chat (80), and memory's suggestions are left out of a search (81), so each chat searches again. Tools called in one reply already run at the same time (checked with two at once). How many calls a usual task takes hasn't been measured.
+**Approach:** 80 and 81 first, as one piece of work. Then count the tool calls of a few usual tasks, first time and second time, and look at what's still repeated.
+**Also seen, not what was asked:** controlling Windows apps takes a new Snapshot after every click (`windows-use/SKILL.md`), so at least two model calls an action, and calls to one built-in integration take turns (`connectors/local.py`, `_Held`).
+**Done when:** the same task asked in a second chat takes clearly fewer tool calls than the first, before and after written down.
+
+## 85. To-dos from the person's own replies in a room
+
+**Still open** (checked 2027-01-02). Mentions suggest to-dos; the person's own promises don't yet.
+
+**What:** "I'll send it by Friday", written by the person in a room, becomes a suggested to-do for that room.
+**Today:** built: mentions suggest a to-do with its room, message and who asked, and To do can filter by room or pin one as a group (NY-11, NY-12). Mentions do this only where the room's "someone mentions me" switch is on (`on_me`, off by default). The person's own messages (`from_me`) start nothing unless they call @posty.
+**Approach:** a cheap check in code for a promise in the person's own message, then the same path as a mention: suggested, never added by itself. A later reply such as "sent" marks it as looking done.
+**Open questions:** should the mention switch be on by default? Reading every reply costs model runs.
+**Done when:** with the fake messenger, a promise suggests one to-do, small talk suggests none, and "sent" offers to tick it.
+
+## 86. A built-in skill for designing widgets
+
+**Still open** (checked 2027-01-02). No such built-in skill. Goes with 65 and 126.
+
+**What:** a skill Posty loads to make good-looking panels, charts and small dashboards.
+**Today:** none of the built-in skills covers it; Posty can make panels. Interactive HTML is item 65.
+**Approach:** one skill with the app's own colours, spacing and chart rules, and a few examples; build it with item 65.
+**Open questions:** does "widget" mean panels in the app, HTML pages, or both?
+**Done when:** "show my mail this week as a chart" gives one that fits the app in light and dark, on a small model.
+
+## 87. Check first, then answer
+
+**Still open** (checked 2027-01-02). One piece of work with 103 and 74.
+
+**What:** facts about the person's work, and anything that may have changed, are looked up before Posty answers. What couldn't be checked is said to be unchecked.
+**Today:** Posty can cite only what the run really read, and a quoted passage must be in the document (`citations.py`, `proof.py`). An answer with no citation passes unchecked, and the prompts have no rule against answering from the model's own memory. Item 74 is one case of this.
+**Approach:** a short prompt rule, then a check in code: a reply that states facts about mail, files, dates or current events when nothing was looked up goes back once, as `PromisedMemory` does. Greetings, writing help and sums are left alone.
+**Done when:** with the fake model an unchecked factual answer goes back once and a greeting doesn't; the eval cases for made-up answers improve (spends allowance, so ask).
+
+## 88. Later: a knowledge graph from Night shift, and A2A
+
+**Still open** (checked 2027-01-02). Neither is built. Later.
+
+- **Knowledge graph:** Night shift saves separate notes. People, projects, files and decisions aren't linked, except through matters and their links. Start with links between notes, people and matters, in the tables there are; decide on a graph only once 80 to 82 work and there are notes worth linking.
+- **A2A (agents of other apps):** no code. Other apps can already use NexusAI through MCP (`NEXUSAI_MCP_PLAN.md`), and `AGENT_HARNESS_PLAN.md` keeps task states close to A2A's. Needs a real agent to connect to, a switch in Integrations (mockup first), and the security review.
 
 ## 91. Memory: what the benchmark shows, for later (2026-12-27)
 
