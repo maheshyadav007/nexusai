@@ -41,7 +41,7 @@ test.beforeAll(async ({ request }) => {
   await request.post("/api/commands/onboarding.finish", { data: {} });
   // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Ask.
   permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
-  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false, tools: { ...(permissions.tools as Record<string, string>), run_command: "ask" } } });
   await connect(request);
 });
 

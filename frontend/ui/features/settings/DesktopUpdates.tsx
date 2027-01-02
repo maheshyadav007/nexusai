@@ -21,7 +21,7 @@ export function DesktopUpdates() {
   const act = (action: "check" | "download" | "install") => {
     setError(""); void desktopApi()?.action(action).then(setStatus).catch(() => setError(t("desktop.updateFailed")));
   };
-  return <section className="mt-4 flex flex-col gap-3 border-t border-line-subtle pt-4" aria-label={t("desktop.updates")}>
+  return <section className="flex flex-col gap-3 border-t border-line-subtle py-3" aria-label={t("desktop.updates")}>
     <p role="status" className="text-sm text-ink-muted">{t(!status.configured ? "desktop.unconfigured" : `desktop.update.${status.state}`)}</p>
     {status.availableVersion ? <p className="text-sm">{t("desktop.available", { version: status.availableVersion })}</p> : null}
     {status.state === "downloading" ? <Progress label={t("desktop.downloading")} value={status.percent} /> : null}

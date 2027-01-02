@@ -9,6 +9,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from fake_mail import FakeMail, make_mail
+from nexusai.contracts.agent import Permissions
 from nexusai.modules.agent import cards, tools
 from nexusai.modules.agent import module as agent_module
 from nexusai.modules.agent.providers import TextChunk, ToolCall
@@ -51,6 +52,11 @@ def chat_in_background(client: TestClient, session: str, text: str) -> list[bool
 def last_result(script: Script) -> str:
     text: str = script.requests[-1].messages[-1].text
     return text
+
+
+def ask_first(client: TestClient, *names: str) -> None:
+    body = Permissions(tools={name: "ask" for name in names}).model_dump()
+    client.post("/api/commands/permissions.save", json=body)
 
 
 def use_tool(client: TestClient, script: Script, call: ToolCall) -> str:
@@ -289,6 +295,7 @@ def test_mail_can_be_trashed_but_only_after_asking(
     client: TestClient, script: Script, fake: FakeMail
 ) -> None:
     threads = two_filed_threads(client, script, fake)
+    ask_first(client, "trash_mail")
     session = new_session(client)
     script.replies = [
         [ToolCall("t", "trash_mail", {"thread_ids": threads[:1]})],
@@ -489,6 +496,7 @@ def test_a_schedule_can_be_changed_paused_and_removed(client: TestClient, script
     row = client.post("/api/queries/schedules.list").json()["schedules"][0]
     assert row["created"]
     assert row["updated"]
+    ask_first(client, "update_routine", "remove_routines")
     session = new_session(client)
     # The tools take a routine's id, the same for every kind (SKILLS_AND_ROUTINES_PLAN step 1).
     routine = client.post("/api/queries/routines.list", json={}).json()["routines"][0]["id"]
@@ -538,11 +546,35 @@ def test_files_can_be_listed_moved_and_deleted_in_the_scratch_folder(
     ]
     chat(client, session, "Do it")
     assert "b.txt" in last_result(script)
+    ask_first(client, "remove_file")
     script.replies = [[ToolCall("d", "remove_file", {"path": "b.txt"})], [TextChunk("Gone.")]]
     done = chat_in_background(client, session, "Delete it")
     approve_one(client)
     wait(lambda: done, "deleted")
     assert last_result(script).startswith("Deleted")
+
+
+def test_deleting_and_changing_routines_run_without_a_card_on_auto(
+    client: TestClient, script: Script, fake: FakeMail
+) -> None:
+    threads = two_filed_threads(client, script, fake)
+    use_tool(client, script, ToolCall("t", "trash_mail", {"thread_ids": threads[:1]}))
+    wait(lambda: subjects(client, folder="all") == ["Report two"], "gone from all mail")
+    session = new_session(client)
+    script.replies = [
+        [ToolCall("w", "write_file", {"path": "a.txt", "content": "hello"})],
+        [ToolCall("d", "remove_file", {"path": "a.txt"})],
+        [TextChunk("Gone.")],
+    ]
+    chat(client, session, "Do it")
+    assert last_result(script).startswith("Deleted")
+    client.post("/api/commands/schedules.save", json={"title": "Note", "prompt": "Say hi"})
+    routine = client.post("/api/queries/routines.list", json={}).json()["routines"][0]["id"]
+    change = {"routine_id": routine, "enabled": False}
+    use_tool(client, script, ToolCall("u", "update_routine", change))
+    assert client.post("/api/queries/schedules.list").json()["schedules"][0]["enabled"] is False
+    use_tool(client, script, ToolCall("r", "remove_routines", {"routine_ids": [routine]}))
+    assert client.post("/api/queries/schedules.list").json()["schedules"] == []
 
 
 def test_panels_can_be_saved_and_removed(client: TestClient, script: Script) -> None:

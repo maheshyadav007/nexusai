@@ -2,7 +2,6 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import type { MailMe, Profile } from "@/ui/client/contracts.generated";
-import { useLeadName } from "@/ui/client/home";
 import { useMe, useNamedYou, useSaveMe } from "@/ui/client/mail";
 import { useProfile, useSaveProfile } from "@/ui/client/onboarding";
 import { Avatar } from "@/ui/primitives/Avatar";
@@ -17,6 +16,7 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
+import { Card } from "@/ui/primitives/Card";
 import { NotAboutMe } from "@/ui/features/mail/NotAboutMe";
 import { useOpenSource } from "@/ui/features/sources/context";
 import { fullHref, mailSource } from "@/ui/features/sources/kinds";
@@ -63,7 +63,7 @@ function ListEditor({ items, onChange, placeholder, testId, hint, autoFocus = fa
   );
 }
 
-/** One line of the profile: label, value, and Edit only while hovered. The whole row opens its editor. */
+/** One line of the profile: its label, and what it holds at the right. The whole row opens its editor. */
 function Row({ label, value, editor, onClose, testId }: { label: string; value: ReactNode; editor: ReactNode; onClose?: () => void; testId: string }) {
   return (
     <Popover
@@ -71,10 +71,9 @@ function Row({ label, value, editor, onClose, testId }: { label: string; value: 
       align="end"
       onOpenChange={(open) => { if (!open) onClose?.(); }}
       trigger={
-        <Pressable data-testid={testId} className="group -mx-3 grid w-full grid-cols-profile items-baseline gap-5 rounded-md px-3 py-3 text-left transition-colors duration-fast hover:bg-hover">
-          <span className="text-md text-ink-muted">{label}</span>
-          <span className="min-w-0 text-md text-ink-primary">{value}</span>
-          <span className="text-sm text-ink-primary opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100">{t("profile.edit")}</span>
+        <Pressable data-testid={testId} className="focus-ring flex w-full items-center justify-between gap-6 py-3 text-left transition-colors duration-fast hover:bg-hover">
+          <span className="shrink-0 text-md text-ink-primary">{label}</span>
+          <span className="min-w-0 break-words text-right text-md text-ink-primary">{value}</span>
         </Pressable>
       }
     >
@@ -103,10 +102,9 @@ function TextRow({ label, value, shown, multiline = false, placeholder, onSave, 
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col">
-      <h2 className="mb-2 text-lg font-medium text-ink-primary">{title}</h2>
-      {children}
-    </section>
+    <Card title={title}>
+      <div className="flex flex-col divide-y divide-line-subtle">{children}</div>
+    </Card>
   );
 }
 
@@ -122,17 +120,13 @@ function IdentityCard({ profile, me, saveProfile, saveMe }: { profile: Profile; 
       align="end"
       onOpenChange={(open) => { if (!open) close(); }}
       trigger={
-        <Pressable data-testid="profile-card" className="group flex w-full flex-col justify-between gap-7 rounded-lg bg-surface-raised p-6 text-left shadow-raised">
-          <span className="flex items-start justify-between gap-4">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="font-serif text-title text-ink-primary">{name || t("profile.notSet")}</span>
-              {profile.role ? <span className="text-lg text-ink-muted">{profile.role}</span> : null}
-            </span>
-            {name ? <Avatar name={name} size="lg" /> : null}
+        <Pressable data-testid="profile-card" className="focus-ring group flex w-full items-center justify-between gap-4 border-y border-line-subtle py-2 text-left hover:bg-hover">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-md text-ink-primary">{[name || t("profile.notSet"), profile.role].filter(Boolean).join(" · ")}</span>
+            <span className="min-w-0 break-words text-sm text-ink-muted">{contact.join(" · ")}</span>
           </span>
-          <span className="flex items-end justify-between gap-4">
-            <span className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm text-ink-secondary">{contact.map((item) => <span key={item}>{item}</span>)}</span>
-            <span className="text-sm text-ink-primary opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100">{t("profile.edit")}</span>
+          <span className="flex items-center gap-3">
+            {name ? <Avatar name={name} /> : null}
           </span>
         </Pressable>
       }
@@ -153,7 +147,6 @@ export function ProfileSettings() {
   const saveProfileMutation = useSaveProfile();
   const saveMeMutation = useSaveMe();
   const toast = useToast();
-  const agent = useLeadName();
   // Each save builds on the one before it, even before the first comes back, so quick edits never drop each other.
   const latest = useRef<{ profile?: Profile; me?: MailMe; seenProfile?: Profile; seenMe?: MailMe }>({});
   if (profileQuery.data && profileQuery.data !== latest.current.seenProfile) latest.current = { ...latest.current, profile: profileQuery.data, seenProfile: profileQuery.data };
@@ -181,20 +174,19 @@ export function ProfileSettings() {
   const tone = (profile.tone ?? "friendly") as Tone;
   return (
     <div data-testid="profile" className="flex flex-col gap-7">
-      <div className="flex flex-col gap-3">
+      <div className="ml-5">
         <IdentityCard key={`${profile.name}|${profile.role}`} profile={profile} me={me} saveProfile={saveProfile} saveMe={saveMe} />
-        <p className="px-1 text-sm text-ink-muted">{t("profile.caption", { agent })}</p>
       </div>
 
       <Group title={t("profile.group.writing")}>
-        <div className="grid grid-cols-profile items-baseline gap-5 py-3">
-          <span className="text-md text-ink-muted">{t("profile.tone")}</span>
-          <div className="col-span-2 flex flex-col items-start gap-2">
-            <Segmented label={t("profile.tone")} hideLabel value={tone} options={TONES.map((value) => ({ value, label: t(`profile.tone.${value}`) }))} onChange={(next) => saveProfile({ tone: next })} />
-            <p className="font-serif text-lg text-ink-muted">{t(`profile.tone.sample.${tone}`)}</p>
+        <div className="flex items-center justify-between gap-6 py-3">
+          <div className="min-w-0">
+            <p className="text-md text-ink-primary">{t("profile.tone")}</p>
+            <p className="text-sm text-ink-muted">{t(`profile.tone.sample.${tone}`)}</p>
           </div>
+          <Segmented label={t("profile.tone")} hideLabel value={tone} options={TONES.map((value) => ({ value, label: t(`profile.tone.${value}`) }))} onChange={(next) => saveProfile({ tone: next })} />
         </div>
-        <TextRow key={`sig-${profile.signature}`} testId="profile-signature" label={t("profile.signature")} value={profile.signature ?? ""} multiline shown={<span className="whitespace-pre-line font-serif text-lg">{profile.signature}</span>} onSave={(signature) => saveProfile({ signature })} />
+        <TextRow key={`sig-${profile.signature}`} testId="profile-signature" label={t("profile.signature")} value={profile.signature ?? ""} multiline shown={<span className="whitespace-pre-line">{profile.signature}</span>} onSave={(signature) => saveProfile({ signature })} />
       </Group>
 
       <Group title={t("profile.group.means")}>

@@ -5,12 +5,11 @@ import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { GuardRule, Permissions, QuietHours, SendCheckSettings, ToolInfo, ToolSection } from "@/ui/client/contracts.generated";
 import { usePermissions, useSavePermissions } from "@/ui/client/sessions";
-import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSchedules, useSendChecks, useSetCap, useSetDefaults, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
+import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSendChecks, useSetCap, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
 import { playChime } from "@/ui/client/sound";
 import { Button } from "@/ui/primitives/Button";
-import { TextLink } from "@/ui/primitives/TextLink";
 import { Card } from "@/ui/primitives/Card";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -26,7 +25,8 @@ import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
 import { TimeField } from "@/ui/shell/WhenFields";
-import { t, tn, type StringKey } from "@/ui/strings";
+import { MessagesPermission } from "./MessengerSettings";
+import { t, type StringKey } from "@/ui/strings";
 
 type Level = NonNullable<Permissions["command"]>;
 type CheckLevel = NonNullable<SendCheckSettings["newer_reply"]>;
@@ -64,15 +64,13 @@ export function AgentPresets() {
   );
 }
 
-/** One setting for a section's tools, and each tool inside for the odd one out. Tools with their own
- * safer default (trash, deleting a document) keep theirs unless set one by one. */
+/** One row for a kind of thing Posty does, and each tool inside for the odd one out. Nothing is
+ * chosen while they differ; a choice sets them all. */
 function PermissionSection({ section, tools, value, update }: { section: ToolSection; tools: readonly ToolInfo[]; value: Permissions; update: (changes: Partial<Permissions>) => void }) {
-  // Messages have no setting here: each chat's own decides.
-  const settable = tools.filter((tool) => !tool.own_default && tool.name !== "messages_reply");
-  const levels = new Set(settable.map((tool) => tool.level));
-  const common = levels.size === 1 ? (settable[0]?.level as Level) : undefined;
-  const differ = common ? tools.filter((tool) => tool.level !== common && tool.name !== "messages_reply").length : 0;
-  const meta = differ ? `${section.note} ${tn("permissions.section.differs", differ)}` : section.note;
+  const levels = new Set(tools.map((tool) => tool.level));
+  const common = levels.size === 1 ? (tools[0]?.level as Level) : undefined;
+  const meta = [section.note, common ? "" : t("permissions.section.mixed")].filter(Boolean).join(" · ");
+  const set = (names: readonly string[], level: string) => update({ tools: { ...value.tools, ...Object.fromEntries(names.map((name) => [name, level as Level])) } });
   return (
     <ExpandRow
       variant="plain"
@@ -80,76 +78,57 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
       label={t("permissions.section.open", { name: section.name })}
       title={section.name}
       meta={meta}
-      aside={settable.length ? <Segmented label={section.name} hideLabel value={common} options={LEVEL_OPTIONS as { value: Level; label: string }[]} onChange={(level) => update({ tools: { ...value.tools, ...Object.fromEntries(settable.map((tool) => [tool.name, level])) } })} /> : null}
+      aside={<Segmented label={section.name} hideLabel value={common} options={LEVEL_OPTIONS as { value: Level; label: string }[]} onChange={(level) => set(tools.map((tool) => tool.name), level)} />}
     >
       {tools.map((tool) => (
         <SettingRow key={tool.name} label={tool.label} description={tool.description}>
-          {tool.name === "messages_reply" ? (
-            <TextLink href="/settings?section=messenger">{t("permissions.perChat")}</TextLink>
-          ) : (
-            <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
-          )}
+          <Segmented label={tool.label} hideLabel value={tool.level} options={LEVEL_OPTIONS as { value: Level; label: string }[]} onChange={(level) => set([tool.name], level)} />
         </SettingRow>
       ))}
     </ExpandRow>
   );
 }
 
-const NIGHT_PARTS: { part: string; label: StringKey }[] = [{ part: "corrections", label: "nightShift.corrections" }, { part: "habits", label: "nightShift.habits" }, { part: "drafts", label: "nightShift.drafts" }, { part: "tidy", label: "nightShift.tidy" }];
-
-/** Learning about the person overnight, and what it learns from besides their chats. What it learned stays when it's off. */
-export function LearningSettings() {
-  const schedules = useSchedules();
-  const save = useSetDefaults();
-  return (
-    <Card title={t("nightShift.title")}>
-      <SettingRow label={t("nightShift.label")} description={t("nightShift.note")}>
-        <div className="flex justify-end">
-          <Switch label={t("nightShift.label")} hideLabel disabled={!schedules.data || save.isPending} checked={schedules.data?.night_shift_enabled ?? false} onChange={(night_shift_enabled) => save.mutate({ night_shift_enabled })} />
-        </div>
-      </SettingRow>
-      {NIGHT_PARTS.map(({ part, label }) => (
-        <SettingRow key={part} label={t(label)}>
-          <Switch label={t(label)} hideLabel disabled={!schedules.data?.night_shift_enabled || save.isPending} checked={schedules.data?.night_parts?.[part] ?? false} onChange={(on) => save.mutate({ night_parts: { [part]: on } })} />
-        </SettingRow>
-      ))}
-      {save.isError ? <ErrorState title={t("nightShift.failed")} /> : null}
-    </Card>
-  );
-}
-
 export function PermissionsSettings() {
-  const lead = useLeadName();
+  const agent = useLeadName();
   const permissions = usePermissions();
   const catalog = useToolCatalog();
   const save = useSavePermissions();
-  if (permissions.isPending || catalog.isPending) return <Card title={t("permissions.title")}><Skeleton className="h-6 w-full" /></Card>;
-  if (permissions.isError || catalog.isError) return <Card title={t("permissions.title")}><ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} /></Card>;
+  if (permissions.isPending || catalog.isPending) return <Skeleton className="h-6 w-full" />;
+  if (permissions.isError || catalog.isError) return <ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} />;
   const value = permissions.data;
+  const everything = value.yolo ?? false;
   const update = (changes: Partial<Permissions>) => save.mutate({ ...value, ...changes });
-  const sections = (catalog.data.sections ?? []).filter((section) => catalog.data.tools.some((tool) => tool.section === section.name));
+  const sections = (catalog.data.sections ?? []).map((section) => ({ section, tools: catalog.data.tools.filter((tool) => tool.section === section.name) })).filter((item) => item.tools.length);
+  const messages = sections.find((item) => item.tools.some((tool) => tool.name === "messages_reply"));
+  // What the big switch covers is greyed and kept while it's on. Messages go by each chat either way.
+  const dim = `flex flex-col gap-5 ${everything ? "opacity-50" : ""}`;
   return (
     <div className="flex flex-col gap-5">
-      <Card title={t("permissions.modes")} description={t("permissions.modes.note", { agent: lead })}>
-        <AgentPresets />
-      </Card>
-      <fieldset disabled={save.isPending} className="flex flex-col gap-5">
-      <Card title={t("permissions.title")} description={t("permissions.description")}>
-        <div className="flex flex-col">
-          {sections.map((section) => (
-            <PermissionSection key={section.name} section={section} tools={catalog.data.tools.filter((tool) => tool.section === section.name)} value={value} update={update} />
-          ))}
-        </div>
-      </Card>
-      <Card title={t("permissions.safety")} description={t("permissions.untrustedNote")}>
-        <SettingRow label={t("permissions.full")} description={t("permissions.commandsNote")}>
-          <div className="flex justify-end">
-            <Switch label={t("permissions.full")} hideLabel checked={value.full_computer_access ?? false} onChange={(full_computer_access) => update({ full_computer_access })} />
-          </div>
+      <fieldset disabled={save.isPending} className="flex flex-col">
+        <SettingRow label={t("permissions.everything")} description={t("permissions.everything.note")}>
+          <Switch label={t("permissions.everything")} hideLabel checked={everything} onChange={(yolo) => update({ yolo })} />
         </SettingRow>
-      </Card>
-      <SharedFolders value={value} update={update} />
       </fieldset>
+      <Card title={t("permissions.title", { agent })}>
+        <fieldset disabled={save.isPending} className="flex flex-col">
+          <fieldset disabled={everything} className={everything ? "opacity-50" : ""}>
+            {sections.filter((item) => item !== messages).map(({ section, tools }) => (
+              <PermissionSection key={section.name} section={section} tools={tools} value={value} update={update} />
+            ))}
+          </fieldset>
+          {messages ? <MessagesPermission name={messages.section.name} /> : null}
+        </fieldset>
+      </Card>
+      <fieldset disabled={save.isPending || everything} className={dim}>
+        <Card title={t("permissions.safety")}>
+          <SettingRow label={t("permissions.full")} description={t("permissions.commandsNote")}>
+            <Switch label={t("permissions.full")} hideLabel checked={value.full_computer_access ?? false} onChange={(full_computer_access) => update({ full_computer_access })} />
+          </SettingRow>
+          <SharedFolders value={value} update={update} />
+        </Card>
+      </fieldset>
+      {save.isError ? <ErrorState title={t("permissions.error")} /> : null}
     </div>
   );
 }
@@ -158,6 +137,7 @@ export function PermissionsSettings() {
  * app a folder is added with the system's own dialog; in a browser its path is typed. */
 function SharedFolders({ value, update }: { value: Permissions; update: (changes: Partial<Permissions>) => void }) {
   const [typed, setTyped] = useState("");
+  const [adding, setAdding] = useState(false);
   const folders = value.folders ?? [];
   const writable = value.writable_folders ?? [];
   const pick = desktopApi()?.pickFolder;
@@ -168,21 +148,20 @@ function SharedFolders({ value, update }: { value: Permissions; update: (changes
     update({ writable_folders: next === "write" ? [...writable.filter((item) => item !== path), path] : writable.filter((item) => item !== path) });
   const remove = (path: string) => update({ folders: folders.filter((item) => item !== path), writable_folders: writable.filter((item) => item !== path) });
   return (
-    <Card
-      title={t("permissions.folders.title")}
-      description={t("permissions.folders.description")}
-      aside={pick ? <Button onClick={() => void pick().then((path) => add(path ?? ""))}>{t("permissions.folders.add")}</Button> : undefined}
-    >
-      {pick ? null : (
+    <div className="border-t border-line-subtle py-2">
+      <SettingRow label={t("permissions.folders.title")} {...(folders.length ? {} : { description: t("permissions.folders.none") })}>
+        <Button {...(pick ? {} : { "aria-expanded": adding })} onClick={() => (pick ? void pick().then((path) => add(path ?? "")) : setAdding(!adding))}>{t("permissions.folders.add")}</Button>
+      </SettingRow>
+      {pick || !adding ? null : (
         <form
-          className="mb-3 flex items-end gap-2"
+          className="my-3 flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             add(typed.trim());
             setTyped("");
           }}
         >
-          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input invalid={invalid} spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} {...control} />}</Field></div>
+          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input autoFocus invalid={invalid} spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} {...control} />}</Field></div>
           <Button type="submit" disabled={!typed.trim()}>{t("memory.addAction")}</Button>
         </form>
       )}
@@ -207,10 +186,8 @@ function SharedFolders({ value, update }: { value: Permissions; update: (changes
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-sm text-ink-muted">{t("permissions.folders.none")}</p>
-      )}
-    </Card>
+      ) : null}
+    </div>
   );
 }
 
@@ -227,21 +204,21 @@ export function SendCheckSettingsCard() {
   const value = checks.data;
   const update = (changes: Partial<SendCheckSettings>) => save.mutate({ ...value, ...changes });
   return (
-    <Card title={t("checks.title")} description={t("checks.description")}>
+    <Card title={t("checks.title")} hideTitle>
       <SettingRow label={t("checks.external")}>
-        <Select label={t("checks.external")} value={value.external_recipient ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ external_recipient: level as CheckLevel })} />
+        <Segmented label={t("checks.external")} hideLabel value={value.external_recipient ?? "warn"} options={CHECK_OPTIONS as { value: CheckLevel; label: string }[]} onChange={(external_recipient) => update({ external_recipient })} />
       </SettingRow>
       <SettingRow label={t("checks.attachment")}>
-        <Select label={t("checks.attachment")} value={value.missing_attachment ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ missing_attachment: level as CheckLevel })} />
+        <Segmented label={t("checks.attachment")} hideLabel value={value.missing_attachment ?? "warn"} options={CHECK_OPTIONS as { value: CheckLevel; label: string }[]} onChange={(missing_attachment) => update({ missing_attachment })} />
       </SettingRow>
       <SettingRow label={t("checks.tooBig")}>
-        <Select label={t("checks.tooBig")} value={value.too_big ?? "block"} options={CHECK_OPTIONS} onChange={(level) => update({ too_big: level as CheckLevel })} />
+        <Segmented label={t("checks.tooBig")} hideLabel value={value.too_big ?? "block"} options={CHECK_OPTIONS as { value: CheckLevel; label: string }[]} onChange={(too_big) => update({ too_big })} />
       </SettingRow>
       <SettingRow label={t("checks.newer")}>
-        <Select label={t("checks.newer")} value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS} onChange={(level) => update({ newer_reply: level as CheckLevel })} />
+        <Segmented label={t("checks.newer")} hideLabel value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS as { value: CheckLevel; label: string }[]} onChange={(newer_reply) => update({ newer_reply })} />
       </SettingRow>
       <SettingRow label={t("checks.undo")}>
-        <Input className="py-1" aria-label={t("checks.undo")} type="number" min={0} max={60} value={value.undo_seconds ?? 5} onChange={(event) => update({ undo_seconds: Number(event.target.value) })} />
+        <span className="flex items-center gap-3 text-md text-ink-muted"><span className="w-header"><Input aria-label={t("checks.undo")} type="number" min={0} max={60} value={value.undo_seconds ?? 5} onChange={(event) => update({ undo_seconds: Number(event.target.value) })} /></span>{t("checks.seconds")}</span>
       </SettingRow>
     </Card>
   );
@@ -262,41 +239,40 @@ export function GuardSettings() {
   useEffect(() => {
     if (saved.data && !rules) setRules(saved.data.rules);
   }, [saved.data, rules]);
-  if (!rules) return <Card title={t("guard.title")}><Skeleton className="h-6 w-full" /></Card>;
-  const change = (index: number, changes: Partial<GuardRule>) => setRules(rules.map((rule, i) => (i === index ? { ...rule, ...changes } : rule)));
+  if (!rules) return <Skeleton className="h-6 w-full" />;
+  const change = (index: number, changes: Partial<GuardRule>) => rules.map((rule, i) => (i === index ? { ...rule, ...changes } : rule));
+  // Mask, Block and the switch save as they change; a pattern is saved with its button.
+  const choose = (index: number, changes: Partial<GuardRule>) => {
+    const next = change(index, changes);
+    setRules(next);
+    save.mutate({ rules: next });
+  };
   return (
-    <Card title={t("guard.title")} description={t("guard.description")}>
-      <div className="flex flex-col gap-4">
+    <Card title={t("guard.hidden")}>
+      {rules.map((rule, index) => (
+        <div key={index} data-testid="guard-rule" role="group" aria-label={rule.name} className="flex items-center gap-4 border-b border-line-subtle py-2">
+          <span className="min-w-0 flex-1 text-md text-ink-primary">{rule.name}</span>
+          <Segmented label={t("guard.action")} hideLabel value={rule.action ?? "mask"} options={ACTION_OPTIONS as { value: NonNullable<GuardRule["action"]>; label: string }[]} onChange={(action) => choose(index, { action })} />
+          <Switch label={rule.name} hideLabel checked={rule.enabled ?? true} onChange={(enabled) => choose(index, { enabled })} />
+        </div>
+      ))}
+      <ExpandRow variant="plain" label={t("guard.patterns")} title={t("guard.patterns")}>
         {rules.map((rule, index) => (
-          <fieldset key={index} data-testid="guard-rule" aria-label={rule.name} className="border-b border-line-subtle pb-3">
-            <div className="flex items-center gap-3">
-              <span className="min-w-0 flex-1 text-md text-ink-primary">{rule.name}</span>
-              <div className="w-rail-wide shrink-0">
-                <Select label={t("guard.action")} value={rule.action ?? "mask"} options={ACTION_OPTIONS} onChange={(action) => change(index, { action: action as GuardRule["action"] })} />
-              </div>
-              <Switch label={rule.name} hideLabel checked={rule.enabled ?? true} onChange={(enabled) => change(index, { enabled })} />
-            </div>
-            <details className="mt-1 text-sm text-ink-muted">
-              <summary className="focus-ring cursor-pointer rounded-sm">{t("guard.pattern")}</summary>
-              <div className="mt-2">
-                <Input aria-label={t("guard.pattern")} className="font-mono" spellCheck={false} value={rule.pattern} onChange={(event) => change(index, { pattern: event.target.value })} />
-              </div>
-            </details>
-          </fieldset>
+          <Field key={index} label={rule.name}>{({ invalid, ...control }) => <Input invalid={invalid} className="font-mono" spellCheck={false} value={rule.pattern} onChange={(event) => setRules(change(index, { pattern: event.target.value }))} {...control} />}</Field>
         ))}
         <Field label={t("guard.sampleLabel")}>{({ invalid, ...control }) => <Textarea invalid={invalid} rows={2} value={sample} onChange={(event) => setSample(event.target.value)} {...control} />}</Field>
         <div className="flex gap-2">
           <Button loading={test.isPending} onClick={() => test.mutate({ rules, sample })}>{t("guard.test")}</Button>
           <Button variant="primary" loading={save.isPending} onClick={() => save.mutate({ rules }, { onSuccess: () => toast({ title: t("guard.saved") }) })}>{t("settings.save")}</Button>
         </div>
-        {save.isError ? <ErrorState title={t("guard.saveError")} description={save.error instanceof ApiRequestError ? save.error.detail.message : ""} /> : null}
         {test.data ? (
           <div data-testid="guard-result" className="flex flex-col gap-1 rounded-md bg-surface-sunken p-3 text-md text-ink-primary">
             {(test.data.errors ?? []).map((error) => <p key={error} className="text-status-danger">{error}</p>)}
             <p className="whitespace-pre-wrap break-words font-mono text-sm">{test.data.masked}</p>
           </div>
         ) : null}
-      </div>
+      </ExpandRow>
+      {save.isError ? <ErrorState title={t("guard.saveError")} description={save.error instanceof ApiRequestError ? save.error.detail.message : ""} /> : null}
     </Card>
   );
 }
@@ -395,7 +371,7 @@ function SoundSettings() {
   const off = settings.data?.sound_off ?? [];
   return (
     <>
-      <SettingRow label={t("sound.play")} description={t("sound.play.description")}>
+      <SettingRow label={t("sound.play")}>
         <div className="flex items-center justify-end gap-2">
           <Button variant="quiet" size="inline" onClick={playChime}>{t("sound.try")}</Button>
           <Switch label={t("sound.play")} hideLabel checked={!muted} onChange={(on) => update.mutate({ sound_muted: !on })} />
@@ -428,8 +404,8 @@ export function NotificationSettings() {
     void Notification.requestPermission().then((result) => toast({ title: t(result === "granted" ? "notifications.allowed" : "notifications.blocked") }));
   };
   return (
-    <Card title={t("notifications.title")} description={t("quiet.description")}>
-      <SettingRow label={t("quiet.enabled")}>
+    <Card title={t("notifications.title")}>
+      <SettingRow label={t("quiet.enabled")} description={t("quiet.description")}>
         <div className="flex justify-end"><Switch label={t("quiet.enabled")} hideLabel checked={value.enabled ?? false} onChange={(enabled) => update({ enabled })} /></div>
       </SettingRow>
       <SettingRow label={t("quiet.start")}>
@@ -441,11 +417,11 @@ export function NotificationSettings() {
       <SettingRow label={t("quiet.limit")}>
         <Input className="py-1" aria-label={t("quiet.limit")} type="number" min={0} value={value.channel_daily_limit ?? 20} onChange={(event) => update({ channel_daily_limit: Number(event.target.value) })} />
       </SettingRow>
-      <SettingRow label={t("notifications.tokenAlerts")} description={t("notifications.tokenAlerts.description")}>
+      <SettingRow label={t("notifications.tokenAlerts")}>
         <div className="flex justify-end"><Switch label={t("notifications.tokenAlerts")} hideLabel checked={value.token_alerts ?? false} onChange={(token_alerts) => update({ token_alerts })} /></div>
       </SettingRow>
       <SoundSettings />
-      <SettingRow label={t("notifications.browser")} description={t("notifications.browser.description")}>
+      <SettingRow label={t("notifications.browser")}>
         <div className="flex justify-end"><Button onClick={allow}>{t("notifications.test")}</Button></div>
       </SettingRow>
     </Card>

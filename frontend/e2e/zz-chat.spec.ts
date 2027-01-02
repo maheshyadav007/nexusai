@@ -36,7 +36,7 @@ test.beforeAll(async ({ request }) => {
   await request.post("/api/commands/onboarding.finish", { data: {} });
   // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Ask.
   permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
-  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false, tools: { ...(permissions.tools as Record<string, string>), run_command: "ask" } } });
   await request.post("/api/commands/models.login.start", { data: {} });
   await expect
     .poll(async () => ((await (await request.post("/api/queries/models.status", { data: {} })).json()) as { connected: boolean }).connected, { timeout: 20_000 })
@@ -582,7 +582,7 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await page.goto("/mail/priority");
   await expect(page.getByTestId("thread-row").filter({ hasText: subject })).toBeVisible();
 
-  // Renaming on the Folders page carries the mail with it, and the sidebar follows from the event alone.
+  // Renaming in Settings, under Folders, carries the mail with it, and the sidebar follows from the event alone.
   await page.goto("/mail/folders");
   const category = page.getByTestId("folder-row").filter({ hasText: "Invoices" });
   await expect(category).toBeVisible();

@@ -141,7 +141,8 @@ test("ChatGPT connects, lists models, remembers the choice and answers a test", 
   await page.getByRole("option", { name: "ChatGPT · GPT Best" }).click();
   await expect(page.getByTestId("provider-chatgpt").getByTestId("provider-default")).toBeVisible();
 
-  await page.getByRole("button", { name: "Send a test message" }).click();
+  await page.getByTestId("provider-chatgpt").getByTestId("provider-line").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Send a test message" }).click();
   await page.getByRole("button", { name: "Send test" }).click();
   await expect(page.getByTestId("model-reply")).toHaveText("Hello from gpt-best");
 

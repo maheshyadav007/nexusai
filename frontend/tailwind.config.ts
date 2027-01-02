@@ -70,9 +70,9 @@ const config: Config = {
         rise: { from: { opacity: "0", transform: "translateY(var(--space-2))" } },
         "fade-out": { to: { opacity: "0" } },
         "sink-out": { to: { opacity: "0", transform: "translateY(var(--space-2))" } },
-        // Grows out of whatever opened it, and shrinks back into it.
-        "pop-in": { from: { opacity: "0", transform: "scale(0.96)" } },
-        "pop-out": { to: { opacity: "0", transform: "scale(0.96)" } },
+        // Slides out of whatever opened it, and back into it: every dropdown, one way (2027-01-02).
+        "pop-in": { from: { opacity: "0", transform: "translateY(calc(var(--space-2) * -1))" } },
+        "pop-out": { to: { opacity: "0", transform: "translateY(calc(var(--space-2) * -1))" } },
         "dialog-in": { from: { opacity: "0", transform: "translateY(var(--space-2)) scale(0.97)" } },
         "dialog-out": { to: { opacity: "0", transform: "translateY(var(--space-1)) scale(0.97)" } },
         "drawer-in": { from: { transform: "translateX(100%)" } },

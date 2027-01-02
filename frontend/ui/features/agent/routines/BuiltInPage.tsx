@@ -9,11 +9,14 @@ import { useRoutineRuns, useSchedules, useSetDefaults, useTriggers } from "@/ui/
 import { SessionLink } from "@/ui/features/assistant/SessionLink";
 import { Field } from "@/ui/primitives/Field";
 import { ListRow } from "@/ui/primitives/List";
-import { Folded } from "@/ui/primitives/Section";
+import { ErrorState } from "@/ui/primitives/ErrorState";
+import { Folded, Section } from "@/ui/primitives/Section";
+import { SettingRow } from "@/ui/primitives/SettingRow";
+import { Switch } from "@/ui/primitives/Switch";
 import { Select } from "@/ui/primitives/Select";
 import { TextLink } from "@/ui/primitives/TextLink";
 import { TimeField } from "@/ui/shell/WhenFields";
-import { t } from "@/ui/strings";
+import { t, type StringKey } from "@/ui/strings";
 import { Gone, Loading } from "../RoutinePage";
 import { TriggerForm } from "../TriggerForm";
 import { NEW_MAIL, NIGHT, TIME_CHECK, useBuiltIns, type BuiltIn } from "./builtIns";
@@ -58,6 +61,26 @@ function Edit({ row, inPlace, onDone }: { row: BuiltIn; inPlace: InPlace; onDone
   if (!row.trigger) return <EditTime row={row} inPlace={inPlace} onDone={onDone} />;
   const trigger = triggers.data?.triggers.find((one) => one.id === row.trigger);
   return trigger ? <TriggerForm initial={trigger} name={row.name} inPlace={inPlace} onSaved={onDone} /> : <Loading />;
+}
+
+const NIGHT_PARTS: { part: string; label: StringKey }[] = [{ part: "corrections", label: "nightShift.corrections" }, { part: "habits", label: "nightShift.habits" }, { part: "drafts", label: "nightShift.drafts" }];
+
+/** What the night shift learns from besides the chats, and what it does after. What it learned stays when one is off. */
+function NightParts() {
+  const schedules = useSchedules().data;
+  const save = useSetDefaults();
+  const part = ({ part, label }: { part: string; label: StringKey }) => (
+    <SettingRow key={part} label={t(label)}>
+      <Switch label={t(label)} hideLabel disabled={!schedules?.night_shift_enabled || save.isPending} checked={schedules?.night_parts?.[part] ?? false} onChange={(on) => save.mutate({ night_parts: { [part]: on } })} />
+    </SettingRow>
+  );
+  return (
+    <div className="flex flex-col gap-5">
+      <Section title={t("nightShift.learns")}>{NIGHT_PARTS.map(part)}</Section>
+      <Section title={t("nightShift.after")}>{part({ part: "tidy", label: "nightShift.tidy" })}</Section>
+      {save.isError ? <ErrorState title={t("nightShift.failed")} /> : null}
+    </div>
+  );
 }
 
 /** What a schedule or new mail started: each run, opening its chat. */
@@ -125,6 +148,7 @@ export function BuiltInPage({ id }: { id: string }) {
             </>
           }
         >
+          {row.key === NIGHT ? <NightParts /> : null}
           {recent}
         </RoutineView>
       )}

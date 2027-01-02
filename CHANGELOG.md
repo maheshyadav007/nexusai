@@ -7,6 +7,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **New**
 - One wake-up can wait for a time and for a mail or message, such as "remind me Friday at 3, or as soon as Ana answers". It runs once, at whichever comes first, and shows both.
 
+**Changed: Settings**
+- Settings is bigger, with icons on the left, and every page is plain rows.
+- Mail has three tabs: Account, Folders and rules, and Sending. "Manage folders" opens Folders and rules.
+- Permissions has one switch, "Do everything without asking" (messages still go by each chat), and one Off, Ask or Auto for each kind of thing Posty does.
+- On a new install everything but sending mail and messages starts on Auto. If you already use the app, what you had stays.
+- The overnight learning switches are on the Night shift routine.
+
 **Fixed**
 - Two ways a deleted Messenger message could stay on screen are closed, also for messages already stored.
 - A message Posty sends has an empty line under its "via … Posty" line.

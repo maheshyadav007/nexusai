@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { answers, findRow, openCoreHome, post, settle, shot } from "./mailbox";
 import { findIn } from "../find";
 
@@ -228,18 +228,23 @@ test("IL-40 Posty › Agents is a chart: you, Posty, its agents left to right; a
   await expect(page.getByRole("heading", { name: /Conversation memory/ })).toBeVisible();
 });
 
-test("IL-48 learning overnight has one switch in Settings", async ({ page, request }) => {
+const NIGHT = "/agent/schedules/built-in/night-shift";
+/** Pause or Resume on the routine's name, as for any routine. */
+async function nightShift(page: Page, action: "Pause" | "Resume") {
+  await page.getByRole("heading", { level: 1 }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: action }).click();
+}
+
+test("IL-48 learning overnight is the Night shift routine, turned off and on there", async ({ page, request }) => {
   const on = async () => (await post(request, "/api/queries/schedules.list", {})).night_shift_enabled;
   expect(await on()).toBe(true);
-  await page.goto("/settings?section=privacy");
-  const learn = page.getByRole("switch", { name: "Learn about you overnight" });
-  await expect(learn).toBeChecked();
-  await shot(page, "IL-48-switch");
-  await learn.click();
+  await page.goto(NIGHT);
+  await nightShift(page, "Pause");
   await expect.poll(on).toBe(false);
   await page.reload();
-  await expect(learn).not.toBeChecked();
-  await learn.click();
+  await expect(page.getByText("Paused", { exact: true }).first()).toBeVisible();
+  await shot(page, "IL-48-switch");
+  await nightShift(page, "Resume");
   await expect.poll(on).toBe(true);
   // Found by its words in Settings' own search.
   await page.goto("/settings?section=models");
@@ -247,15 +252,14 @@ test("IL-48 learning overnight has one switch in Settings", async ({ page, reque
   const found = page.getByTestId("settings-search-result");
   await expect(found).toHaveCount(1);
   await found.click();
-  await expect(learn).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(NIGHT));
 });
 
-test("IL-49 each part of learning overnight has its own switch, off when the main one is", async ({ page, request }) => {
+test("IL-49 each part of learning overnight has its own switch, off when the routine is paused", async ({ page, request }) => {
   const parts = async () => (await post(request, "/api/queries/schedules.list", {})).night_parts;
   const all = { corrections: true, habits: true, drafts: true, tidy: true };
   expect(await parts()).toEqual(all);
-  await page.goto("/settings?section=privacy");
-  const learn = page.getByRole("switch", { name: "Learn about you overnight" });
+  await page.goto(NIGHT);
   const labels = ["Changes you make to mail", "Work you ask for again and again", "Changes you make to drafts", "Tidy its notes"];
   for (const name of labels) await expect(page.getByRole("switch", { name })).toBeChecked();
   await shot(page, "IL-49-switches");
@@ -264,9 +268,9 @@ test("IL-49 each part of learning overnight has its own switch, off when the mai
   await expect.poll(parts).toEqual({ ...all, drafts: false });
   await page.reload();
   await expect(drafts).not.toBeChecked();
-  await learn.click();
+  await nightShift(page, "Pause");
   for (const name of labels) await expect(page.getByRole("switch", { name })).toBeDisabled();
-  await learn.click();
+  await nightShift(page, "Resume");
   await drafts.click();
   await expect.poll(parts).toEqual(all);
 });

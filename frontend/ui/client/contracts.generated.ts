@@ -2220,7 +2220,6 @@ export type Label5 = string;
 export type Description3 = string;
 export type Level1 = "off" | "ask" | "allow";
 export type Section = string;
-export type OwnDefault = boolean;
 export type Name34 = string;
 export type Note1 = string;
 export type Tools1 = ToolInfo[];
@@ -8490,7 +8489,6 @@ export interface ToolInfo {
   description: Description3;
   level: Level1;
   section?: Section;
-  own_default?: OwnDefault;
   [k: string]: unknown;
 }
 /**

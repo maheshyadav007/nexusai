@@ -89,7 +89,7 @@ Approved on the components canvas (https://claude.ai/artifact/KpPadJtAKnPN258E1g
 | One of 5 or more, or long names | `Select` | |
 | A time or a day | `TimeField`, `DateField` (`ui/shell/WhenFields.tsx`) | Never the browser's own picker |
 | Several | `Checkbox` | Checked is ink |
-| Sections of a page | `Tabs` | The same pill as `Segmented` |
+| Sections of a page | `Tabs` | Words with a line under the current one, never a pill that reads as a switch (2027-01-02) |
 | A setting | `SettingRow` inside `Card` | Name on the left, control on the right |
 | A part of a page ("Waiting on you") | `Panel` | A tonal area, no border; accent icon only when it needs you |
 | A sidebar row | `NAV_ROW` / `navRowState` (`ui/primitives/navRow.ts`) | Every page, folder and home uses it; the hover covers the whole row. A folder holding others is one row: click opens and unfolds, click again folds |
@@ -108,8 +108,9 @@ Agreed with the person on pictures 1 to 13 of the Today and To do round. It repl
 - **The sidebar's button, Back and Forward** stand together at the left of the row under the bar, with search as one icon at the sidebar's right end (2026-12-26, replacing the full search field and the button on the sidebar's edge). They never move: put away, the page's header has them and its name comes right after. The button is there in both states; pointing at the edge or the app's name still slides the sidebar in, and clicking the name keeps it open.
 - **Text sizes (2026-12-28).** At Text size Medium: 13 for rows, chat, buttons and fields; 12 for times, statuses, counts and notes; 14 medium in the sans for a section's heading; 14 for the brief, in regular weight with 600 for its key words; 18 for a page's name and an opened mail's subject; 11 only in the left bar and for tiny marks. Text size moves the text, Density only the space and icons.
 - **The header.** Every page starts with `PageHeader` (or `PageBar`): its name, its views right after it (`Segmented`), then search (`HeaderSearch`, an icon until needed), options or filter, and adding last. The sidebar's first row, the page's header and the chat's header share one height, so one line runs across the window. Today alone has none (2026-12-28): its greeting is the page's name, and its column is `max-w-page` with `px-6` beside it, so it fills the window also between the sidebar and the chat.
-- **Edges.** A page you read is a centred column of `max-w-reading`. A group's title stands on its left edge and its rows start a step in (`Section`); the hover fill sticks out and the words don't move.
-- **Sections fold** by clicking their name, with an arrow before it that is always there and at one place down the page, say how many they hold when folded, and stay as they were left. Options that only hide things aren't needed then; the options button keeps what folding can't do, such as Show completed.
+- **Edges.** A page you read is a centred column of `max-w-reading`. The page's name and each group's title stand on the left edge and the rows under them start a step (24 px, `space.5`) in, with the right edge unchanged (`Section`); the hover fill sticks out and the words don't move. Every page with titled groups does this, Settings included.
+- **Arrows lead.** An arrow that says a section or a row opens stands before its name and is always visible, never at the row's end.
+- **Sections fold** by clicking their name, with that arrow at one place down the page, say how many they hold when folded, and stay as they were left. Options that only hide things aren't needed then; the options button keeps what folding can't do, such as Show completed.
 - **Two list styles, no third** (2026-12-27). Folding sections (`Section` and `Folded`, with the rest behind "more") for Tasks, Routines, Sessions, Agents › Work and, smaller (`compact`), the chat list. A day's name in the middle of a hairline (`DividerTitle`) only for mail, whose column is narrow. Tasks from an earlier day are Overdue, above Today.
 - **No three dots.** An element's actions are in its right-click menu, which Shift F10 opens too.
 - **What scrolls starts under the header** (`PageBody` in a `page-frame`), so the scrollbar never runs beside the page's name.
@@ -149,3 +150,12 @@ Agreed with the person on two pictures. Anything Posty can be asked about (mail,
 - **The same three ways everywhere**: drag it (`ui/shell/things.ts`), right-click › Ask Posty first in the menu, or +. All of them add to the chat that's open. The whole chat takes a drop, and its box shows where with a dashed line.
 - **@ isn't for this**, and tasks aren't attached.
 - **Ticked rows** (mail, documents) act as one: dragging or right-clicking any of them takes all, and the header becomes `SelectionBar`.
+
+## The same everywhere (2027-01-02)
+
+Agreed with the person over the Settings drawings. Check every new screen against these and the rules above.
+
+- **Alike things look alike.** What is the same kind of thing is an ordinary row of one group with the same control. Mail and Messenger tools get no group or control of their own among the permissions; only their starting value differs. Where one page departs from the others, it is the page that changes.
+- **Opening slides.** Every dropdown, menu and row that opens slides open smoothly and in the same way, from one shared motion (`ui/primitives/Motion.tsx`), and not at all for people who ask for reduced motion.
+- **A second line earns its place.** Under a row's name stands its state or value, or a few words the name can't carry. No explaining sentences.
+- **Settings reads one step larger** than the rest of the app: 14 for rows and 13 for their second line at Text size Medium, following Text size. A page's name stays 18 and a section's heading 14 medium.

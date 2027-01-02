@@ -6,8 +6,8 @@ import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { t } from "@/ui/strings";
 import { ConnectorsContent } from "@/ui/features/connectors/ConnectorsScreen";
-import { CategorySettings } from "./CategorySettings";
-import { GuardSettings, LearningSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
+import { FoldersScreen } from "@/ui/features/mail/FoldersScreen";
+import { GuardSettings, NotificationSettings, PermissionsSettings, SendCheckSettingsCard } from "./AgentSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { MessengerSettings } from "./MessengerSettings";
 import { ModelSettings } from "./ModelSettings";
@@ -16,14 +16,15 @@ import { KeyboardSettings, PreferencesSettings } from "./PreferencesSettings";
 import { QuickAskSettings } from "./QuickAskSettings";
 import { NamedLately, ProfileSettings } from "./ProfileSettings";
 import { RulesSettings } from "./RulesSettings";
-import { SectionedBody, type Section } from "./Sectioned";
+import { SectionedBody, type Elsewhere, type Section } from "./Sectioned";
 import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
 
-// Eight sections a person changes things in (2026-12 look), opening on You (ST-1). How the agents work inside lives in
-// Back office; links to those old sections go there.
+// The sections a person changes things in, opening on You (ST-1), in four kinds set apart by a gap
+// (2027-01-02). How the agents work inside lives in Back office; links to those old sections go there.
 const SECTIONS: readonly Section[] = [
   {
     id: "you",
+    icon: "you",
     label: "settings.nav.you",
     parts: [
       { id: "profile", title: "settings.section.profile", find: ["profile.name", "profile.role", "profile.tone", "profile.signature", "profile.vips", "profile.about", "me.names", "me.addresses", "me.ids", "me.notYou"], content: () => <ProfileSettings /> },
@@ -32,6 +33,7 @@ const SECTIONS: readonly Section[] = [
   },
   {
     id: "general",
+    icon: "general",
     label: "settings.nav.general",
     parts: [
       { id: "appearance", title: "settings.appearance.title", find: ["settings.theme", "settings.accent", "settings.font", "settings.letterFont", "appearance.islandWords", "settings.density", "settings.textSize"], content: () => <AppearanceSettings /> },
@@ -43,31 +45,43 @@ const SECTIONS: readonly Section[] = [
   },
   {
     id: "mail",
+    icon: "mail",
+    gap: true,
     label: "settings.nav.mail",
     parts: [
       { id: "connectors", title: "accounts.title", find: ["nav.connectors"], content: () => <ConnectorsContent /> },
-      { id: "categories", title: "nav.categories", content: () => <CategorySettings /> },
+      { id: "folders", title: "nav.categories", also: ["categories"], content: () => <FoldersScreen /> },
       { id: "rules", title: "settings.section.rules", content: () => <RulesSettings /> },
       { id: "send-checks", title: "checks.title", find: ["checks.external", "checks.attachment", "checks.undo"], content: () => <SendCheckSettingsCard /> },
+    ],
+    tabs: [
+      { id: "account", label: "settings.mail.account", parts: ["connectors"] },
+      { id: "folders", label: "settings.mail.folders", parts: ["folders", "rules"] },
+      { id: "sending", label: "settings.mail.sending", parts: ["send-checks"] },
     ],
   },
   {
     id: "messenger",
+    icon: "messenger",
     label: "settings.nav.messenger",
     parts: [{ id: "messenger", title: "messenger.title", find: ["rooms.posty.messaged", "rooms.posty.tagged", "messenger.ownRooms"], content: () => <MessengerSettings /> }],
   },
   {
+    id: "permissions",
+    icon: "permissions",
+    gap: true,
+    label: "settings.nav.permissions",
+    parts: [{ id: "permissions", title: "permissions.title", find: ["permissions.everything", "permissions.full", "permissions.folders.title"], content: () => <PermissionsSettings /> }],
+  },
+  {
     id: "privacy",
+    icon: "privacy",
     label: "settings.nav.privacy",
-    parts: [
-      { id: "learning", title: "nightShift.title", find: ["nightShift.label", "nightShift.corrections", "nightShift.habits", "nightShift.drafts", "nightShift.tidy"], content: () => <LearningSettings /> },
-      { id: "permissions", title: "permissions.title", find: ["permissions.safety", "permissions.full"], content: () => <PermissionsSettings /> },
-      { id: "guard", title: "guard.title", content: () => <GuardSettings /> },
-      { id: "network", title: "settings.section.network", content: () => <NetworkSettings /> },
-    ],
+    parts: [{ id: "guard", title: "guard.title", content: () => <GuardSettings /> }],
   },
   {
     id: "models",
+    icon: "models",
     label: "settings.nav.models",
     parts: [
       { id: "models", title: "settings.models.title", content: () => <ModelSettings /> },
@@ -76,25 +90,27 @@ const SECTIONS: readonly Section[] = [
   },
   {
     id: "computer",
+    icon: "computer",
+    gap: true,
     label: "settings.nav.computer",
     parts: [
+      { id: "about-app", title: "settings.section.about", also: ["about"], find: ["settings.about.version", "desktop.checkAgain"], content: () => <AboutSettings /> },
       { id: "home", title: "settings.section.home", content: () => <HomeSettings /> },
       { id: "startup", title: "settings.computer.title", find: ["settings.computer.startup"], content: () => <ComputerSettings /> },
+      { id: "network", title: "settings.section.network", content: () => <NetworkSettings /> },
       { id: "reset", title: "reset.title", content: () => <ResetSettings /> },
     ],
   },
-  {
-    id: "about",
-    label: "settings.nav.about",
-    parts: [{ id: "about-app", title: "settings.section.about", find: ["settings.about.version", "desktop.checkAgain"], content: () => <AboutSettings /> }],
-  },
 ];
 
-// Sections that moved to Back office: old links still get there.
-const MOVED: Readonly<Record<string, string>> = { ...Object.fromEntries(["usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`])), "mail-agent": "/agent/mail?tab=settings", agents: "/agents", context: "/agents?tab=thinking" };
+// What moved to another page: old links still get there.
+const MOVED: Readonly<Record<string, string>> = { ...Object.fromEntries(["usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`])), learning: "/agent/schedules/built-in/night-shift", "mail-agent": "/agent/mail?tab=settings", agents: "/agents", context: "/agents?tab=thinking" };
+
+// Found by Settings' search though its switches are on the routine's own page.
+const ELSEWHERE: readonly Elsewhere[] = [{ id: "learning", title: "settings.search.overnight", where: "nav.schedules", find: ["nightShift.corrections", "nightShift.habits", "nightShift.drafts", "nightShift.tidy"] }];
 
 function SettingsBody({ overPage = false, opening }: { overPage?: boolean; opening?: string }) {
-  return <SectionedBody sections={SECTIONS} base="/settings" label={t("settings.title")} soon={["settings.nav.whatsNew"]} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
+  return <SectionedBody plain elsewhere={ELSEWHERE} sections={SECTIONS} base="/settings" label={t("settings.title")} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
 }
 
 /** `opening`: the part an old address opens, such as Connectors at /connectors. */
@@ -111,7 +127,7 @@ export function SettingsLayout({ opening }: { opening?: string } = {}) {
 export function SettingsModal() {
   const router = useRouter();
   return (
-    <Dialog title={t("settings.title")} shape="glass" open onOpenChange={(open) => (open ? null : router.back())}>
+    <Dialog title={t("settings.title")} shape="glass" bare open onOpenChange={(open) => (open ? null : router.back())}>
       <SettingsBody overPage />
     </Dialog>
   );

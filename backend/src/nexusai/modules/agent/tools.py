@@ -2878,7 +2878,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Fetch a skill from {url}",
             f"{url}\n\nWhat comes back is only a proposal. You review it before it's used.",
@@ -3058,7 +3058,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Fetch a plugin from {source}",
             f"{source}\n\nNothing is installed from it yet: what it brings is shown first, unless"
@@ -3194,7 +3194,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Connect to the MCP server {names}",
             "\n".join(f"{s.name}: {s.url} ({s.transport})" for s in found)
@@ -4531,8 +4531,8 @@ def build_tools(
             install,
             _Install,
             "Install what the person gave: a plugin or skill from a link or folder, a skill written "
-            "out, pasted MCP settings, or an MCP server's address (kind server). It's fetched and "
-            "shown to them; what they asked for themselves is installed in one step.",
+            "out, pasted MCP settings, or an MCP server's address (kind server). What they asked for "
+            "is installed in one step; a skill or plugin they didn't ask for is shown to them first.",
         ),
         (
             add_servers,
@@ -4751,7 +4751,7 @@ def build_tools(
             "files, and artifacts for what the person should keep.",
         ),
         (move_file, _Move, "Move or rename a file."),
-        (remove_file, _Path, "Delete a file. This can't be undone, so it asks first."),
+        (remove_file, _Path, "Delete a file. This can't be undone."),
         (
             edit_file,
             _Edit,

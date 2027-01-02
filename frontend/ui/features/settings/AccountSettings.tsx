@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { MailProfile } from "@/ui/client/contracts.generated";
 import { useMailAccounts, useMailPresets, useMailStatus, useProbeServer, useRemoveAccount, useSaveAccount, useSetNeverDelete, useTestAccount } from "@/ui/client/mail";
-import { usePipelines, useRunPipeline } from "@/ui/client/work";
-import { PipelineRow } from "@/ui/features/cockpit/Pipelines";
+import { usePausePipeline, usePipelines, useRunPipeline, useStopPipeline } from "@/ui/client/work";
+import { GetMore } from "@/ui/features/cockpit/Pipelines";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
+import { ContextMenu } from "@/ui/primitives/ContextMenu";
+import { SettingRow } from "@/ui/primitives/SettingRow";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Field } from "@/ui/primitives/Field";
 import { Input } from "@/ui/primitives/Input";
@@ -114,21 +116,6 @@ export function MailDownload({ setup = false }: { setup?: boolean }) {
   );
 }
 
-/** The same controls as the Schedules page and the Cockpit, plus the promise about the server. */
-function MailSyncControls() {
-  const pipelines = usePipelines();
-  const status = useMailStatus();
-  const neverDelete = useSetNeverDelete();
-  const row = pipelines.data?.pipelines.find((item) => item.id === MAIL_PIPELINE);
-  return (
-    <div className="flex w-full flex-col gap-3">
-      {row ? <ul><PipelineRow row={row} /></ul> : null}
-      <Switch label={t("accounts.neverDelete")} checked={status.data?.never_delete ?? true} onChange={(value) => neverDelete.mutate(value)} />
-      <p className="text-sm text-ink-muted">{t("accounts.neverDelete.hint")}</p>
-    </div>
-  );
-}
-
 /** Where a company login with no @ most likely sends from: mail.company.com gives company.com. */
 function addressFor(login: string, server: string): string {
   const clean = login.trim();
@@ -145,6 +132,11 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
   const save = useSaveAccount();
   const test = useTestAccount();
   const probe = useProbeServer();
+  const row = usePipelines().data?.pipelines.find((item) => item.id === MAIL_PIPELINE);
+  const pause = usePausePipeline();
+  const run = useRunPipeline();
+  const stop = useStopPipeline();
+  const neverDelete = useSetNeverDelete();
   const [editing, setEditing] = useState(false);
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
@@ -217,31 +209,58 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
   if (accounts.isError) return <Card bare={brief} title={t("accounts.title")}><ErrorState title={t("accounts.error")} onRetry={() => void accounts.refetch()} /></Card>;
 
   return (
-    <Card bare={brief} hideTitle={brief} title={t("accounts.title")} description={brief ? undefined : t(managed ? "accounts.description.system" : "accounts.description")}>
+    <Card bare={brief} hideTitle title={t("accounts.title")}>
       <div className="flex flex-col gap-4">
-        {active && !editing ? (
+        {active && !editing && !brief ? (
+          <div className="flex flex-col">
+            {/* Testing, syncing and removing are on the row's right-click menu. */}
+            <ContextMenu items={[
+              { id: "test", label: t("accounts.test"), onSelect: () => test.mutate({ profile: active.profile, count: false }) },
+              ...(row?.available ? [
+                ...(row.state === "stopped" ? [] : [{ id: "sync", label: t("pipelines.run"), onSelect: () => run.mutate(row.id) }]),
+                ...(row.history_open && row.state !== "stopped" ? [{ id: "stop", label: t("pipelines.stop"), onSelect: () => stop.mutate(row.id) }] : []),
+                { id: "pause", label: t(row.state === "stopped" ? "pipelines.resume" : "pipelines.pause"), onSelect: () => pause.mutate({ id: row.id, paused: row.state !== "stopped" }) },
+              ] : []),
+              { id: "remove", label: t("accounts.remove"), danger: true, divider: true, onSelect: () => remove.mutate(active.name) },
+            ]}>
+              <div data-testid="mail-account" className="flex items-center gap-4 border-b border-line-subtle py-2 hover:bg-hover">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="break-all text-md text-ink-primary">{active.profile.address ?? active.profile.auth.user}</span>
+                  <span role="status" data-testid="mail-state" className="flex items-center gap-2 text-sm text-ink-muted">
+                    {state ? <StatusDot tone={state.tone} /> : null}
+                    {`${status.data?.message ?? (state ? t(state.label) : "")} · ${t("accounts.count", { count: status.data?.messages ?? 0 })}`}
+                  </span>
+                </span>
+                <Button onClick={change}>{t("accounts.change")}</Button>
+              </div>
+            </ContextMenu>
+            {!active.has_password ? <p className="py-2 text-md text-status-warning">{t("accounts.noPassword")}</p> : null}
+            {test.data ? (
+              <p role="status" data-testid="account-test" className={`py-2 text-md ${test.data.ok ? "text-ink-primary" : "text-status-danger"}`}>
+                {test.data.ok ? t("accounts.test.ok") : test.data.results.filter((result) => !result.ok).map((result) => result.message).join(" ")}
+              </p>
+            ) : null}
+            {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
+            <MailDownload />
+            {row?.available && !row.history_open && row.left ? (
+              <SettingRow label={t("accounts.older", { left: row.left.toLocaleString() })}>
+                <GetMore row={row} />
+              </SettingRow>
+            ) : null}
+            <SettingRow label={t("accounts.neverDelete")}>
+              <Switch label={t("accounts.neverDelete")} hideLabel checked={status.data?.never_delete ?? true} onChange={(value) => neverDelete.mutate(value)} />
+            </SettingRow>
+          </div>
+        ) : active && !editing ? (
           <div className="flex flex-col items-start gap-3">
             <p className="break-all text-md text-ink-primary">{active.profile.address ?? active.profile.auth.user}</p>
             <p role="status" data-testid="mail-state" className="flex items-center gap-2 text-md text-ink-secondary">
               {state ? <StatusDot tone={state.tone} /> : null}
               {status.data?.message ?? (state ? t(state.label) : "")}
             </p>
-            <MailDownload setup={brief} />
-            {/* During setup only what matters now: the sync details live in Settings. */}
-            {brief ? null : <p className="text-sm tabular-nums text-ink-muted">{t("accounts.count", { count: status.data?.messages ?? 0 })}</p>}
-            {brief ? null : <MailSyncControls />}
+            <MailDownload setup />
             {!active.has_password ? <p className="text-md text-status-warning">{t("accounts.noPassword")}</p> : null}
-            {test.data ? (
-              <p role="status" data-testid="account-test" className={`text-md ${test.data.ok ? "text-ink-primary" : "text-status-danger"}`}>
-                {test.data.ok ? t("accounts.test.ok") : test.data.results.filter((result) => !result.ok).map((result) => result.message).join(" ")}
-              </p>
-            ) : null}
-            {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
-            <div className="flex gap-2">
-              {brief ? null : <Button loading={test.isPending} onClick={() => test.mutate({ profile: active.profile, count: false })}>{t("accounts.test")}</Button>}
-              <Button variant={brief ? "quiet" : undefined} onClick={change}>{t("accounts.change")}</Button>
-              {brief ? null : <Button variant="danger" loading={remove.isPending} onClick={() => remove.mutate(active.name)}>{t("accounts.remove")}</Button>}
-            </div>
+            <Button variant="quiet" onClick={change}>{t("accounts.change")}</Button>
           </div>
         ) : (
           <form

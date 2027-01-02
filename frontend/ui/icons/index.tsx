@@ -1,7 +1,7 @@
 "use client";
 
 import type { IconName, IconSet } from "./names";
-import { INK_NIB, InkNibIcon } from "./sets/inkNib";
+import { INK_NIB, INK_NIB_SETTINGS, InkNibIcon } from "./sets/inkNib";
 import { PHOSPHOR } from "./sets/phosphor";
 
 export type { IconName } from "./names";
@@ -19,4 +19,10 @@ export function Icon({ name, className = "h-4 w-4 shrink-0", filled = false }: {
 export function BarIcon({ name, filled = false }: { name: IconName; filled?: boolean }) {
   const drawing = INK_NIB[name];
   return drawing ? <InkNibIcon drawing={drawing} filled={filled} /> : <Icon name={name} filled={filled} />;
+}
+
+/** A Settings section's icon, in the left bar's hand. */
+export function SettingsIcon({ name }: { name: string }) {
+  const drawing = INK_NIB_SETTINGS[name];
+  return drawing ? <InkNibIcon drawing={drawing} filled={false} /> : null;
 }

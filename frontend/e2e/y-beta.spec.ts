@@ -6,8 +6,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test("password visibility toggles without changing the secret", async ({ page }) => {
-  await page.goto("/connectors");
-  await page.getByRole("button", { name: /^Email / }).click();
+  await page.goto("/connectors?connector=email");
   const password = page.getByLabel("Password", { exact: true });
   await password.fill("test-only-secret");
   await expect(password).toHaveAttribute("type", "password");

@@ -114,5 +114,5 @@ export function previewMailHrefs(hrefs: readonly string[], pathname: string): Se
 
 /** A folder's own page in Settings: its rule or AI description, and the rest. */
 /** The Folders page; the Senders half is where each sender's mail goes. */
-export const FOLDERS_HREF = "/mail/folders";
-export const SENDERS_HREF = "/mail/folders?view=senders";
+export const FOLDERS_HREF = "/settings?section=folders";
+export const SENDERS_HREF = "/settings?section=folders&view=senders";

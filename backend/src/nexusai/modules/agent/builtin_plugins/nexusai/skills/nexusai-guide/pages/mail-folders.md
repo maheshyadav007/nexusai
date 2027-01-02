@@ -54,7 +54,7 @@ description: Priority, Read by {{agent.session.name}} and Kept private, folders,
 
 - Archiving takes mail out of its folder (`update_mail` with `move_to`). Archive and search still find it, and putting it back in the inbox puts it back in its folder.
 - Spam and Trash are never judged, searched by meaning or listed in Documents.
-- NexusAI never deletes on the mail server. Trash here stays on this computer. `trash_mail` asks first.
+- NexusAI never deletes on the mail server. Trash here stays on this computer.
 - Mail imported from a PST archive is in Archive and search, not in folders.
 
 ## Why is this here?

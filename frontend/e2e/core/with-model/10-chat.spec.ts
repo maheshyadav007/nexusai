@@ -120,7 +120,7 @@ test("PC-4 a question from Posty comes as choices to click, with something else"
 });
 
 test("PC-5 an approval in the chat says exactly what will happen, with Approve and Decline", async ({ page, request }) => {
-  await setPreset(request, "ask");
+  await setPreset(request, "ask", { run_command: "ask" });
   await ask(page, "please run a command");
   const card = page.getByTestId("approval");
   await expect(card).toContainText("echo from-the-agent");
@@ -146,7 +146,7 @@ test("PC-32 every card in a chat has one look: a tone darker than the page, no b
   await say(page, "ask me something");
   await page.getByTestId("question-card").getByRole("radio", { name: "Tuesday" }).click();
   await expect(page.getByTestId("answered-question")).toBeVisible();
-  await setPreset(request, "ask");
+  await setPreset(request, "ask", { run_command: "ask" });
   await say(page, "send an email");
   const mail = page.getByTestId("prepared-message");
   await expect(mail).toBeVisible();

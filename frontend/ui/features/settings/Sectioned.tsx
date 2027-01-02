@@ -5,13 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLeadName } from "@/ui/client/home";
 import { useDeveloperOptions } from "@/ui/client/settings";
-import { Icon } from "@/ui/icons";
+import { Icon, SettingsIcon } from "@/ui/icons";
 import { ErrorBoundary } from "@/ui/primitives/ErrorBoundary";
 import { Kbd } from "@/ui/primitives/Kbd";
 import { ActiveMark, Rise } from "@/ui/primitives/Motion";
 import { NAV_ACTIVE, NAV_ROW, navRowState } from "@/ui/primitives/navRow";
-import { ROW_SIZE } from "@/ui/primitives/rowSize";
 import { BareInput, Pressable } from "@/ui/primitives/Pressable";
+import { Tabs } from "@/ui/primitives/Tabs";
 import { t, type StringKey } from "@/ui/strings";
 
 /** One titled part of a section: what search finds (its title and the names of its rows), and
@@ -20,6 +20,8 @@ export interface Part {
   id: string;
   title: StringKey;
   find?: readonly StringKey[];
+  /** Other old addresses that mean this part. */
+  also?: readonly string[];
   content: () => ReactNode;
 }
 
@@ -28,12 +30,19 @@ export interface Section {
   label: StringKey;
   parts: readonly Part[];
   developer?: boolean;
+  /** Settings' look (2027-01-02): an icon in the list, and a gap above where a new kind starts. */
+  icon?: string;
+  gap?: boolean;
+  /** The section's parts split under words, each naming the parts it shows. */
+  tabs?: readonly { id: string; label: StringKey; parts: readonly string[] }[];
 }
 
 /** Settings and Back office are the same page: sections on the left, the chosen one's groups on the
- *  right, and a search over every part (2026-12 look). `soon`: names shown greyed, not yet there.
- *  `moved`: old section ids that live on another page now, and where. */
-export function SectionedBody({ sections, base, label, soon = [], moved = {}, overPage = false, opening }: { sections: readonly Section[]; base: string; label: string; soon?: readonly StringKey[]; moved?: Readonly<Record<string, string>>; overPage?: boolean; opening?: string }) {
+ *  right, and a search over every part (2026-12 look). `moved`: old section ids that live on another page now, and where. */
+/** Something that lives on another page, found by this search; `id` is an old section that leads there. */
+export interface Elsewhere { id: string; title: StringKey; where: StringKey; find?: readonly StringKey[] }
+
+export function SectionedBody({ elsewhere, sections, base, label, moved = {}, overPage = false, opening, plain = false }: { elsewhere?: readonly Elsewhere[]; sections: readonly Section[]; base: string; label: string; plain?: boolean; moved?: Readonly<Record<string, string>>; overPage?: boolean; opening?: string }) {
   const router = useRouter();
   // `opening`: what an old address (such as /connectors) opens when the address names nothing.
   const requested = useSearchParams().get("section") ?? opening ?? null;
@@ -41,9 +50,13 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
   // Names may say the lead agent's name, as "How Posty thinks" does.
   const agent = useLeadName();
   const shown = sections.filter((section) => developer || !section.developer);
-  const owner = shown.find((section) => section.id === requested || section.parts.some((part) => part.id === requested));
+  const means = (item: Part) => item.id === requested || Boolean(requested && item.also?.includes(requested));
+  const owner = shown.find((section) => section.id === requested || section.parts.some(means));
   const current = owner ?? (shown[0] as Section);
-  const part = owner && owner.id !== requested ? requested : null;
+  const linked = owner && owner.id !== requested ? (owner.parts.find(means)?.id ?? null) : null;
+  const tab = current.tabs?.find((item) => linked && item.parts.includes(linked)) ?? current.tabs?.[0];
+  // Under tabs the link picks the tab; only a part below its first one is scrolled to.
+  const part = tab && tab.parts[0] === linked ? null : linked;
   const away = requested ? moved[requested] : undefined;
   useEffect(() => {
     if (away) router.replace(away);
@@ -75,14 +88,24 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
     if (overPage) router.replace(href(id), { scroll: false });
     else window.history.pushState(null, "", href(id));
   };
+  const body = (items: readonly Part[]) => (
+    <Rise key={`${current.id}-${tab?.id ?? ""}`} className="group-stack">
+      {items.map((item) => (
+        // The linked part is at least a screen tall, so a short last one can still reach the top.
+        <div key={item.id} id={`part-${item.id}`} className={`group-part scroll-mt-5 ${item.id === part ? "min-h-screen" : ""}`}>
+          {item.content()}
+        </div>
+      ))}
+    </Rise>
+  );
   // Side by side only where both fit; narrower, the sections sit above as a row that wraps.
   return (
     <div className={`flex flex-col items-stretch gap-0 lg:flex-row ${overPage ? "min-h-0 flex-1" : ""}`}>
-      <nav aria-label={label} className={`flex shrink-0 flex-col gap-4 p-3 lg:w-rail-wide ${overPage ? "lg:h-full lg:overflow-y-auto" : "lg:sticky lg:top-0 lg:self-start"}`}>
-        <SectionSearch sections={shown} agent={agent} onPick={go} />
+      <nav aria-label={label} className={`flex shrink-0 flex-col gap-4 p-3 lg:w-rail-wide ${overPage ? "lg:h-full lg:overflow-y-auto lg:border-r lg:border-line-subtle" : "lg:sticky lg:top-0 lg:self-start"}`}>
+        <SectionSearch sections={shown} elsewhere={elsewhere ?? []} agent={agent} onPick={go} />
         <ul className="flex flex-wrap gap-px lg:flex-col">
           {shown.map((section) => (
-            <li key={section.id}>
+            <li key={section.id} className={section.gap ? "lg:mt-4" : ""}>
               <Link
                 href={href(section.id)}
                 onClick={(event) => {
@@ -96,29 +119,28 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
                 className={`${NAV_ROW} ${navRowState(section.id === current.id)}`}
               >
                 {section.id === current.id ? <ActiveMark group={`${base}-active`} className={NAV_ACTIVE} /> : null}
+                {section.icon ? <span className="relative flex shrink-0"><SettingsIcon name={section.icon} /></span> : null}
                 <span className="relative">{t(section.label, { agent })}</span>
               </Link>
             </li>
           ))}
-          {soon.map((key) => (
-            <li key={key} aria-disabled="true" data-testid="section-soon" className={`flex items-center justify-between ${ROW_SIZE} text-ink-faint`}>
-              {t(key)}
-              <span className="text-sm">{t("settings.soon")}</span>
-            </li>
-          ))}
         </ul>
       </nav>
-      <div className={`min-w-0 flex-1 lg:pl-6 ${overPage ? "h-full overflow-y-auto" : ""}`}>
-        <ErrorBoundary key={current.id}>
-          <Rise key={current.id} className="group-stack">
-            {current.parts.map((item) => (
-              // The linked part is at least a screen tall, so a short last one can still reach the top.
-              <div key={item.id} id={`part-${item.id}`} className={`group-part scroll-mt-5 ${item.id === part ? "min-h-screen" : ""}`}>
-                {item.content()}
-              </div>
-            ))}
-          </Rise>
-        </ErrorBoundary>
+      <div className={`min-w-0 flex-1 ${plain ? "px-5 lg:px-7" : "lg:pl-6"} ${overPage ? "h-full overflow-y-auto" : ""} ${plain && overPage ? "py-5" : ""}`}>
+        <div className={plain ? "settings-body mx-auto flex max-w-reading flex-col gap-5 pb-6" : "contents"}>
+          {plain ? <h2 className="font-serif text-xl text-ink-primary">{t(current.label, { agent })}</h2> : null}
+          <ErrorBoundary key={current.id}>
+            {current.tabs && tab ? (
+              <Tabs
+                line
+                label={t(current.label, { agent })}
+                value={tab.id}
+                onValueChange={(next) => go(current.tabs?.find((item) => item.id === next)?.parts[0] ?? current.id)}
+                tabs={current.tabs.map((item) => ({ value: item.id, label: t(item.label), content: body(current.parts.filter((one) => item.parts.includes(one.id))) }))}
+              />
+            ) : body(current.parts)}
+          </ErrorBoundary>
+        </div>
       </div>
     </div>
   );
@@ -127,7 +149,7 @@ export function SectionedBody({ sections, base, label, soon = [], moved = {}, ov
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** Finds a part by its name or the names of its rows, and says which section it's in. "/" opens it. */
-function SectionSearch({ sections, agent, onPick }: { sections: readonly Section[]; agent: string; onPick: (id: string) => void }) {
+function SectionSearch({ sections, elsewhere, agent, onPick }: { sections: readonly Section[]; elsewhere: readonly Elsewhere[]; agent: string; onPick: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -139,10 +161,13 @@ function SectionSearch({ sections, agent, onPick }: { sections: readonly Section
     window.addEventListener("keydown", open);
     return () => window.removeEventListener("keydown", open);
   }, []);
-  const index = useMemo(
-    () => sections.flatMap((section) => section.parts.map((part) => ({ id: part.id, title: t(part.title, { agent }), where: t(section.label, { agent }), words: [part.title, ...(part.find ?? [])].map((key) => t(key, { agent })).join(" ").toLowerCase() }))),
-    [sections, agent],
-  );
+  const index = useMemo(() => {
+    const entry = (id: string, title: StringKey, where: StringKey, find: readonly StringKey[] = []) => ({ id, title: t(title, { agent }), where: t(where, { agent }), words: [title, ...find].map((key) => t(key, { agent })).join(" ").toLowerCase() });
+    return [
+      ...sections.flatMap((section) => section.parts.map((part) => entry(part.id, part.title, section.label, part.find))),
+      ...elsewhere.map((one) => entry(one.id, one.title, one.where, one.find)),
+    ];
+  }, [sections, elsewhere, agent]);
   const words = query.trim().toLowerCase();
   const found = words ? index.filter((entry) => entry.words.includes(words)) : [];
   const pick = (id: string) => {

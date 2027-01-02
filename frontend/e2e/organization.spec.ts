@@ -64,7 +64,7 @@ test("an empty Smart folder can be changed to Exact by supplying a prefix", asyn
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((folder: { name: string }) => folder.name === name)?.mode).toBe("exact");
-  await expect(row).toContainText("Rule");
+  await expect(row).toContainText("Subject starts with “[MODE]”");
 });
 
 test("Priority, Inbox, Important and Starred are separate views", async ({ page, request }) => {
@@ -193,10 +193,11 @@ test("failed learning retries through the recovery command and exposes retry fai
   expect(attempts).toBe(2);
 });
 
-test("the Folders page lists both homes, marks a new folder, and holds the Senders half", async ({ page }) => {
+test("Folders in Settings list both homes, mark a new folder, and hold the Senders half", async ({ page }) => {
   const name = `Page test ${Date.now()}`;
+  // The old address opens Settings › Mail › Folders and rules.
   await page.goto("/mail/folders");
-  await expect(page.getByRole("heading", { name: "Folders", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(page.getByTestId("folders-reads")).toBeVisible();
   await expect(page.getByTestId("folders-kept")).toBeVisible();
   await page.getByRole("button", { name: "New folder", exact: true }).click();
@@ -215,7 +216,6 @@ test("the Folders page lists both homes, marks a new folder, and holds the Sende
   await expect(page).toHaveURL(/\/mail\/category\//);
   // The other half is where each sender's mail goes.
   await page.goto("/mail/folders");
-  await page.getByRole("radio", { name: "Senders" }).click();
-  await expect(page).toHaveURL(/view=senders/);
-  await expect(page.getByRole("heading", { name: "Folders", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Senders", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sort your mail" })).toBeAttached();
 });

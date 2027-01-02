@@ -2940,7 +2940,7 @@ def specs(
         (
             trash_mail,
             _ThreadIds,
-            "Move conversations to Trash in one call, which asks first. To clear them away "
+            "Move conversations to Trash in one call. To clear them away "
             "without deleting, archive with update_mail.",
         ),
         (
