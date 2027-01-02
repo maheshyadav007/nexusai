@@ -23,6 +23,9 @@ GROUPS = {
 
 
 def group(trial: Trial) -> str:
+    # The arms that are meant to fail show what memory adds; they aren't part of the score.
+    if trial.arm != "adaptive":
+        return "memory controls"
     if trial.family in {"task", "reminder", "draft", "approval_chain"}:
         return "actions"
     if trial.family == "mixed_channel_task":
@@ -71,7 +74,9 @@ def totals(cases: list[dict]) -> dict:
         name: sum(c[name] for c in cases)
         for name in ("passed", "tries", "errors", "input", "cached", "output", "calls")
     }
-    found["score"] = round(100 * found["passed"] / found["tries"], 1) if found["tries"] else 0.0
+    # Each case counts once, by how often it passed, so 1-try and 3-try runs compare.
+    rates = [c["passed"] / c["tries"] for c in cases]
+    found["score"] = round(100 * sum(rates) / len(rates), 1) if rates else 0.0
     return found
 
 
@@ -89,13 +94,20 @@ def changes(before: dict, after: dict) -> tuple[list[str], list[str]]:
 
 def render(entries: list[dict]) -> str:
     out = ["# Workbench history", "", "Written by `workbench_cli.py record`; don't edit.", ""]
-    out += ["| Run | Model | App | Passed | Score | Tokens a try | From cache | Calls a try |",
-            "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    out += [
+        "Score: each case counts once, by the share of its tries that passed. Memory's control",
+        "arms are left out of the top table.",
+        "",
+    ]
+    columns = "Run|Model|App|Cases|Tries a case|Score|Tokens a try|From cache|Calls a try"
+    out += [f"|{columns}|", "|---" * len(columns.split("|")) + "|"]
     for e in entries:
-        t = totals(list(e["cases"].values()))
+        cases = [c for c in e["cases"].values() if c["group"] != "memory controls"]
+        t = totals(cases)
+        tries = sorted({c["tries"] for c in cases})
         out.append(
             f"| {e['label']} | {e['model']} {e['effort']} | `{(e['app_commit'] or '')[:8]}` |"
-            f" {t['passed']} of {t['tries']} | {t['score']}% |"
+            f" {len(cases)} | {'-'.join(map(str, tries))} | {t['score']}% |"
             f" {(t['input'] + t['output']) // max(t['tries'], 1):,} |"
             f" {round(100 * t['cached'] / max(t['input'], 1))}% |"
             f" {t['calls'] / max(t['tries'], 1):.1f} |"

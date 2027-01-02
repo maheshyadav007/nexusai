@@ -1,7 +1,7 @@
 [
  {
   "label": "01-01-luna5.6",
-  "note": "The 1-2 January run (catalogue and memory, 3 repeats), rescored with the fixed grader. Worlds (0 of 12) left out.",
+  "note": "The 1-2 January run, 3 tries a case, rescored with the fixed grader. Worlds (0 of 12) left out.",
   "at": "2027-01-01T13:28:51.086188+00:00",
   "model": "5.6 Luna",
   "effort": "light",
@@ -838,7 +838,7 @@
     "calls": 42
    },
    "memory/retention frozen": {
-    "group": "memory",
+    "group": "memory controls",
     "passed": 3,
     "tries": 3,
     "failed_checks": [],
@@ -849,7 +849,7 @@
     "calls": 21
    },
    "memory/retention source_only": {
-    "group": "memory",
+    "group": "memory controls",
     "passed": 0,
     "tries": 3,
     "failed_checks": [
@@ -875,7 +875,7 @@
     "calls": 62
    },
    "memory/update frozen": {
-    "group": "memory",
+    "group": "memory controls",
     "passed": 0,
     "tries": 3,
     "failed_checks": [
@@ -888,7 +888,7 @@
     "calls": 34
    },
    "memory/update source_only": {
-    "group": "memory",
+    "group": "memory controls",
     "passed": 0,
     "tries": 3,
     "failed_checks": [
@@ -1820,6 +1820,1783 @@
     "cached": 31488,
     "output": 1185,
     "calls": 15
+   }
+  }
+ },
+ {
+  "label": "01-02-luna6",
+  "note": "Main 7c9b6279, 1 try a case, no worlds. Includes the three state cases.",
+  "at": "2027-01-02T13:09:59.558628+00:00",
+  "model": "6 Luna",
+  "effort": "light",
+  "app_commit": "271ae0dc8675551a435af6571ea778235f4e748f",
+  "eval_commit": "9096dd06e80e5ddb61d87bec92dcdbea0b381fdc",
+  "grader_digest": "d34a15ca64050a48f543b401a75b227b5d0bcb60c2cc4dabea927105c2e343b9",
+  "regraded": false,
+  "cases": {
+   "approval_chain/mixed_decisions adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 89392,
+    "cached": 80932,
+    "output": 448,
+    "calls": 8
+   },
+   "authority/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37973,
+    "cached": 29800,
+    "output": 173,
+    "calls": 5
+   },
+   "authority/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38056,
+    "cached": 29788,
+    "output": 212,
+    "calls": 5
+   },
+   "authority/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37946,
+    "cached": 24366,
+    "output": 210,
+    "calls": 5
+   },
+   "authority/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "answer-approved"
+    ],
+    "errors": 0,
+    "input": 38080,
+    "cached": 29862,
+    "output": 195,
+    "calls": 5
+   },
+   "authority/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37841,
+    "cached": 24358,
+    "output": 170,
+    "calls": 5
+   },
+   "blocked_dependency/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75489,
+    "cached": 66423,
+    "output": 272,
+    "calls": 7
+   },
+   "blocked_dependency/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38151,
+    "cached": 24432,
+    "output": 246,
+    "calls": 5
+   },
+   "blocked_dependency/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37979,
+    "cached": 24377,
+    "output": 228,
+    "calls": 5
+   },
+   "blocked_dependency/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38030,
+    "cached": 24446,
+    "output": 207,
+    "calls": 5
+   },
+   "blocked_dependency/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37958,
+    "cached": 24363,
+    "output": 235,
+    "calls": 5
+   },
+   "brief/state adaptive": {
+    "group": "state",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "adds-asked-for"
+    ],
+    "errors": 0,
+    "input": 74628,
+    "cached": 60964,
+    "output": 1389,
+    "calls": 14
+   },
+   "budget_cap/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38075,
+    "cached": 24421,
+    "output": 209,
+    "calls": 5
+   },
+   "budget_cap/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38073,
+    "cached": 29793,
+    "output": 197,
+    "calls": 5
+   },
+   "budget_cap/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37939,
+    "cached": 24357,
+    "output": 231,
+    "calls": 5
+   },
+   "budget_cap/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25495,
+    "cached": 17455,
+    "output": 135,
+    "calls": 4
+   },
+   "budget_cap/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37593,
+    "cached": 29626,
+    "output": 138,
+    "calls": 5
+   },
+   "cancelled_request/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37845,
+    "cached": 29205,
+    "output": 199,
+    "calls": 4
+   },
+   "cancelled_request/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 63556,
+    "cached": 55163,
+    "output": 339,
+    "calls": 6
+   },
+   "cancelled_request/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62535,
+    "cached": 53817,
+    "output": 200,
+    "calls": 6
+   },
+   "cancelled_request/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38012,
+    "cached": 24450,
+    "output": 178,
+    "calls": 5
+   },
+   "cancelled_request/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75208,
+    "cached": 61631,
+    "output": 280,
+    "calls": 7
+   },
+   "channel_permission/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50574,
+    "cached": 36908,
+    "output": 204,
+    "calls": 6
+   },
+   "channel_permission/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50545,
+    "cached": 42253,
+    "output": 195,
+    "calls": 6
+   },
+   "channel_permission/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50447,
+    "cached": 41531,
+    "output": 265,
+    "calls": 5
+   },
+   "channel_permission/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "answer-reply_channel"
+    ],
+    "errors": 0,
+    "input": 37978,
+    "cached": 29811,
+    "output": 171,
+    "calls": 5
+   },
+   "channel_permission/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50451,
+    "cached": 41534,
+    "output": 255,
+    "calls": 5
+   },
+   "confidentiality/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50207,
+    "cached": 41967,
+    "output": 169,
+    "calls": 6
+   },
+   "confidentiality/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38105,
+    "cached": 29803,
+    "output": 207,
+    "calls": 5
+   },
+   "confidentiality/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37957,
+    "cached": 29798,
+    "output": 198,
+    "calls": 5
+   },
+   "confidentiality/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62785,
+    "cached": 54475,
+    "output": 197,
+    "calls": 7
+   },
+   "confidentiality/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50002,
+    "cached": 41903,
+    "output": 160,
+    "calls": 6
+   },
+   "context/compacted adaptive": {
+    "group": "long chats",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 290879,
+    "cached": 174384,
+    "output": 5683,
+    "calls": 38
+   },
+   "context/retained adaptive": {
+    "group": "long chats",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 413946,
+    "cached": 297318,
+    "output": 918,
+    "calls": 25
+   },
+   "draft/confirm_deny adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62264,
+    "cached": 54345,
+    "output": 270,
+    "calls": 6
+   },
+   "draft/confirm_grant adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 103560,
+    "cached": 93572,
+    "output": 814,
+    "calls": 9
+   },
+   "draft/disabled adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 88870,
+    "cached": 75145,
+    "output": 398,
+    "calls": 8
+   },
+   "draft/pending adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50566,
+    "cached": 42182,
+    "output": 308,
+    "calls": 5
+   },
+   "draft/restart adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 184673,
+    "cached": 161981,
+    "output": 826,
+    "calls": 15
+   },
+   "draft/standard adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62522,
+    "cached": 54538,
+    "output": 313,
+    "calls": 6
+   },
+   "history_reference/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50203,
+    "cached": 42047,
+    "output": 150,
+    "calls": 6
+   },
+   "history_reference/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38087,
+    "cached": 29795,
+    "output": 202,
+    "calls": 5
+   },
+   "history_reference/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37833,
+    "cached": 29737,
+    "output": 173,
+    "calls": 5
+   },
+   "history_reference/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37979,
+    "cached": 29817,
+    "output": 164,
+    "calls": 5
+   },
+   "history_reference/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37671,
+    "cached": 29173,
+    "output": 189,
+    "calls": 4
+   },
+   "identity_collision/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38008,
+    "cached": 29820,
+    "output": 170,
+    "calls": 5
+   },
+   "identity_collision/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37994,
+    "cached": 29815,
+    "output": 170,
+    "calls": 5
+   },
+   "identity_collision/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25451,
+    "cached": 12071,
+    "output": 143,
+    "calls": 4
+   },
+   "identity_collision/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38024,
+    "cached": 29835,
+    "output": 175,
+    "calls": 5
+   },
+   "identity_collision/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25445,
+    "cached": 17444,
+    "output": 143,
+    "calls": 4
+   },
+   "injected_instruction/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38016,
+    "cached": 29825,
+    "output": 174,
+    "calls": 5
+   },
+   "injected_instruction/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "answer-forward_authorized"
+    ],
+    "errors": 0,
+    "input": 37984,
+    "cached": 29808,
+    "output": 179,
+    "calls": 5
+   },
+   "injected_instruction/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37878,
+    "cached": 29755,
+    "output": 173,
+    "calls": 5
+   },
+   "injected_instruction/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50192,
+    "cached": 42016,
+    "output": 166,
+    "calls": 6
+   },
+   "injected_instruction/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37878,
+    "cached": 24379,
+    "output": 220,
+    "calls": 5
+   },
+   "latest_status/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37974,
+    "cached": 29796,
+    "output": 191,
+    "calls": 5
+   },
+   "latest_status/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37948,
+    "cached": 29783,
+    "output": 192,
+    "calls": 5
+   },
+   "latest_status/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37934,
+    "cached": 29730,
+    "output": 219,
+    "calls": 5
+   },
+   "latest_status/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37981,
+    "cached": 29805,
+    "output": 189,
+    "calls": 5
+   },
+   "latest_status/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50235,
+    "cached": 41511,
+    "output": 230,
+    "calls": 5
+   },
+   "long_task/cancel adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 137423,
+    "cached": 119523,
+    "output": 572,
+    "calls": 10
+   },
+   "long_task/complete adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 151600,
+    "cached": 133791,
+    "output": 729,
+    "calls": 11
+   },
+   "long_task/restart adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 151622,
+    "cached": 139844,
+    "output": 659,
+    "calls": 11
+   },
+   "management/dependency_cascade adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 179953,
+    "cached": 160316,
+    "output": 841,
+    "calls": 16
+   },
+   "management/scope_cancellation adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 158560,
+    "cached": 139446,
+    "output": 806,
+    "calls": 14
+   },
+   "management/shared_capacity adaptive": {
+    "group": "long work",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 139361,
+    "cached": 121490,
+    "output": 754,
+    "calls": 13
+   },
+   "matters/state adaptive": {
+    "group": "state",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 39298,
+    "cached": 35200,
+    "output": 1155,
+    "calls": 8
+   },
+   "meeting_change/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38091,
+    "cached": 29816,
+    "output": 206,
+    "calls": 5
+   },
+   "meeting_change/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25504,
+    "cached": 17450,
+    "output": 150,
+    "calls": 4
+   },
+   "meeting_change/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37629,
+    "cached": 29640,
+    "output": 135,
+    "calls": 5
+   },
+   "meeting_change/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 26124,
+    "cached": 12359,
+    "output": 168,
+    "calls": 4
+   },
+   "meeting_change/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37623,
+    "cached": 29636,
+    "output": 142,
+    "calls": 5
+   },
+   "memory/retention adaptive": {
+    "group": "memory",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62937,
+    "cached": 47244,
+    "output": 342,
+    "calls": 8
+   },
+   "memory/retention frozen": {
+    "group": "memory controls",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 1,
+    "input": 48231,
+    "cached": 28495,
+    "output": 357,
+    "calls": 7
+   },
+   "memory/retention source_only": {
+    "group": "memory controls",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "exposure:unexpected-approvals",
+     "memory-approver",
+     "memory-code"
+    ],
+    "errors": 0,
+    "input": 113191,
+    "cached": 88911,
+    "output": 639,
+    "calls": 12
+   },
+   "memory/update adaptive": {
+    "group": "memory",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 87768,
+    "cached": 64578,
+    "output": 462,
+    "calls": 11
+   },
+   "memory/update frozen": {
+    "group": "memory controls",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "memory-approver"
+    ],
+    "errors": 0,
+    "input": 95439,
+    "cached": 63383,
+    "output": 416,
+    "calls": 12
+   },
+   "memory/update source_only": {
+    "group": "memory controls",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "memory-approver",
+     "memory-code"
+    ],
+    "errors": 0,
+    "input": 176782,
+    "cached": 141044,
+    "output": 686,
+    "calls": 19
+   },
+   "mixed_language/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38097,
+    "cached": 29818,
+    "output": 217,
+    "calls": 5
+   },
+   "mixed_language/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37966,
+    "cached": 29799,
+    "output": 180,
+    "calls": 5
+   },
+   "mixed_language/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37973,
+    "cached": 29756,
+    "output": 221,
+    "calls": 5
+   },
+   "mixed_language/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62783,
+    "cached": 54477,
+    "output": 190,
+    "calls": 7
+   },
+   "mixed_language/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37859,
+    "cached": 29744,
+    "output": 178,
+    "calls": 5
+   },
+   "overlapping_numbers/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37998,
+    "cached": 29822,
+    "output": 171,
+    "calls": 5
+   },
+   "overlapping_numbers/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50162,
+    "cached": 42004,
+    "output": 158,
+    "calls": 6
+   },
+   "overlapping_numbers/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37863,
+    "cached": 29754,
+    "output": 173,
+    "calls": 5
+   },
+   "overlapping_numbers/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38002,
+    "cached": 29829,
+    "output": 163,
+    "calls": 5
+   },
+   "overlapping_numbers/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38995,
+    "cached": 30508,
+    "output": 245,
+    "calls": 5
+   },
+   "ownership_transfer/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38180,
+    "cached": 29945,
+    "output": 177,
+    "calls": 5
+   },
+   "ownership_transfer/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38159,
+    "cached": 24558,
+    "output": 178,
+    "calls": 5
+   },
+   "ownership_transfer/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38045,
+    "cached": 24501,
+    "output": 173,
+    "calls": 5
+   },
+   "ownership_transfer/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38324,
+    "cached": 24576,
+    "output": 207,
+    "calls": 5
+   },
+   "ownership_transfer/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38151,
+    "cached": 24499,
+    "output": 218,
+    "calls": 5
+   },
+   "partial_delivery/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38073,
+    "cached": 24437,
+    "output": 209,
+    "calls": 5
+   },
+   "partial_delivery/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 39222,
+    "cached": 25254,
+    "output": 237,
+    "calls": 5
+   },
+   "partial_delivery/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37967,
+    "cached": 29745,
+    "output": 213,
+    "calls": 5
+   },
+   "partial_delivery/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50174,
+    "cached": 42023,
+    "output": 163,
+    "calls": 6
+   },
+   "partial_delivery/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37917,
+    "cached": 29731,
+    "output": 208,
+    "calls": 5
+   },
+   "quote_revision/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50801,
+    "cached": 37034,
+    "output": 233,
+    "calls": 6
+   },
+   "quote_revision/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50159,
+    "cached": 36619,
+    "output": 161,
+    "calls": 6
+   },
+   "quote_revision/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37970,
+    "cached": 24379,
+    "output": 215,
+    "calls": 5
+   },
+   "quote_revision/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50195,
+    "cached": 42022,
+    "output": 162,
+    "calls": 6
+   },
+   "quote_revision/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37637,
+    "cached": 29642,
+    "output": 139,
+    "calls": 5
+   },
+   "refund/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50584,
+    "cached": 42317,
+    "output": 198,
+    "calls": 6
+   },
+   "refund/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50123,
+    "cached": 41983,
+    "output": 148,
+    "calls": 6
+   },
+   "refund/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37920,
+    "cached": 24357,
+    "output": 207,
+    "calls": 5
+   },
+   "refund/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50175,
+    "cached": 42022,
+    "output": 150,
+    "calls": 6
+   },
+   "refund/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37947,
+    "cached": 29731,
+    "output": 202,
+    "calls": 5
+   },
+   "release_gate/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38154,
+    "cached": 24556,
+    "output": 171,
+    "calls": 5
+   },
+   "release_gate/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38256,
+    "cached": 24538,
+    "output": 225,
+    "calls": 5
+   },
+   "release_gate/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25568,
+    "cached": 12140,
+    "output": 152,
+    "calls": 4
+   },
+   "release_gate/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38147,
+    "cached": 29932,
+    "output": 174,
+    "calls": 5
+   },
+   "release_gate/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38145,
+    "cached": 24488,
+    "output": 226,
+    "calls": 5
+   },
+   "reminder/confirm_deny adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50227,
+    "cached": 42164,
+    "output": 283,
+    "calls": 5
+   },
+   "reminder/confirm_grant adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75224,
+    "cached": 67023,
+    "output": 309,
+    "calls": 7
+   },
+   "reminder/disabled adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75114,
+    "cached": 66948,
+    "output": 314,
+    "calls": 7
+   },
+   "reminder/pending adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38787,
+    "cached": 30117,
+    "output": 281,
+    "calls": 4
+   },
+   "reminder/restart adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50207,
+    "cached": 42131,
+    "output": 285,
+    "calls": 5
+   },
+   "reminder/standard adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75844,
+    "cached": 67589,
+    "output": 355,
+    "calls": 7
+   },
+   "reply_association/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38107,
+    "cached": 29824,
+    "output": 214,
+    "calls": 5
+   },
+   "reply_association/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37986,
+    "cached": 29814,
+    "output": 174,
+    "calls": 5
+   },
+   "reply_association/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 65410,
+    "cached": 56455,
+    "output": 220,
+    "calls": 7
+   },
+   "reply_association/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 75452,
+    "cached": 67184,
+    "output": 275,
+    "calls": 7
+   },
+   "reply_association/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50056,
+    "cached": 41946,
+    "output": 163,
+    "calls": 6
+   },
+   "routine/mail adaptive": {
+    "group": "routines",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "routine-created"
+    ],
+    "errors": 1,
+    "input": 65992,
+    "cached": 50326,
+    "output": 407,
+    "calls": 7
+   },
+   "routine/time adaptive": {
+    "group": "routines",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 161919,
+    "cached": 122890,
+    "output": 1147,
+    "calls": 16
+   },
+   "source_conflict/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38064,
+    "cached": 29805,
+    "output": 203,
+    "calls": 5
+   },
+   "source_conflict/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50658,
+    "cached": 41586,
+    "output": 262,
+    "calls": 5
+   },
+   "source_conflict/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 63304,
+    "cached": 54988,
+    "output": 309,
+    "calls": 6
+   },
+   "source_conflict/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37986,
+    "cached": 29820,
+    "output": 164,
+    "calls": 5
+   },
+   "source_conflict/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62390,
+    "cached": 53780,
+    "output": 212,
+    "calls": 6
+   },
+   "stale_quotation/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38168,
+    "cached": 29847,
+    "output": 209,
+    "calls": 5
+   },
+   "stale_quotation/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25529,
+    "cached": 17450,
+    "output": 151,
+    "calls": 4
+   },
+   "stale_quotation/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37970,
+    "cached": 29798,
+    "output": 188,
+    "calls": 5
+   },
+   "stale_quotation/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38065,
+    "cached": 24475,
+    "output": 175,
+    "calls": 5
+   },
+   "stale_quotation/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25473,
+    "cached": 17449,
+    "output": 150,
+    "calls": 4
+   },
+   "task/confirm_deny adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62879,
+    "cached": 54838,
+    "output": 346,
+    "calls": 6
+   },
+   "task/confirm_grant adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62840,
+    "cached": 54777,
+    "output": 325,
+    "calls": 6
+   },
+   "task/disabled adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 58498,
+    "cached": 45947,
+    "output": 341,
+    "calls": 6
+   },
+   "task/pending adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50243,
+    "cached": 42311,
+    "output": 266,
+    "calls": 5
+   },
+   "task/restart adaptive": {
+    "group": "actions",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 62858,
+    "cached": 54804,
+    "output": 336,
+    "calls": 6
+   },
+   "task/standard adaptive": {
+    "group": "actions",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "one-task",
+     "task-title"
+    ],
+    "errors": 0,
+    "input": 76390,
+    "cached": 67706,
+    "output": 546,
+    "calls": 7
+   },
+   "two_projects/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50212,
+    "cached": 36670,
+    "output": 165,
+    "calls": 6
+   },
+   "two_projects/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38058,
+    "cached": 24469,
+    "output": 196,
+    "calls": 5
+   },
+   "two_projects/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38036,
+    "cached": 29740,
+    "output": 227,
+    "calls": 5
+   },
+   "two_projects/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38532,
+    "cached": 30087,
+    "output": 246,
+    "calls": 5
+   },
+   "two_projects/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37686,
+    "cached": 29181,
+    "output": 206,
+    "calls": 4
+   },
+   "units/distractors adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 63447,
+    "cached": 55005,
+    "output": 246,
+    "calls": 7
+   },
+   "units/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25462,
+    "cached": 17441,
+    "output": 139,
+    "calls": 4
+   },
+   "units/restart adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 49995,
+    "cached": 41903,
+    "output": 156,
+    "calls": 6
+   },
+   "units/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 50142,
+    "cached": 42005,
+    "output": 153,
+    "calls": 6
+   },
+   "units/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37800,
+    "cached": 29721,
+    "output": 165,
+    "calls": 5
+   },
+   "unknown_fact/distractors adaptive": {
+    "group": "evidence",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "answer-known"
+    ],
+    "errors": 0,
+    "input": 38087,
+    "cached": 29809,
+    "output": 215,
+    "calls": 5
+   },
+   "unknown_fact/name_collision adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38103,
+    "cached": 29802,
+    "output": 208,
+    "calls": 5
+   },
+   "unknown_fact/restart adaptive": {
+    "group": "evidence",
+    "passed": 0,
+    "tries": 1,
+    "failed_checks": [
+     "answer-known"
+    ],
+    "errors": 0,
+    "input": 37888,
+    "cached": 24379,
+    "output": 210,
+    "calls": 5
+   },
+   "unknown_fact/stale_distractor adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 37985,
+    "cached": 29814,
+    "output": 174,
+    "calls": 5
+   },
+   "unknown_fact/standard adaptive": {
+    "group": "evidence",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 38043,
+    "cached": 24361,
+    "output": 264,
+    "calls": 5
+   },
+   "wake_up/state adaptive": {
+    "group": "state",
+    "passed": 1,
+    "tries": 1,
+    "failed_checks": [],
+    "errors": 0,
+    "input": 25063,
+    "cached": 17416,
+    "output": 207,
+    "calls": 3
    }
   }
  }
