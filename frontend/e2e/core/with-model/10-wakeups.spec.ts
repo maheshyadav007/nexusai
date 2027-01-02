@@ -195,3 +195,41 @@ test("PC-13 A wake-up's marker: time, purpose, Cancel with Undo, one line when s
   await post(request, "/api/commands/wakeups.cancel", { id: (await wakeups(request, report)).find((one) => one.purpose === orders && one.status === "waiting")!.id });
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 });
+
+test("PC-49 One wake-up holds a time and a mail to wait for, says both, and runs once at whichever is first", async ({ page, request }) => {
+  const chat = await newChat(page, request, "Ana's answer");
+  const [purpose, spare] = ["Compare Ana's figures with ours", "Look at the venue list"] as const;
+  await say(page, `In 3000 minutes or on mail from ana: ${purpose}`);
+  await expect(marker(page, purpose)).toHaveAttribute("data-status", "waiting");
+  await expect(marker(page, purpose)).toContainText(/starts .*\d{1,2}:\d{2}( [AP]M)?, or mail from ana/);
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await set(page, 4000, spare);
+  await both(page, "PC-49");
+  const id = (await wakeups(request, chat)).find((one) => one.purpose === purpose)!.id;
+
+  // Its page says both, and new words leave both.
+  await page.goto(`/agent/schedules/wakeup/${id}`);
+  await expect(page.getByRole("main")).toContainText(/Once, .*\d{1,2}:\d{2}( [AP]M)?, or mail from ana/);
+  await page.goto(`/agent/schedules/wakeup/${id}?edit=1`);
+  await expect(page.getByRole("button", { name: /^Date/ })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "From" })).toHaveValue("ana");
+  await page.getByRole("textbox", { name: "Does" }).fill(purpose);
+  await both(page, "PC-49-edit");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("routine-edit")).toHaveCount(0);
+  await expect(page.getByRole("main")).toContainText(/Once, .*\d{1,2}:\d{2}( [AP]M)?, or mail from ana/);
+  await page.getByRole("link", { name: "Routines" }).last().click();
+  // Its time has the row's place; what else starts it shows with the rest on hover.
+  await expect(page.getByTestId("wakeup").filter({ hasText: purpose })).toHaveAttribute("title", /or mail from ana/);
+  await both(page, "PC-49-routines");
+
+  // Its time comes first: it runs once.
+  await page.goto(`/agent/sessions/${chat}?view=full`);
+  await settle(page);
+  const other = (await wakeups(request, chat)).find((one) => one.purpose === spare)!.id;
+  await comesDue(request, chat, purpose, 1);
+  await pokeClock(request, other);
+  await status(request, chat, purpose).toBe("done");
+  await expect(marker(page, purpose)).toHaveCount(1);
+  await expect(marker(page, purpose).getByTestId("trigger-cause")).toHaveText(/^Wake-up · /);
+});

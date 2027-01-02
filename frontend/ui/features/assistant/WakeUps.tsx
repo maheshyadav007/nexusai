@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { WakeUp } from "@/ui/client/contracts.generated";
-import { useWhen } from "@/ui/client/format";
+import { startWords, useWhen } from "@/ui/client/format";
 import { useWakeUpAction } from "@/ui/client/sessions";
 import { useRoutineActions } from "@/ui/features/agent/routines/useRoutineActions";
 import { Icon, type IconName } from "@/ui/icons";
@@ -26,28 +26,28 @@ function useAct() {
 
 function useStart() {
   const when = useWhen();
-  return (wakeup: WakeUp) => (wakeup.due ? when(wakeup.due) : (wakeup.waits_text ?? ""));
+  return (wakeup: WakeUp) => startWords(wakeup.due ? when(wakeup.due) : "", wakeup.waits_text ?? "");
 }
 
 const ARRIVED = { mail: ["fromEmail", "trigger.mail"], message: ["chat", "trigger.message"], file: ["file", "trigger.file"], you: ["check", "trigger.taskOn"] } as const satisfies Record<string, readonly [IconName, StringKey]>;
 
 /** What set this run going: its time, what it waited for, or its task. `said` is the run's own words. */
-function causeOf(wakeup: WakeUp | undefined, ranAt: string | null, said: string): { icon: IconName; cause: string; about: string } {
+function causeOf(wakeup: WakeUp | undefined, said: string): { icon: IconName; cause: string; about: string } {
   if (!wakeup) return { icon: "time", cause: t("trigger.wakeup"), about: said };
   if (wakeup.task != null) {
     if (!said.startsWith(wakeup.purpose)) return { icon: "reply", cause: t("trigger.reply"), about: said };
     return wakeup.starts_task ? { icon: "play", cause: t("trigger.taskStarted"), about: wakeup.task_title || wakeup.title } : { icon: "tasks", cause: t("trigger.taskOn"), about: wakeup.title };
   }
   const { waits_for: waits, due, title } = wakeup;
-  // With a time as well, whichever came first set it going.
-  if (waits && !(due && ranAt && new Date(ranAt) >= new Date(due))) return { icon: ARRIVED[waits.on][0], cause: t(ARRIVED[waits.on][1]), about: title };
+  // With a time as well, it was whichever came first.
+  if (waits && (!due || wakeup.came)) return { icon: ARRIVED[waits.on][0], cause: t(ARRIVED[waits.on][1]), about: title };
   return { icon: "time", cause: t("trigger.wakeup"), about: title };
 }
 
 /** One that ran, over what it did. A click opens what Posty told itself to do. */
 function Ran({ wakeup, ranAt, said, now, items = [], side, status }: { wakeup?: WakeUp | undefined; ranAt: string | null; said: string; now?: ReactNode; items?: readonly MenuItem[]; side?: ReactNode; status?: string }) {
   const [open, setOpen] = useState(false);
-  const { icon, cause, about } = causeOf(wakeup, ranAt, said);
+  const { icon, cause, about } = causeOf(wakeup, said);
   const more = wakeup?.task == null && said !== about;
   return (
     <div role="note" data-testid="wakeup-marker" data-status={status} className="flex flex-col items-start gap-2">
@@ -121,7 +121,7 @@ export function WakeUpMarker({ wakeup, agent, ranAt, asks, onHidden }: { wakeup:
   const undoable = status === "cancelled" && (!due || new Date(due) > new Date());
   let now: ReactNode;
   if (status === "queued") now = t("wakeup.queued");
-  else if (waiting) now = due ? t("wakeup.starts", { when: start }) : t("task.next.until", { what: waits ?? "" });
+  else if (waiting) now = due ? t("wakeup.starts", { when: startWords(start, waits ?? "") }) : t("task.next.until", { what: waits ?? "" });
   else if (missed) now = <span className="font-medium text-status-warning">{t(status === "missed" ? "wakeup.missed" : "wakeup.failed")}{start ? ` · ${start}` : ""}</span>;
   else if (status === "cancelled") now = t("wakeup.cancelled");
   else if (status === "running" && asks) now = <span className="text-agent-waiting">{t("work.asks", { agent })}</span>;

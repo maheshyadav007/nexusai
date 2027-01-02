@@ -2822,6 +2822,7 @@ export type Title16 = string;
 export type Purpose = string;
 export type Due = string | null;
 export type WaitsText = string;
+export type Came = boolean;
 export type SetBy = "person" | "posty" | "app";
 export type SetAt = string;
 export type SetInTurn = number | null;
@@ -9412,8 +9413,8 @@ export interface WaitFor {
   folder?: Folder20;
 }
 /**
- * A routine that runs once, in the chat it was set in: at a time, or when a mail or a room
- * message comes (WAKEUPS_AND_TODOS_PLAN §4).
+ * A routine that runs once, in the chat it was set in: at a time, when a mail or a room
+ * message comes, or at whichever of the two is first (WAKEUPS_AND_TODOS_PLAN §4).
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "WakeUp".
@@ -9426,6 +9427,7 @@ export interface WakeUp {
   due: Due;
   waits_for?: WaitFor | null;
   waits_text?: WaitsText;
+  came?: Came;
   set_by: SetBy;
   set_at: SetAt;
   set_in_turn: SetInTurn;
@@ -9465,7 +9467,8 @@ export interface WakeUpId {
   id: Id63;
 }
 /**
- * Changes one that hasn't run. What's left out stays; a time or a wait replaces the other.
+ * Changes one that hasn't run. A title or purpose left out stays. A time or a wait replaces
+ * what starts it, so one with both is sent both.
  *
  * This interface was referenced by `Contracts`'s JSON-Schema
  * via the `definition` "SaveWakeUp".

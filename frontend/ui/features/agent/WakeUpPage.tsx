@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { RoutineRunRow, WaitFor, WakeUp } from "@/ui/client/contracts.generated";
 import { isoDay } from "@/ui/client/clock";
-import { useRelativeTime, useRunTime } from "@/ui/client/format";
+import { startWords, useRelativeTime, useRunTime } from "@/ui/client/format";
 import { useRooms } from "@/ui/client/messages";
 import { useSaveWakeUp, useWakeUp, useWakeUpAction } from "@/ui/client/sessions";
 import { SessionLink } from "@/ui/features/assistant/SessionLink";
@@ -47,14 +47,18 @@ function EditWakeUp({ wakeup, onDone }: { wakeup: WakeUp; onDone: () => void }) 
   const [aboutMe, setAboutMe] = useState(was?.mentions_me ?? false);
   const [room, setRoom] = useState(was?.room != null ? String(was.room) : "");
 
+  // One with both shows its time beside what it waits for, and saving sends both.
+  const both = Boolean(due && was);
+  const timed = on === "time" || both;
+  const sameTime = due !== null && date === isoDay(due) && time === `${twoDigits(due.getHours())}:${twoDigits(due.getMinutes())}`;
   const wait: WaitFor | null = on === "time" ? null
     : on === "mail" ? { on, sender, subject, words, mentions_me: aboutMe, urgent: was?.on === "mail" && Boolean(was.urgent) }
     // The message it waits on an answer to goes with its room.
     : { on, sender, words, room: Number(room), answer_to: String(was?.room) === room ? (was?.answer_to ?? null) : null };
-  const same = on === (was?.on ?? "time") && (on === "time" ? due !== null && date === isoDay(due) && time === `${twoDigits(due.getHours())}:${twoDigits(due.getMinutes())}` : JSON.stringify(wait) === JSON.stringify({ ...wait, ...was }));
-  const ready = Boolean(title.trim() && purpose.trim()) && (on === "time" ? Boolean(date && time) : on === "message" ? Boolean(room) : Boolean(sender.trim() || subject.trim() || words.trim() || aboutMe || wait?.urgent));
+  const same = on === (was?.on ?? "time") && (!timed || sameTime) && (on === "time" || JSON.stringify(wait) === JSON.stringify({ ...wait, ...was }));
+  const ready = Boolean(title.trim() && purpose.trim()) && (!timed || Boolean(date && time)) && (on === "time" ? true : on === "message" ? Boolean(room) : Boolean(sender.trim() || subject.trim() || words.trim() || aboutMe || wait?.urgent));
   // Only what changed goes: new words alone leave its time, and a late one, as they are.
-  const submit = () => save.mutate({ id: wakeup.id, title: title.trim(), purpose: purpose.trim(), ...(same ? {} : wait ? { waits_for: wait } : { when: `${date}T${time}` }) }, { onSuccess: onDone });
+  const submit = () => save.mutate({ id: wakeup.id, title: title.trim(), purpose: purpose.trim(), ...(same ? {} : { ...(wait ? { waits_for: wait } : {}), ...(timed ? { when: `${date}T${time}` } : {}) }) }, { onSuccess: onDone });
   return (
     <RoutineFrame inPlace={{ onCancel: onDone }} name={title} nameLabel={t("wakeup.title")} onName={(name) => setTitle(name.slice(0, TITLE_LENGTH))} ready={ready} pending={save.isPending} error={save.error} submit={t("settings.save")} onSubmit={submit}>
       <Field label={t("routine.does")}>{({ invalid, ...control }) => <Textarea invalid={invalid} rows={4} maxLength={1000} value={purpose} onChange={(event) => setPurpose(event.target.value)} {...control} />}</Field>
@@ -62,8 +66,8 @@ function EditWakeUp({ wakeup, onDone }: { wakeup: WakeUp; onDone: () => void }) 
         {({ invalid, id }) => (
           <div className="grid grid-cols-3 gap-2">
             <Select id={id} label={t("routine.starts")} invalid={invalid} value={on} options={KINDS.map((kind) => ({ value: kind.value, label: t(kind.label) }))} onChange={(value) => setOn(value as On)} />
-            {on === "time" ? <DateField label={t("schedules.date")} value={date} onChange={setDate} /> : null}
-            {on === "time" ? <TimeField label={t("schedules.time")} value={time} onChange={setTime} /> : null}
+            {timed ? <DateField label={t("schedules.date")} value={date} onChange={setDate} /> : null}
+            {timed ? <TimeField label={t("schedules.time")} value={time} onChange={setTime} /> : null}
           </div>
         )}
       </Field>
@@ -108,7 +112,7 @@ export function WakeUpPage({ id }: { id: number }) {
           facts={
             <>
               {wakeup.purpose !== wakeup.title ? <Fact name={t("routine.does")}>{wakeup.purpose}</Fact> : null}
-              <Fact name={t("routine.starts")}>{wakeup.waits_text || (wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.today.word")) }) : "")}{state ? <span className="ml-3 text-ink-muted">{state}</span> : null}</Fact>
+              <Fact name={t("routine.starts")}>{startWords(wakeup.due ? t("routines.once", { when: time(wakeup.due, t("routines.today.word")) }) : "", wakeup.waits_text ?? "")}{state ? <span className="ml-3 text-ink-muted">{state}</span> : null}</Fact>
               <Fact name={t("routines.view.chat")}><SessionLink session={wakeup.session}>{wakeup.chat || t("triggers.chat")}</SessionLink></Fact>
               {wakeup.error ? <Fact name={t("routine.result")}>{wakeup.error}</Fact> : null}
             </>

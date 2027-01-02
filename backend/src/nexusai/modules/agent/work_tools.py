@@ -654,6 +654,13 @@ def _wait_from(db: Any, given: dict[str, Any]) -> WaitFor | None:
     )
 
 
+def _at_words(due: datetime | None, what: str) -> str:
+    """When, for what the person approves: "on …", "when this comes: …", or both."""
+    at = f"on {clock.local(due.isoformat())}" if due is not None else ""
+    coming = f"when this comes: {what}" if what else ""
+    return " or ".join(part for part in (at, coming) if part)
+
+
 class _WakeMe(_Wait):
     title: str = Field(
         default="",
@@ -668,8 +675,8 @@ class _WakeMe(_Wait):
     )
     when: str | None = Field(
         default=None,
-        description="YYYY-MM-DDTHH:MM in the person's local time. Leave out when giving minutes"
-        " or something to wait for.",
+        description="YYYY-MM-DDTHH:MM in the person's local time. Leave out when giving minutes,"
+        " or when only something to wait for starts it.",
     )
     minutes: int | None = Field(
         default=None, ge=1, description="Minutes from now, such as 120 for 'in 2 hours'."
@@ -2204,26 +2211,17 @@ def specs(
         purpose = " ".join(purpose.split())
         if not purpose:
             return results.not_done("purpose is empty", "bad_input")
-        if _only_a_reminder(purpose):
-            return results.not_done(
-                "this only reminds the person, which needs no wake-up",
-                "bad_input",
-                next_move="Use create_reminders instead.",
-            )
         try:
             wait = _wait_from(db, waiting)
-            if wait is not None and (when is not None or minutes is not None):
+            # A reminder can't hear something come, so one that waits for that is a wake-up.
+            if wait is None and _only_a_reminder(purpose):
                 return results.not_done(
-                    "give a time or what to wait for, not both",
+                    "this only reminds the person, which needs no wake-up",
                     "bad_input",
-                    next_move=(
-                        "If they named a time to look, send only when or minutes, with no mail_,"
-                        " message_, room or answer_to, and say in purpose what to look for. If they"
-                        " want it when something comes, leave out when and minutes. For whichever"
-                        " is first, set two wake-ups."
-                    ),
+                    next_move="Use create_reminders instead.",
                 )
-            due = None if wait is not None else wakeups.due_at(when, minutes)
+            timed = wait is None or when is not None or minutes is not None
+            due = wakeups.due_at(when, minutes) if timed else None
             wakeups.check_limits(ctx, session)
         except CommandError as error:
             return results.refused(error)
@@ -2236,13 +2234,20 @@ def specs(
                     ctx,
                     session,
                     purpose,
-                    wakeups.due_at(when, minutes) if wait is None else None,
+                    wakeups.due_at(when, minutes) if timed else None,
                     person_asked,
                     waits.check(db, wait) if wait is not None else None,
                     title,
                 )
             except CommandError as error:
                 return results.refused(error)
+            if wait is not None and timed:
+                return (
+                    f"Wake-up {found.id} set: you carry on in this chat once, on"
+                    f" {clock.local(found.due)} or when this comes, whichever is first: {what}."
+                    " Only what comes from now on counts, so look first if it may be here already."
+                    " Say both in your reply."
+                )
             if wait is not None:
                 return (
                     f"Wake-up {found.id} set: you carry on in this chat once this comes: {what}."
@@ -2254,7 +2259,7 @@ def specs(
                 " Say when in your reply; they can ask you to cancel it."
             )
 
-        at = f"on {clock.local(due.isoformat())}" if due is not None else f"when this comes: {what}"
+        at = _at_words(due, what)
         return guard(
             tool_call_id,
             "wake_me",
@@ -2299,7 +2304,7 @@ def specs(
             where = "no chat has" if all_chats else "this chat has no"
             return f"Nothing is waiting: {where} wake-ups to come."
         lines = "\n".join(
-            f"- {w.id}: {clock.local(w.due) if w.due else w.waits_text}, {w.status}, set by"
+            f"- {w.id}: {wakeups.starts(w)}, {w.status}, set by"
             f" {'the person' if w.set_by == 'person' else 'you'}"
             + (f', in the chat "{w.chat}"' if all_chats else "")
             + f": {w.purpose}"
@@ -2329,12 +2334,20 @@ def specs(
             due = wakeups.due_at(when, minutes) if timed else None
         except CommandError as error:
             return results.refused(error)
-        if run_now + timed + (wait is not None) > 1:
+        if run_now and (timed or wait is not None):
             return results.not_done(
-                "give one of a new time, something to wait for, or run_now", "bad_input"
+                "give a new time or something to wait for, or run_now, not both", "bad_input"
             )
         if not (run_now or timed or wait is not None or purpose or title):
             return results.not_done("nothing to change was given", "bad_input")
+
+        # One with both keeps the one that isn't given anew.
+        both = found.due is not None and found.waits_for is not None
+        kept_wait = found.waits_for if both and timed and wait is None else None
+        kept_due = None
+        if both and wait is not None and not timed:
+            kept_due = datetime.fromisoformat(found.due)
+            kept_due = kept_due if kept_due > datetime.now(UTC) else None
 
         def work() -> str:
             try:
@@ -2344,8 +2357,8 @@ def specs(
                         ctx,
                         wakeup_id,
                         purpose,
-                        wakeups.due_at(when, minutes) if timed else None,
-                        waits.check(db, wait) if wait is not None else None,
+                        wakeups.due_at(when, minutes) if timed else kept_due,
+                        waits.check(db, wait) if wait is not None else kept_wait,
                         title,
                     )
                 if run_now:
@@ -2353,16 +2366,15 @@ def specs(
                     return f"It runs as soon as its chat is free: {purpose or found.purpose}"
             except CommandError as error:
                 return results.refused(error)
-            at = clock.local(changed.due) if changed.due else changed.waits_text
-            return f"Wake-up {wakeup_id} is now: {at}. For: {changed.purpose}"
+            return f"Wake-up {wakeup_id} is now: {wakeups.starts(changed)}. For: {changed.purpose}"
 
+        moved = due is not None or wait is not None
+        new_wait = wait or kept_wait
         to = (
             "now"
             if run_now
-            else f"on {clock.local(due.isoformat())}"
-            if due is not None
-            else f"when this comes: {waits.describe(db, wait)}"
-            if wait is not None
+            else _at_words(due or kept_due, waits.describe(db, new_wait) if new_wait else "")
+            if moved
             else "as set"
         )
         said = f"Wake up {to}: {brief([title or purpose or found.title])}"
@@ -3034,7 +3046,9 @@ def specs(
             _WakeMe,
             "Carry on in this chat by yourself, once, with everything said here: at a time ('do this"
             " at 2:30', 'check again on Friday'), when a mail comes ('when Ravi's budget comes'),"
-            " or when a message comes in a room ('when someone answers in #plm'). To only remind"
+            " or when a message comes in a room ('when someone answers in #plm'). Give a time and"
+            " what to wait for together to wake at whichever is first ('on Friday at 3, or as soon"
+            " as Ana answers'). To only remind"
             " the person use create_reminders; for work that repeats, a routine.",
         ),
         (
@@ -3046,7 +3060,7 @@ def specs(
             change_wakeup,
             _ChangeWakeUp,
             "Move a wake-up to another time or another thing to wait for, change what it's for, or"
-            " run it now. Use this instead of cancelling one and"
+            " run it now. One with both keeps the one you leave out. Use this instead of cancelling one and"
             " setting another.",
         ),
         (cancel_wakeup, _WakeUpId, "Cancel a wake-up before it runs."),

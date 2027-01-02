@@ -3445,6 +3445,8 @@
   "wakeup.waiting": "{count} waiting",
   "wakeup.title": "Title",
   "wakeup.starts": "starts {when}",
+  "wakeup.either": "{when}, or {what}",
+  "wakeup.or": "or {what}",
   "wakeup.queued": "Waiting to start",
   "wakeup.ranLate": "ran late, {time}",
   "wakeup.missed": "Missed",

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useNow } from "@/ui/client/clock";
 import { plainText } from "@/ui/client/plainText";
-import { useRunTime, useWhen } from "@/ui/client/format";
+import { startWords, useRunTime, useWhen } from "@/ui/client/format";
 import { useFilesMade, useTeamTask } from "@/ui/client/work";
 import { useWorkRows, workState, type WorkRow as Row, type WorkState } from "@/ui/client/workRows";
 import { Curve } from "@/ui/features/assistant/SessionMessage";
@@ -113,7 +113,7 @@ function OwnLine({ row, items }: { row: Extract<Row, { kind: "wakeup" | "routine
     return <Line row={row} items={items} words={last.summary || t(last.result === "failed" ? "routines.state.failed" : "routine.result.needs_you")} {...(row.session ? {} : { onOpen: () => router.push(pageOf({ routine: row.routine })) })} />;
   }
   const { status, error, due, waits_text: waits } = row.wakeup;
-  const words = row.state === "asks" ? error || t(status === "missed" ? "routines.state.missed" : "routines.state.failed") : row.state === "working" ? t("work.working") : due ? t("work.wakes", { when: when(due) }) : (waits ?? "");
+  const words = row.state === "asks" ? error || t(status === "missed" ? "routines.state.missed" : "routines.state.failed") : row.state === "working" ? t("work.working") : due ? t("work.wakes", { when: startWords(when(due), waits ?? "") }) : (waits ?? "");
   return <Line row={row} items={items} words={words} />;
 }
 

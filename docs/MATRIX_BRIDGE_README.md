@@ -216,6 +216,10 @@ The runner must:
 
 Read receipts (`POST …/receipt/m.read/{eventId}`) are the other outbound request.
 
+**Deletions:** pass on every one, the person's own included, including for messages NexusAI sent:
+an `m.room.redaction` naming the event id that `/sync` showed. NexusAI also accepts the id the send
+returned, and a message handed back with `unsigned.redacted_because`.
+
 ## 5. Verify the connection
 
 1. Check that the token's `/whoami` returns the configured owner.
