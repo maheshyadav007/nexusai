@@ -118,6 +118,10 @@ backend/.venv/bin/python backend/evals/workbench_cli.py regrade \
   output/workbench/old/run.json --out output/workbench/regraded
 ```
 
+`regrade` grades the saved end states with today's catalogue, so a grader fix costs no tokens.
+
+**Keeping tokens down.** `--repeat 3` triples the bill: use 1 while fixing, 3 only for a scored release. The four worlds were 30% of the 2027-01-02 run, so leave them for release runs too. After a fix, `--failed-in <run.json>` runs only what didn't pass there; run the full set once before calling it done, since it can't see a case that newly broke.
+
 `regrade` refuses changed expected outcomes. It records the parent run and current grader digest. It is for observed-output adjudication, not replacing a dataset change with an apparent model improvement. Workers fingerprint app/evaluator code before and after trials; code changes during execution invalidate a trial. Freeze code while a scored run is active. The initial calibration pilot predates this check and spans grader work; keep it as calibration, not a stable release baseline.
 
 ### Memory, learning and recursive improvement are different measurements
@@ -196,3 +200,7 @@ backend/.venv/bin/python backend/evals/workbench_resume.py \
 ```
 
 After another interruption, use the latest continuation's `run.json` as the source. Resume each interrupted track separately; run not-yet-started memory/world tracks using the full driver's recorded options. A changed harness belongs in a new comparison run, not an old baseline's continuation. The helper lives outside the fingerprinted package so adding it did not invalidate the already-running baseline.
+
+## State checks (v0.3.0)
+
+Cases in `state_cases.py` are graded only on what the app holds, by ids: which conversations share a matter, which mail is high importance, what the brief refers to before and after its instructions change, and when a wake-up is due. Text answers are matched by their facts, not their wording. A proposal waiting for Start is not a made task, and a switched-off tool fails if another tool did the job.

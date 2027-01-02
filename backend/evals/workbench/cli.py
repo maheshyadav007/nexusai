@@ -77,6 +77,10 @@ def run_command(args: argparse.Namespace) -> int:
         and (args.split == "all" or c.split == args.split)
         and (not patterns or any(fnmatch.fnmatchcase(c.id, p) for p in patterns))
     ]
+    if args.failed_in:
+        before = Run.model_validate_json(args.failed_in.read_text())
+        again = {t.scenario for t in before.trials if t.status != "passed"}
+        chosen = [c for c in chosen if c.id in again]
     if args.limit:
         chosen = chosen[: args.limit]
     if not chosen:
@@ -247,6 +251,11 @@ def main() -> None:
     p.add_argument("--mode", choices=("reference", "noop", "live"), default="reference")
     p.add_argument("--model", default="")
     p.add_argument("--effort", choices=("light", "medium"), default="light")
+    p.add_argument(
+        "--failed-in",
+        type=Path,
+        help="Only the cases that didn't pass in this run (regrade it first), to save tokens",
+    )
     p.add_argument("--secrets", help="Test account sign-in file; never defaults to Keychain")
     p.add_argument("--only", default="", help="Comma-separated ID glob patterns")
     p.add_argument("--split", choices=("all", "development", "validation"), default="development")
