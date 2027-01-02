@@ -15,7 +15,7 @@ from typing import Any
 from nexusai.contracts.messages import MessageTagged, RoomSession
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import cards, waking
+from nexusai.modules.agent import cards, finish, waking
 from nexusai.modules.agent.context import WAKEUP, TurnRequest
 from nexusai.modules.agent.prompt_data import untrusted
 from nexusai.modules.messages import store
@@ -620,7 +620,8 @@ def _root(db: Database, session: str) -> Any:
     """The run this chat's current run goes back to: up through who handed it the work, and from a
     wake-up to the run it was set in."""
     rows = db.fetch_all(
-        "SELECT origin, parent_turn, context FROM agent_turns WHERE session = ? ORDER BY id DESC LIMIT 1",
+        "SELECT id, session, text, origin, parent_turn, context FROM agent_turns WHERE session = ?"
+        " ORDER BY id DESC LIMIT 1",
         (session,),
     )
     for _ in range(50):  # a tree is never this deep; stops a loop in bad data
@@ -632,7 +633,8 @@ def _root(db: Database, session: str) -> Any:
         if above is None:
             return rows[0]
         rows = db.fetch_all(
-            "SELECT origin, parent_turn, context FROM agent_turns WHERE id = ?", (above,)
+            "SELECT id, session, text, origin, parent_turn, context FROM agent_turns WHERE id = ?",
+            (above,),
         )
     return None
 
@@ -652,6 +654,13 @@ def by_hand(db: Database, session: str, room: int | None = None) -> bool:
     if root["origin"] == MENTION and room is not None:
         return bool(json.loads(root["context"] or "{}").get("room") == room)
     return root["origin"] in BY_HAND
+
+
+def asked_to_send(ctx: Context, session: str) -> bool:
+    """For a send no tag decides: whether the line the person typed asked for it. What they write
+    to Posty is private, so "hi" is answered there, whatever the chat allows."""
+    root = _root(ctx.bus.db, session)
+    return root is not None and finish.asked_to_send(ctx, root["session"], root["id"], root["text"])
 
 
 def readable(db: Database, room: int, by_person: bool = False) -> str | None:

@@ -388,10 +388,19 @@ def _guarded(
         granted = policy.allowed_for_session(db, session, kind)
         own = run_context.get("send") or {}
         level = own.get("level") if room is not None and own.get("room") == room else None
+        unasked = False
         if room is not None and level is None:
             # The chat's own setting, and only for what the person asked: a run that others'
             # words started doesn't send into another chat by itself.
-            level = "auto" if not asks_first and rooms.by_hand(db, session, room) else "ask"
+            by_hand = rooms.by_hand(db, session, room)
+            level = "auto" if not asks_first and by_hand else "ask"
+            # Nor does a typed line that didn't ask for a send, even one always allowed. A card
+            # already raised for this call stays the answer, so a "no" can't be asked away.
+            if by_hand and (level == "auto" or granted):
+                unasked = _approval_row(ctx, session, call_id) is not None
+                unasked = unasked or not rooms.asked_to_send(ctx, session)
+            if unasked:
+                level, granted = "ask", False
         if level == "auto" and mode.confirm_actions:
             level = "ask"
 
@@ -433,10 +442,13 @@ def _guarded(
             elif granted:
                 decision = policy.Decision("allow", "You allowed this for this session.")
             else:
-                decision = policy.Decision("ask", "This chat is on Ask.")
+                decision = policy.Decision(
+                    "ask",
+                    "You didn't ask for this to be sent." if unasked else "This chat is on Ask.",
+                )
         elif permissions.yolo and decision.verdict == "ask":
             decision = policy.Decision("allow", "Auto is on in Settings.")
-        if asked_by_person and decision.verdict == "ask" and not mode.confirm_actions:
+        if asked_by_person and decision.verdict == "ask" and not (mode.confirm_actions or unasked):
             # What it acts on is in the person's own message, so their asking is the approval.
             decision = policy.Decision("allow", "You asked for this in your message.")
             approved_by = "person"

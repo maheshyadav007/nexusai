@@ -19,6 +19,7 @@ ACCOUNT = "acct-test"
 CHECKS = {
     "Reply with three lines": "ASKS: it\nKIND: NOW\nTELLS: NONE",
     "Reply with the note or NONE": "NONE",
+    "Did they ask for a message to be sent": "YES",
     "which of the waits it could be": "\n".join(f"{one}: 1, 2, 3, 4" for one in "ABCDEFGHIJ"),
 }
 
