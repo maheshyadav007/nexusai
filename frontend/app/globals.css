@@ -622,3 +622,6 @@ html[data-desktop] .app-shell { height: calc(100dvh - 44px); }
 @media (min-width: 640px) {
   .today-half { height: calc(50cqh - var(--space-6) - var(--space-7)); overflow-y: auto; flex: none; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); }
 }
+
+/* A search field with the app's own clear button, in place of the browser's. */
+.own-clear::-webkit-search-cancel-button { appearance: none; }

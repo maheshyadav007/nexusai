@@ -9,6 +9,8 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The lines between the two days no longer run into each other, and the "A newer brief is not available yet" line is gone.
 - You can drag a to-do onto Posty's day to hand it over, and drag one of Posty's tasks back to your day. A task Posty has now stands in Posty's day only.
 
+- The Search window is bigger and shows more mail and documents, with its own clear button.
+
 **Fixed**
 - "A chat finished" no longer pops up each time a run is held for a limit or an unreachable model. You get one note saying why work is waiting, and a chat you typed in that fails tells you too.
 - A server error is tried again after 5, 15 and 45 seconds, so a short outage passes by itself.

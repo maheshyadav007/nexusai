@@ -18,8 +18,8 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Tooltip } from "@/ui/primitives/Tooltip";
 import { t } from "@/ui/strings";
 
-const MAIL_SHOWN = 6;
-const DOCUMENTS_SHOWN = 5;
+const MAIL_SHOWN = 10;
+const DOCUMENTS_SHOWN = 8;
 const SETTLE_MS = 180;
 // Search words worth knowing, one click each into the box.
 const TRY = ["from:", "has:attachment", "is:unread", "is:starred"];
@@ -80,7 +80,9 @@ function Palette({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title={t("search.title")} shape="palette" open onOpenChange={(open) => (open ? null : onClose())}>
       <div className="flex min-h-0 flex-col gap-2">
+        <div className="relative">
         <Input
+          className="own-clear pr-7"
           autoFocus
           type="search"
           aria-label={t("search.label")}
@@ -105,6 +107,8 @@ function Palette({ onClose }: { onClose: () => void }) {
             }
           }}
         />
+        {text ? <IconButton icon="close" size="inline" label={t("search.text.clear")} onClick={() => { setText(""); setIndex(0); }} className="absolute inset-y-0 right-2 my-auto" /> : null}
+        </div>
         <div className="min-h-0 overflow-y-auto">
           {group(t("search.recent"), recents, 0, () => { clearSearches(); setForgotten((n) => n + 1); })}
           {text ? null : (

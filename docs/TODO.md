@@ -1588,6 +1588,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 94. A bigger search window (asked 2026-12-28)
 
+**Done 2027-01-02:** 760px, 10 mail and 8 document results.
+
 **What:** the window Search opens (`features/search/SearchBox.tsx`, `Palette`) can be bigger.
 **Today:** it's as wide as a small dialog, 480px (`w-dialog` in the `palette` shape of `primitives/Dialog.tsx`).
 **Approach:** a width of its own in the theme, so other dialogs stay as they are, with room for more results and longer lines. Mockup first, as a still picture.
