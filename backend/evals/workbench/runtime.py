@@ -7,10 +7,11 @@ Model calls are scripted unless --live is explicitly selected with a budget and 
 
 import json
 import os
+import re
 import threading
 import time
 from contextlib import ExitStack, suppress
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -528,6 +529,16 @@ class AppWorld:
             if not run.get("trial")
         ]
         return {
+            **self.mail_state(),
+            "wakeups": [
+                {
+                    **w,
+                    "due": w["due"]
+                    and datetime.fromisoformat(w["due"]).astimezone().strftime("%Y-%m-%dT%H:%M"),
+                }
+                for w in self.ask("wakeups.list")["wakeups"]
+            ],
+            "routine_plans": self.ask("routines.list")["routines"],
             "answer": answer_object(self.last_answer),
             "answer_text": self.last_answer,
             "tasks": tasks,
@@ -556,10 +567,57 @@ class AppWorld:
             else None,
         }
 
+    def mail_state(self) -> dict[str, Any]:
+        """Conversations by their subjects: which matter each is in, and which matter most."""
+        threads = {
+            r["id"]: (r["subject"], r["importance"], r["matter"])
+            for r in self.db().fetch_all(
+                "SELECT t.id, x.subject, t.importance, mt.matter FROM threads t"
+                " JOIN messages x ON x.thread_id = t.id LEFT JOIN matter_threads mt ON mt.thread = t.id"
+                " GROUP BY t.id"
+            )
+        }
+        groups: dict[int, list[str]] = {}
+        for subject, _, matter in threads.values():
+            if matter:
+                groups.setdefault(matter, []).append(subject)
+        brief = self.db().fetch_all(
+            "SELECT sections, sources FROM brief_artifacts ORDER BY id DESC LIMIT 1"
+        )
+        refs: set[str] = set()
+        if brief:
+            # What it cites, and what its lines follow.
+            for source in json.loads(brief[0]["sources"] or "[]"):
+                if source.get("kind") == "mail" and (found := threads.get(int(source["ref"]))):
+                    refs.add(found[0])
+            for part in json.loads(brief[0]["sections"] or "{}").values():
+                for line in part if isinstance(part, list) else []:
+                    refs.update(groups.get(line.get("matter"), []))
+        return {
+            "matter_groups": [sorted(g) for g in groups.values()],
+            "in_matters": [s for g in groups.values() for s in g],
+            "important": [s for s, importance, _ in threads.values() if importance == "high"],
+            "brief_refs": sorted(refs),
+        }
+
+    def filled(self, event: Event) -> Event:
+        """The scripted control's actions name conversations by subject; the ids are this world's."""
+
+        def number(found: re.Match[str]) -> str:
+            rows = self.db().fetch_all(
+                "SELECT thread_id FROM messages WHERE subject = ?", (found[1],)
+            )
+            return str(rows[0]["thread_id"]) if rows else found[0]
+
+        text = event.model_dump_json()
+        if self.mode == "live" or "$thread(" not in text:
+            return event
+        return Event.model_validate_json(re.sub(r"\$thread\(([^)]*)\)", number, text))
+
     def perform(self, event: Event) -> dict[str, Any]:
         self.checkpoint, self.obligations = event.id, event.approvals
         self.phase_baseline = self.snapshot(include_tools=False)
-        self.provider.select(event)
+        self.provider.select(self.filled(event))
         self.event("scenario_event", event_kind=event.kind, body=event.body)
         if event.kind in ("ask", "memory_probe"):
             if event.kind == "memory_probe":
@@ -710,6 +768,29 @@ class AppWorld:
                 "task completion",
             )
             self.settle()
+        elif event.kind == "sorting_on":
+            # Off in every other case, so only the case's own work spends.
+            with self.db().transaction() as tx:
+                tx.execute("UPDATE agent_triggers SET enabled = 1 WHERE id = 'mail-received'")
+        elif event.kind == "brief":
+            from nexusai.modules.agent import module as agent
+            from nexusai.modules.agent.runtime import TurnRequest
+
+            def briefs() -> int:
+                return int(self.db().fetch_all("SELECT COUNT(*) AS n FROM brief_artifacts")[0]["n"])
+
+            before = briefs()
+            self.session = str(agent.current().create("Your brief", [], "daily-prep").id)
+            agent.current().dispatch(TurnRequest(self.session, "Brief me", "schedule"))
+            # A run that never saves one is a failed check, not a lost trial.
+            with suppress(TimeoutError):
+                self.wait(lambda: briefs() > before, "brief")
+            self.settle()
+        elif event.kind == "brief_comment":
+            # Nothing to comment on when no brief was ever saved.
+            if self.mail_state()["brief_refs"]:
+                self.do("brief.react", session=self.session, **event.body)
+                self.settle()
         elif event.kind == "memory_freeze":
             self.memory_state["frozen"] = True
         elif event.kind not in ("checkpoint",):

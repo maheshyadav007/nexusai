@@ -9,6 +9,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The test app (4001) no longer stays blank when you open it as `localhost`.
 
 **Changed**
+- Posty uses much less of your model allowance in a chat: what the model has already read is reused instead of read again.
 - Approvals are now **Ask** or **Auto**, in one place in Settings. New installs start on Ask. If you already use the app, what you had stays.
 - Every approval card has one button that says **Allow once** or **Always allow**. Always allow now holds, also after a restart, and in Messenger it means that chat only. "Ask before sending again" in the chat's menu takes it back.
 - The "Send Posty's answers to rooms" switch is gone: each chat's Off, Ask or Auto decides. If you had it off, chats that would have been Auto are on Ask.
@@ -25,6 +26,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
 
 **Fixed**
+- A picture Posty makes now shows a "Made a picture" step, Posty no longer has to search for the tool first, and the broken link under the picture is gone.
 - A tool you switched off can't be reached through a similar one.
 - Posty no longer says sending is off when its message went out.
 - A wake-up waiting for a direct message no longer depends on how the name is written.

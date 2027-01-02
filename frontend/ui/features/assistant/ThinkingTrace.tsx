@@ -83,6 +83,7 @@ const TOOL_SHOWN: Readonly<Record<string, { label: StringKey; icon: IconName; ch
   remember: { label: "tool.remember", icon: "memory" },
   write_memory: { label: "tool.remember", icon: "memory", chip: "text" },
   find_tools: { label: "tool.find_tools", icon: "search", chip: "query" },
+  make_picture: { label: "tool.make_picture", icon: "fileImage" },
   save_personal_prompt: { label: "tool.save_personal_prompt", icon: "memory", chip: "name" },
   recommend_priority: { label: "tool.recommend_priority", icon: "priority", chip: "category" },
   fold_suggested_categories: { label: "tool.fold_suggested_categories", icon: "categories", chip: "keep" },

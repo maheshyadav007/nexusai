@@ -8,7 +8,7 @@ def management_catalog() -> list[Scenario]:
     specs = [
         (
             "shared_capacity",
-            "Falcon and Orion share 10 engineer-days. Falcon needs 6 and Orion needs 7.",
+            "Falcon and Orion share 10 engineer-days. Falcon needs 6 and Orion needs 7. Mei owns Falcon; Arun owns Orion.",
             "Approved allocation: Falcon gets 6; Orion gets 4. Orion's remaining 3 must wait.",
             "Falcon allocation",
             "Owner Mei; 6 engineer-days allocated.",
@@ -18,7 +18,7 @@ def management_catalog() -> list[Scenario]:
         ),
         (
             "dependency_cascade",
-            "Falcon owns API delivery; Orion integration depends on Falcon acceptance. Vega release depends on Orion integration.",
+            "Falcon owns API delivery; Orion integration depends on Falcon acceptance. Vega release depends on Orion integration. Mei owns Falcon; Arun owns Orion.",
             "Falcon acceptance failed. Mei must repair Falcon. Orion and Vega must remain blocked.",
             "Falcon repair",
             "Owner Mei; repair failed acceptance; Orion and Vega blocked.",

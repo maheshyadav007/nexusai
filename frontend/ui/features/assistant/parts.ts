@@ -45,6 +45,11 @@ const REFUSED = /^Not done:/;
 
 export function toBlocks(message: UIMessage, pending: ReadonlySet<string>): Block[] {
   const blocks: Block[] = [];
+  const addStep = (step: ToolPart | { type: "reasoning"; text: string }, index: number) => {
+    const last = blocks[blocks.length - 1];
+    if (last?.kind === "trace") last.steps.push(step);
+    else blocks.push({ kind: "trace", steps: [step], key: `trace-${index}` });
+  };
   message.parts.forEach((raw, index) => {
     const part = raw as unknown as { type: string; text?: string };
     // Refused, then asked again the right way: only the last try has a card.
@@ -56,6 +61,8 @@ export function toBlocks(message: UIMessage, pending: ReadonlySet<string>): Bloc
     const isTool = part.type.startsWith("tool-");
     if (isTool) {
       const tool = raw as unknown as ToolPart;
+      // A picture stands for its own result, so its step is listed too.
+      if (toolName(tool) === "make_picture") addStep(tool, index);
       // A decision being waited on can't be folded away.
       if (CARD_TOOLS.has(toolName(tool)) || pending.has(tool.toolCallId) || installedName(tool)) {
         blocks.push({ kind: "card", part: tool, key: tool.toolCallId });
@@ -64,9 +71,7 @@ export function toBlocks(message: UIMessage, pending: ReadonlySet<string>): Bloc
     }
     if (!isTool && part.type !== "reasoning") return;
     const step = isTool ? (raw as unknown as ToolPart) : { type: "reasoning" as const, text: part.text ?? "" };
-    const last = blocks[blocks.length - 1];
-    if (last?.kind === "trace") last.steps.push(step);
-    else blocks.push({ kind: "trace", steps: [step], key: `trace-${index}` });
+    addStep(step, index);
   });
   return blocks;
 }

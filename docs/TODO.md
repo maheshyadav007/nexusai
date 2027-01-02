@@ -2220,6 +2220,7 @@ The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 error
 4. **Made-up data:** Priya Das is in every room, so every case is a name clash; reference codes trip the secret filter; `long_task` asks for participants and answers with modules; the routine's trigger mail doesn't mention the project (2 timeouts).
 5. **Nobody answers Posty's questions**, so any question is a failure.
 **Done when:** a saved right answer passes and a saved wrong one fails for each check, with no model calls.
+**Done 2027-01-02:** 1, 2, 3 and 4 in `backend/evals/workbench/`; `regrade` now scores a recorded run from its saved end states (catalogue 326 → 387 of 453). **Left:** 5, nobody answers Posty's questions.
 
 ## 135. Evals grade the final state: matters, the brief, tasks and routines (asked 2027-01-02, for the eval step)
 
@@ -2230,6 +2231,7 @@ The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 error
 **What's stored that a check can read** (read in the code, not tried): `matter_threads` (which matter each thread is in) and `matter_events`; `brief_artifacts.sections` (the lead, new and open lines, each with its matter id) and `sources`; the planner's `tasks` and `reminders`; `routines`, `schedules` and `trigger_runs`.
 **Goes with:** 134, the eval's own faults first.
 **Done when:** each check passes on a right final state and fails on a wrong one, with no model calls.
+**Built 2027-01-02:** `state_cases.py` (matters, the brief before and after an instruction, a wake-up) and a check of when a routine runs; checked with the scripted control only, no real model yet.
 
 ## To try
 

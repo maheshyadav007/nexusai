@@ -170,7 +170,7 @@ def test_a_run_that_answers_without_reporting_is_asked_for_its_result_once(
     run = run_now(client, routine)
     assert (run["result"], run["summary"]) == ("done", "Jin: the DBA.")
     asked = script.requests[-1]
-    assert asked.must == "report_run_result" and len(asked.tools) == 1
+    assert asked.named() == ["report_run_result"] and len(asked.narrowed().tools) == 1
     # Without an answer there's nothing to report.
     before = len(script.requests)
     script.replies = [[TextChunk("")]]

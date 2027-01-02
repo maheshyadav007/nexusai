@@ -226,6 +226,10 @@ class ChatGptClient:
 
     def stream_events(self, access_token: str, body: dict[str, Any]) -> Iterator[dict[str, Any]]:
         headers = {**self._account_headers(access_token), "Accept": "text/event-stream"}
+        # ChatGPT keeps a chat's calls on one cache by these, not by the key in the body alone:
+        # without them 0 of 11,000 tokens were reused, with them 98% (6 Luna, 2027-01-02).
+        if key := body.get("prompt_cache_key"):
+            headers["session-id"] = headers["thread-id"] = str(key)
         try:
             with self.http.stream(
                 "POST", f"{self.config.base_url}/responses", json=body, headers=headers
