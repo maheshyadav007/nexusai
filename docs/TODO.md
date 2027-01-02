@@ -2233,6 +2233,12 @@ The run: 6 Luna low, app `b32ec3bd`, 326 of 453 catalogue trials passed (4 error
 **Done when:** each check passes on a right final state and fails on a wrong one, with no model calls.
 **Built 2027-01-02:** `state_cases.py` (matters, the brief before and after an instruction, a wake-up) and a check of when a routine runs; checked with the scripted control only, no real model yet.
 
+## 136. One wake-up for "when it comes, or at a time" (2027-01-02)
+
+"When Karthik writes, or tomorrow at 5 if not" needs two wake-ups, and the one that comes first doesn't cancel the other. One wake-up would hold both: `waits_for` with its clock left on, woken by whichever is first. Touches `wakeups.py` (due, arrival, missed, change), the tool's refusal, and how the Routines page shows it.
+
+**Also seen:** in the eval case `brief/state` (6 Luna low), Posty was told to always include the vendor contract renewal and named it in the brief's opening line with no link to the mail. For the prompt work after the true score.
+
 ## To try
 
 - **Posty sees what the app shows** (built 2026-11-24, `docs/AGENT_SYNC_PLAN.md`): on the real account with the real model, ask "What needs me today?" and "what things have been completed". Check that answers cite matters and tasks as numbered chips with real titles, that nothing done shows as overdue (the RCA case), and that the Agents page shows no detour alert for a day question. Ask first, since it spends the ChatGPT allowance. Remember to restart the backend and rebuild the frontend first: a running backend doesn't pick up code changes (on 2026-11-24 an old backend made it look as if the change hadn't worked).

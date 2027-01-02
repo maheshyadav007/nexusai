@@ -2213,7 +2213,16 @@ def specs(
         try:
             wait = _wait_from(db, waiting)
             if wait is not None and (when is not None or minutes is not None):
-                return results.not_done("give a time or what to wait for, not both", "bad_input")
+                return results.not_done(
+                    "give a time or what to wait for, not both",
+                    "bad_input",
+                    next_move=(
+                        "If they named a time to look, send only when or minutes, with no mail_,"
+                        " message_, room or answer_to, and say in purpose what to look for. If they"
+                        " want it when something comes, leave out when and minutes. For whichever"
+                        " is first, set two wake-ups."
+                    ),
+                )
             due = None if wait is not None else wakeups.due_at(when, minutes)
             wakeups.check_limits(ctx, session)
         except CommandError as error:

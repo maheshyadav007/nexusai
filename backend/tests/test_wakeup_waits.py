@@ -286,6 +286,7 @@ def test_a_wait_holds_for_a_busy_chat_then_goes_next(
     ("given", "says"),
     [
         ({"mail_from": "ravi", "minutes": 5}, "give a time or what to wait for"),
+        ({"mail_from": "ravi", "minutes": 5}, "send only when or minutes, with no mail_"),
         ({"mail_from": "ravi", "room": 1}, "not both"),
         ({"message_from": "Ana"}, "Say which room"),
         ({"room": 99}, "no longer exists"),
