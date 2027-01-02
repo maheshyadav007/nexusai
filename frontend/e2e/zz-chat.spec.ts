@@ -355,6 +355,15 @@ test("the chat follows you around, minimizes to a pill, and remembers", async ({
   await expect(page.getByTestId("assistant-pill")).toBeVisible();
 });
 
+test("an agent's chat never comes back by itself: a new chat does", async ({ page }) => {
+  // Saved before the app starts, as a left-open chat is.
+  await page.addInitScript(() => localStorage.setItem("nexusai.assistant", JSON.stringify({ open: true, session: "mail-agent" })));
+  const looked = page.waitForResponse("**/api/queries/session.get");
+  await page.goto("/today");
+  await looked;
+  await expect(page.getByTestId("assistant-dock").getByTestId("conversation-switcher")).toContainText("New chat");
+});
+
 test("a long chat opened from the pill shows its last line, with nothing left to scroll", async ({ page }) => {
   // It opened a line short of the bottom, behind the message box (2026-12-05).
   await page.setViewportSize({ width: 1280, height: 560 });

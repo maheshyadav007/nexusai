@@ -337,3 +337,22 @@ def test_a_new_file_wakes_only_the_task_that_waits_for_it(
     # Seen as it was made and again once written, it is still one file.
     noted = {r["ref"].partition("@")[0] for r in db().fetch_all("SELECT ref FROM task_answers")}
     assert len(noted) == 1
+
+
+def test_a_reply_that_settles_nothing_is_told_not_left_in_silence(
+    client: TestClient, script: Posty, fake: FakeMail
+) -> None:
+    connect(client, fake)
+    know(client, fake, RAVI)
+    script.plays["Count"] = script.collect
+    made = set_up(client, script, {
+        "title": "Count", "done_when": "The count is here", "people": [{"name": "Ravi"}],
+        "steps": [{"text": "Ravi's count", "person": "Ravi"}],
+        "messages": [{"person": "Ravi", "subject": "Count", "text": "How many are you?"}],
+    })  # fmt: skip
+    start(client, made["id"])
+    asked = message_id(fake, "ravi@example.com")
+    answer(fake, RAVI, "There are 27 modules.", in_reply_to=asked, references=asked)
+    answered(client, made["id"], 1)
+    wait(lambda: task(client, made["id"])["needs"] and idle(), "the person to be told")
+    assert task(client, made["id"])["needs"] == 'They answered, but "Ravi\'s count" is still open.'

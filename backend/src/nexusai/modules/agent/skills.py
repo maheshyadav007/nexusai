@@ -277,12 +277,42 @@ def _allowed_tools(agent: str, db: Database) -> frozenset[str] | None:
     return tools.allowed_for(cards.engine(db, agent), cards.PERSON, False)
 
 
+def brought(db: Database, agent: str) -> set[str]:
+    """What an installed plugin's own agent has without anyone choosing: its plugin's skills, and
+    any its file names."""
+    file = plugins.installed_agent_files().get(agent)
+    if file is None:
+        return set()
+    rows = db.fetch_all("SELECT skills FROM plugin_installs WHERE name = ?", (file.plugin,))
+    return {*(json.loads(rows[0]["skills"]) if rows else []), *listed(file.front)}
+
+
+def listed(front: dict[str, Any]) -> list[str]:
+    """The skills an agent's file names: Claude Code's `skills:`, a list or a comma list."""
+    given = front.get("skills") or []
+    if isinstance(given, str):
+        given = given.split(",")
+    return [str(name).strip().replace("_", "-") for name in given if str(name).strip()]
+
+
+def named_for(db: Database, agent: str, name: str) -> str:
+    """The name a skill goes by here. One of an agent's plugin that met a name already taken has
+    the plugin's name in front, and the agent's file still says the plain one."""
+    file = plugins.installed_agent_files().get(agent)
+    if file is not None:
+        renamed = f"{file.plugin}-{name}"[:64].strip("-")
+        if renamed in brought(db, agent):
+            return renamed
+    return name
+
+
 def can_load(db: Database, skill: Skill, agent: str) -> bool:
     if not skill.active:
         return False
     found = cards.card(db, agent)
     ids = {agent, found.engine if found is not None else agent}
-    if "all" not in skill.agents and not ids & set(skill.agents):
+    theirs = "all" in skill.agents or ids & set(skill.agents)
+    if not theirs and skill.name not in brought(db, agent):
         return False
     allowed = _allowed_tools(agent, db)
     return allowed is None or set(skill.needs_tools) <= allowed
@@ -355,7 +385,7 @@ def index(ctx: Context, agent: str, text: str = "") -> list[str]:
 def load(
     ctx: Context, session: str, agent: str, name: str, arguments: dict[str, str] | None = None
 ) -> str:
-    skill = all_skills(ctx).get(name.strip())
+    skill = all_skills(ctx).get(named_for(ctx.bus.db, agent, name.strip()))
     if skill is None or not can_load(ctx.bus.db, skill, agent):
         names = ", ".join(s.name for s in available(ctx, agent)) or "none"
         return f"No skill called {name} is available to you. Yours: {names}."

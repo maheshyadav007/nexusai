@@ -258,6 +258,11 @@ def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
     names = [
         m.display_name for m in view.members if wanted <= set(work.key_of(m.display_name).split())
     ]
+    address = person.address.strip().lower()
+    if len(names) > 1 and address:
+        # Their address says which of them it is.
+        theirs = {work.key_of(shown) for shown, held in _known(ctx, person.name) if held == address}
+        names = [one for one in names if work.key_of(one) in theirs] or names
     if len(names) > 1:
         return f"Which {person.name} in {name}? {', '.join(names)}"
     if not names:
@@ -344,8 +349,10 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
     )
     if before is not None and before.started and not by_person:
         return "Not done: only the person changes a task that's going on. Go on with it as it is."
-    if before is not None and before.status in {"done", "stopped"}:
-        return "Not done: that task is finished. Set up a new one."
+    # A follow-up to finished work carries on in it, with the new work as a step.
+    reopens = before is not None and before.status == "done" and by_person and bool(asked.steps)
+    if before is not None and before.status in {"done", "stopped"} and not reopens:
+        return "Not done: that task is finished. Set up a new one, or add the new work as steps."
     if before is not None and before.started and session not in {before.chat, before.set_up_in}:
         # Asked for again in another chat, it's that chat it comes back to as well.
         work.note(replace(ctx, actor="agent"), before.id, set_up_in=session)
@@ -431,6 +438,9 @@ def set_up(ctx: Context, session: str, asked: TaskSetup, words: str, call: str) 
             *people,
         ]
     try:
+        if reopens and before is not None:
+            planner.change_task(replace(ctx, actor="agent"), before.id, {"status": "in_progress"})
+            work.note(replace(ctx, actor="agent"), before.id, result="")
         saved = _save(ctx, session, asked, before, people, files, renamed)
     except CommandError as error:
         return results.refused(error)
@@ -621,7 +631,10 @@ def _unclear(asked: TaskSetup, before: Task | None) -> str | None:
                 " step, each with a step of their own. If you do it alone, needs is work."
             )
     nobodys = [p.name for p in asked.people if work.key_of(p.name) not in written]
-    if before is None and nobodys:
+    if before is None and nobodys and not written:
+        # Nobody is written to, so they're only who it's about: "review it with Priya".
+        asked.people = []
+    elif before is None and nobodys:
         return (
             f"Not done: no step writes to {', '.join(nobodys)}. Give each of them a step with"
             " person, and needs answer or tell, or leave them out of people."

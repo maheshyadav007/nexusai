@@ -19,7 +19,7 @@ from nexusai.contracts.planner import Sending, Task, TaskPerson, WorkStep
 from nexusai.kernel import textmatch
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import channel, clock, policy, scheduler, waits, wakeups
+from nexusai.modules.agent import cards, channel, clock, policy, scheduler, waits, wakeups
 from nexusai.modules.agent.context import WAKEUP
 from nexusai.modules.agent.prompts_builder import packaged
 from nexusai.modules.planner import module as planner
@@ -258,8 +258,23 @@ def sync(ctx: Context, runtime: Any) -> None:
                 _look(ctx, runtime, fresh)
 
 
+def _handed(db: Database, task: Task) -> str:
+    """Who is still working on something its chat gave them."""
+    if task.chat is None:
+        return ""
+    owners = db.fetch_all(
+        "SELECT DISTINCT owner FROM team_tasks WHERE assigner_session = ? AND state IN"
+        " ('queued','working','paused','waiting_budget','waiting_event') ORDER BY id",
+        (task.chat,),
+    )
+    return " and ".join(cards.name(db, row["owner"]) for row in owners)
+
+
 def _look(ctx: Context, runtime: Any, task: Task) -> None:
     db = ctx.bus.db
+    handed = _handed(db, task)
+    if handed != task.handed:
+        work.note(_actor(ctx), task.id, handed=handed)
     _set_nudge(ctx, runtime, task)
     if not task.start_at:
         # Told to start now, it doesn't start again at the time it had.
@@ -288,7 +303,8 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         if not (task.needs and _failed(db, task)):
             pulse(ctx, runtime, task, ANSWER)
         return
-    if task.ready or task.needs:
+    if task.ready or task.needs or handed:
+        # Work handed over is waited for: its report wakes Posty.
         return
     if waits_for_you(task):
         # What Posty found is what they say yes to, so it stands with the question.
@@ -298,6 +314,10 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         need(ctx, task, task.steps[_current(task)].text)
         return
     if task.waiting:
+        open_step = _all_answered(db, task)
+        if open_step and all(_is_nudge(row) for row in live):
+            # Nobody is left to wait for, and what came didn't settle it: never in silence.
+            need(ctx, task, f'They answered, but "{open_step}" is still open.')
         return
     if any(step.waits_for and step.state != "done" for step in task.steps[: _current(task) + 1]):
         return
@@ -315,6 +335,20 @@ def _look(ctx: Context, runtime: Any, task: Task) -> None:
         need(ctx, task, STUCK)
     else:
         pulse(ctx, runtime, task, CARRY_ON)
+
+
+def _all_answered(db: Database, task: Task) -> str | None:
+    """The first open step of someone who answered, when everyone written to has."""
+    for person in task.people:
+        sent = [m.sent for m in task.messages if m.sent and person.id in m.people]
+        if sent and not db.fetch_all(
+            "SELECT 1 FROM task_answers WHERE person = ? AND at >= ?", (person.id, max(sent))
+        ):
+            return None
+    answered = {
+        p.id for p in task.people if any(m.sent and p.id in m.people for m in task.messages)
+    }
+    return next((s.text for s in task.steps if s.state != "done" and s.person in answered), None)
 
 
 def _failed(db: Database, task: Task) -> bool:

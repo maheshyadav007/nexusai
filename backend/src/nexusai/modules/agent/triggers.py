@@ -15,6 +15,7 @@ from nexusai.contracts.events import AppEvent
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import (
+    attached,
     briefs,
     bulk_learning,
     cards,
@@ -120,6 +121,7 @@ class Triggers:
         self.retry_at = 0.0
         # Tries in a row that found no model. Each waits twice as long as the one before.
         self.holds = 0
+        self.told = False
         # Set when an hourly run comes due, so mail that's been held can go.
         self.release_mail = False
         # What waits in message rooms is looked at after a restart or a hold, not on every tick:
@@ -503,10 +505,10 @@ class Triggers:
         try:
             gateway.resolve_provider(self.ctx)
         except providers.ModelNotConfigured as error:
-            self.hold_for_model(str(error))
+            self.hold_for_model(str(error), tell=False)
             return False
         if gateway.pacer.seconds_to_wait() > self.config.rate_limit_longest_wait:
-            self.hold_for_model("The model server asked to slow down.")
+            self.hold_for_model("The model server asked to slow down.", tell=False)
             return False
         cap = gateway.daily_cap(self.ctx.bus.db, self.config.daily_token_cap)
         if cap and gateway.used_today(self.ctx.bus.db) >= cap:
@@ -514,8 +516,22 @@ class Triggers:
             return False
         return True
 
-    def hold_for_model(self, why: str) -> None:
-        """Mail keeps working, and what's queued carries on when the model is back."""
+    def hold_for_model(self, why: str, tell: bool = True) -> None:
+        """Mail keeps working, and what's queued carries on when the model is back.
+
+        The person is told once for each stop, not on each try."""
+        if tell and not self.told:
+            self.told = True
+            with self.ctx.bus.unit_of_work() as work:
+                channel.notify(
+                    self.ctx,
+                    work,
+                    "Work is waiting for the model",
+                    f"{why} It carries on by itself.",
+                    None,
+                    "problem",
+                    False,
+                )
         now = time.monotonic()
         # Several runs stopped by the same limit count as one try.
         if not self.waiting_for_model or now >= self.retry_at:
@@ -532,6 +548,7 @@ class Triggers:
         self.waiting_for_model = None
         self.retry_at = 0.0
         self.holds = 0
+        self.told = False
         self.wake.set()
 
     def _start_rooms(self) -> None:
@@ -686,6 +703,14 @@ class Triggers:
             )
             work.emit("team.changed", {"task": task}, source="agent", trace_id=self.ctx.trace_id)
 
+    def _pictures_of(self, turn: int | None) -> list[str] | None:
+        """The pictures the person gave with that message: they go with the work handed over, not
+        just their file names."""
+        rows = self.ctx.bus.db.fetch_all("SELECT items FROM agent_turns WHERE id = ?", (turn,))
+        refs = [str(item["ref"]) for item in json.loads(rows[0]["items"] or "[]")] if rows else []
+        shown = [r for r in refs if attached.pictures_in(self.ctx, [r]) != "[]"]
+        return shown or None
+
     def _wake_owner(self, row: Any) -> None:
         db = self.ctx.bus.db
         session = row["owner_session"]
@@ -755,6 +780,7 @@ class Triggers:
                 told,
                 cause=f"task:{row['id']}",
                 parent_turn=row["assigner_turn"],
+                items=self._pictures_of(row["assigner_turn"]),
             )
         lease = team._iso(team._now() + timedelta(seconds=self.ctx.config.team.lease_seconds))
 
@@ -1314,6 +1340,8 @@ class Triggers:
         self.holds = 0
         failed = db.fetch_all("SELECT failure FROM agent_turns WHERE id = ?", (turn,))
         kind = failed[0]["failure"] if failed else None
+        if kind != "model_unavailable":
+            self.told = False
         ran = db.fetch_all("SELECT session, origin FROM agent_turns WHERE id = ?", (turn,))
         if ran:
             # A long task's run: a checkpoint if it saved none, and waiting for its subagents

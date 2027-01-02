@@ -306,19 +306,35 @@ export function Ranked({ rows }: { rows: readonly { key: string; label: string; 
   );
 }
 
+function LimitRow({ cap, value, save, saving }: { cap: "usage.cap" | "usage.cap.agent"; value: number; save: (tokens: number, done?: { onSuccess: () => void }) => void; saving: boolean }) {
+  const [text, setText] = useState<string | null>(null);
+  const limited = value > 0 || text !== null;
+  return (
+    <div className="flex flex-col">
+      <SettingRow label={t(cap)} description={t(`${cap}.hint`)}>
+        <Switch label={t(cap)} hideLabel checked={limited} onChange={(on) => { if (on) setText(String(value || "")); else { setText(null); save(0); } }} />
+      </SettingRow>
+      {limited ? (
+        <form className="flex items-end gap-2 pt-2" onSubmit={(event) => { event.preventDefault(); save(Number(text ?? value), { onSuccess: () => setText(null) }); }}>
+          <div className="flex-1"><Field label={t("usage.cap.amount")}>{({ invalid, ...control }) => <Input type="number" min={1} invalid={invalid} value={text ?? value} onChange={(event) => setText(event.target.value)} {...control} />}</Field></div>
+          <Button type="submit" loading={saving}>{t("settings.save")}</Button>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 /** A meter, not a limit: what the model was used for, today or this week. */
 export function UsageSettings() {
   const [period, setPeriod] = useState<"today" | "week">("today");
   const usage = useUsage(period);
   const setCap = useSetCap();
   const name = useAgentName();
-  const [cap, setCapText] = useState<string | null>(null);
   if (!usage.data) return <Card title={t("usage.title")}><Skeleton className="h-6 w-full" /></Card>;
   const data = usage.data;
   const total = data.total ?? 0;
   const previous = data.previous ?? 0;
   const change = previous ? Math.round(((total - previous) / previous) * 100) : null;
-  const limited = data.daily_cap > 0 || cap !== null;
   return (
     <Card title={t("usage.title")} description={t("usage.description")}>
       <div className="flex flex-col gap-5">
@@ -346,16 +362,9 @@ export function UsageSettings() {
             <Ranked rows={data.by_routine.map((row) => ({ key: row.title, label: row.title, value: row.tokens, shown: row.tokens.toLocaleString() }))} />
           </section>
         ) : null}
-        <div className="flex flex-col">
-          <SettingRow label={t("usage.cap")} description={t("usage.cap.hint")}>
-            <Switch label={t("usage.cap")} hideLabel checked={limited} onChange={(on) => { if (on) setCapText(String(data.daily_cap || "")); else { setCapText(null); setCap.mutate(0); } }} />
-          </SettingRow>
-          {limited ? (
-            <form className="flex items-end gap-2 pt-2" onSubmit={(event) => { event.preventDefault(); setCap.mutate(Number(cap ?? data.daily_cap), { onSuccess: () => setCapText(null) }); }}>
-              <div className="flex-1"><Field label={t("usage.cap.amount")}>{({ invalid, ...control }) => <Input type="number" min={1} invalid={invalid} value={cap ?? data.daily_cap} onChange={(event) => setCapText(event.target.value)} {...control} />}</Field></div>
-              <Button type="submit" loading={setCap.isPending}>{t("settings.save")}</Button>
-            </form>
-          ) : null}
+        <div className="flex flex-col gap-3">
+          <LimitRow cap="usage.cap" value={data.daily_cap} save={(daily_cap, done) => setCap.mutate({ daily_cap }, done)} saving={setCap.isPending} />
+          <LimitRow cap="usage.cap.agent" value={data.agent_cap ?? 0} save={(daily_cap, done) => setCap.mutate({ daily_cap, per_agent: true }, done)} saving={setCap.isPending} />
         </div>
       </div>
     </Card>

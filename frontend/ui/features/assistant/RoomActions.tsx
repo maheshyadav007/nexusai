@@ -18,7 +18,7 @@ type Writing = { kind: "reply" | "edit"; message: ShownMessage };
 
 /** The person's own actions on a room's messages: reply, forward, edit and delete, as themselves.
  *  While replying or editing, what's in the box goes to the room with no card: it's their own. */
-export function useRoomActions({ room, text, setText, focus, ask, agent }: { room: RoomRow | undefined; text: string; setText: (text: string) => void; focus: () => void; ask: (message: ShownMessage) => void; agent: string }) {
+export function useRoomActions({ room, setText, focus, ask, agent }: { room: RoomRow | undefined; setText: (text: string) => void; focus: () => void; ask: (message: ShownMessage) => void; agent: string }) {
   const [writing, setWriting] = useState<Writing | null>(null);
   const [forwarding, setForwarding] = useState<ShownMessage | null>(null);
   const [deleting, setDeleting] = useState<ShownMessage | null>(null);
@@ -35,9 +35,9 @@ export function useRoomActions({ room, text, setText, focus, ask, agent }: { roo
     send.reset();
     edit.reset();
   };
-  const submit = () => {
+  const submit = (typed: string) => {
     if (!current || !room) return false;
-    const words = text.trim();
+    const words = typed.trim();
     if (!words || send.isPending || edit.isPending) return true;
     const done = { onSuccess: () => { setText(""); setWriting(null); } };
     if (current.kind === "edit") edit.mutate({ message: current.message.id, text: words }, done);

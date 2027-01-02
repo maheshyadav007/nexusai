@@ -126,6 +126,8 @@ class Task(BaseModel):
     result: str = ""
     # Why Posty needs the person, when it can't go on alone.
     needs: str = ""
+    # Who is working on a part Posty gave them, so the task waits for them.
+    handed: str = ""
     stage: TaskStage | None = None
     # Messages waiting for the person's Send, and people who haven't answered.
     ready: int = 0

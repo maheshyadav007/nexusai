@@ -61,6 +61,10 @@ START_MIGRATION = Migration(
     # When Posty begins. Every task from before has none: it began with Start.
     "ALTER TABLE tasks ADD COLUMN start_at TEXT;",
 )
+HANDED_MIGRATION = Migration(
+    "tasks_handed_001",
+    "ALTER TABLE tasks ADD COLUMN handed TEXT NOT NULL DEFAULT '';",
+)
 ASKS_MIGRATION = Migration(
     "task_asks_first_001",
     # Begun with no Start pressed where the person is asked before each change: it keeps asking.
@@ -205,7 +209,7 @@ def _stage(row: Any, ready: int, waiting: int, steps: list[Any]) -> TaskStage | 
     if ready or row["needs"]:
         return "waiting_you"
     current = next((s for s in steps if s["state"] != "done"), None)
-    if waiting or (current is not None and current["waits_for"]):
+    if waiting or row["handed"] or (current is not None and current["waits_for"]):
         return "waiting_others"
     return "working"
 

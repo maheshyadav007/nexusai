@@ -141,6 +141,7 @@ class UsageView(BaseModel):
     total_today: int
     daily_cap: int
     near_cap: bool
+    agent_cap: int = 0
     period: Literal["today", "week"] = "today"
     # The period's own total, the one before it to compare with, and how many calls it took.
     total: int = 0
@@ -153,6 +154,8 @@ class SetDailyCap(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     daily_cap: int = Field(ge=0)
+    # The number is the limit for each agent instead of the one for everyone.
+    per_agent: bool = False
 
 
 class AgentChanged(BaseModel):

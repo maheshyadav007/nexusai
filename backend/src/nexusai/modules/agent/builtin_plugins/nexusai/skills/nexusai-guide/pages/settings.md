@@ -73,5 +73,5 @@ How the agents work inside, for when the person wants to look.
 - **Activity:** what the agents changed, with Undo where it can be undone.
 - **Logs:** the app's log and its events.
 - **Panels:** saved views of mail, documents or tasks.
-- **Usage:** Model use (how much the model was used, by agent and routine, and the daily limit, off by default) and Resource use (the memory and processor the app uses now).
+- **Usage:** Model use (how much the model was used, by agent and routine, the daily limit for everything, and a limit for each agent, off by default) and Resource use (the memory and processor the app uses now).
 - **For developers:** shown once Developer options are on: `/prompt` in the chat.

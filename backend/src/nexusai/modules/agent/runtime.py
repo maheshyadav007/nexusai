@@ -71,6 +71,7 @@ from nexusai.modules.agent.context import PERSON, WAKEUP, TurnRequest
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.model import GatewayChatModel
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.connectors import local as browser_server
 from nexusai.modules.mail import accounts
 from nexusai.modules.semantic import module as semantic
 
@@ -318,8 +319,11 @@ class SessionRuntime:
 
     # Records
 
-    def _set(self, session: str, *, said: bool = True, **values: Any) -> None:
-        """`said` False: a change to the chat, not in it, so it keeps its place in the lists."""
+    def _set(
+        self, session: str, *, said: bool = True, announce: bool = True, **values: Any
+    ) -> None:
+        """`said` False: a change to the chat, not in it, so it keeps its place in the lists.
+        `announce` False: the event leaves the status out, so nobody is told the chat finished."""
         if said:
             values["updated"] = _now()
         assignments = ", ".join(f"{name} = ?" for name in values)
@@ -330,7 +334,7 @@ class SessionRuntime:
             )
             work.emit(
                 "session.changed",
-                {"id": session, **{k: v for k, v in values.items() if k == "status"}},
+                {"id": session, **{k: v for k, v in values.items() if k == "status" and announce}},
                 source="agent",
                 trace_id=self.ctx.trace_id,
             )
@@ -1698,7 +1702,7 @@ class SessionRuntime:
             tx.execute("DELETE FROM agent_parts WHERE turn = ?", (turn,))
             tx.execute("DELETE FROM agent_turns WHERE id = ?", (turn,))
         self.notifier.wake(turn)
-        self._set(session, status="done", step=None)
+        self._set(session, announce=False, status="done", step=None)
         with self.ctx.bus.unit_of_work() as work:
             work.emit(
                 "agent.held",
@@ -1810,7 +1814,25 @@ class SessionRuntime:
                 )
             for payload in ({"id": session}, {"id": session, "status": status}):
                 work.emit("session.changed", payload, source="agent", trace_id=self.ctx.trace_id)
+            origin = work.tx.execute(
+                "SELECT origin FROM agent_turns WHERE id = ?", (turn,)
+            ).fetchone()
+            # Someone who typed and left is told; held work has its own note (hold_for_model).
+            if status == "failed" and origin and origin["origin"] == PERSON:
+                channel.notify(
+                    self.ctx,
+                    work,
+                    "A chat stopped",
+                    error or "Something went wrong.",
+                    f"/agent/sessions/{session}",
+                    "problem",
+                    False,
+                )
         self.notifier.wake(turn)
+        if self.db.fetch_all(
+            "SELECT 1 FROM tool_calls WHERE turn = ? AND tool LIKE '%browser_resize'", (turn,)
+        ):
+            browser_server.restore_browser()
         if self.on_turn_end is not None:
             self.on_turn_end(
                 turn, error or ("Run stopped before completion." if status == "stopped" else None)

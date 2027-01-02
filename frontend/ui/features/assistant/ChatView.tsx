@@ -12,13 +12,13 @@ import { copyText } from "@/ui/client/browser";
 import { useChat } from "@ai-sdk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiRequestError, query } from "@/ui/client/api";
 import { useDeveloperOptions } from "@/ui/client/settings";
 import { useEvents } from "@/ui/client/events";
 import { useTimeOnly } from "@/ui/client/format";
 import { useAgentName } from "@/ui/client/work";
-import { getChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
+import { setChatDraft, useAttach, isManagedSession, useChatDraft, groupApprovals, takeFirstMessage, useAnswerSession, useApprovals, useChooseVersion, useModelCall, useRateMessage, useSession, useSetSessionModel, useStopSession, useMarkSeen, useQueueMessage, useWakeUps } from "@/ui/client/sessions";
 import { useCompactSession, useSessionContext, usePrepared, useSessionLines, useSetContext } from "@/ui/client/work";
 import { Icon, type IconName } from "@/ui/icons";
 import { useDateTime } from "@/ui/client/format";
@@ -35,6 +35,8 @@ import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { Tooltip } from "@/ui/primitives/Tooltip";
+import { useLeadName } from "@/ui/client/home";
+import { askPlaceholder } from "./askPlaceholder";
 import { t, type StringKey } from "@/ui/strings";
 import { ApprovalGroupCard, MailCard, ResultCard, TriageCard } from "./Cards";
 import { QuestionPart } from "./Question";
@@ -409,6 +411,12 @@ class ChatTransport extends DefaultChatTransport<UIMessage> {
 }
 
 /** The one conversation view: the dock, the session page and setup all use it. */
+/** The message box with this chat's unsent words, including ones put there from elsewhere. */
+function DraftComposer({ chat, onSubmit, ...props }: Omit<ComponentProps<typeof Composer>, "value" | "onChange" | "onSubmit"> & { chat: string; onSubmit: (text: string) => void }) {
+  const [text, setText] = useChatDraft(chat, "");
+  return <Composer {...props} value={text} onChange={setText} onSubmit={() => onSubmit(text)} />;
+}
+
 export function ChatView({ id, initial, active, footer, full = false, autoFocus = false, at }: { id: string; initial: UIMessage[]; active: boolean; footer?: React.ReactNode; full?: boolean; autoFocus?: boolean; at?: OpenAt }) {
   const transport = useMemo(
     () =>
@@ -429,7 +437,9 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const markSeen = useMarkSeen();
   const agentNames = useAgentName();
   const session = useSession(id);
-  const agentName = agentNames(session.data?.session.agent);
+  // Until the chat is read, its agent isn't known: the lead's name stands in.
+  const lead = useLeadName();
+  const agentName = agentNames(session.data?.session.agent) || lead;
   // A room's chat: the room's own messages show in it, with Posty's turns among them.
   const room = session.data?.session.room ?? 0;
   const roomLines = useRoomLines(room, at?.message ?? null);
@@ -465,15 +475,9 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   const editor = useRef<HTMLTextAreaElement>(null);
   const answer = useAnswerSession();
   const approvals = useApprovals();
-  const [text, setText] = useChatDraft(id, "");
-  // Words put in this chat's box from elsewhere, such as a routine card's Change.
-  const filled = useAssistantIfAny()?.draftRevision;
+  // What's typed is the box's own: read here, every key would draw the whole chat again.
+  const setText = useCallback((words: string) => setChatDraft(id, words), [id]);
   useFocusOnAdd(editor);
-  useEffect(() => {
-    const saved = getChatDraft(id);
-    if (filled && typeof saved === "string" && saved !== text) setText(saved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filled]);
   const log = useRef<HTMLDivElement>(null);
   const aim = at?.message ? `[data-room-message="${at.message}"]` : at?.turn ? `[data-turn="${at.turn}"]` : null;
   // The chat scrolls by itself once, to the end when it opens. After that it never moves on its
@@ -635,8 +639,8 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
     box.scrollTo?.({ top: top - parseFloat(getComputedStyle(box).paddingTop || "0"), behavior: "smooth" });
   }, [anchored]);
 
-  const submit = () => {
-    if (roomActions.submit()) return;
+  const submit = (text: string) => {
+    if (roomActions.submit(text)) return;
     const words = text.trim();
     if (!words) return;
     if (asking) {
@@ -698,7 +702,6 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   };
   const roomActions = useRoomActions({
     room: room ? roomLines.view.data?.room : undefined,
-    text,
     setText,
     focus: () => requestAnimationFrame(() => editor.current?.focus()),
     ask: askRoom,
@@ -850,16 +853,15 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
           {outOfView.length ? <WaitingWakeUps wakeups={waitingWakeUps} /> : null}
           <QueuedMessages session={id} agent={agentName} />
           {roomActions.strip}
-          <Composer
-            value={text}
-            onChange={setText}
+          <DraftComposer
+            chat={id}
             onSubmit={submit}
             busy={working && !asking}
             onStop={() => stop.mutate(id)}
             stopping={stop.isPending}
             disabled={deciding && !asking}
             attaching={takesThings ? attaching : undefined}
-            placeholder={roomActions.placeholder ?? t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : managed ? "work.message" : "sessions.prompt.placeholder", { agent: agentName })}
+            placeholder={roomActions.placeholder ?? (asking || deciding || room || asks || managed ? t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : "work.message", { agent: agentName }) : askPlaceholder(agentName))}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.

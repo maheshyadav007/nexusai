@@ -1241,3 +1241,26 @@ def test_an_agent_the_person_writes_to_speaks_as_itself(
         in request.instructions
     )
     assert f"you're {lead()}, their chief of staff" not in request.instructions
+
+
+def test_a_follow_up_reopens_verified_work_where_it_was_done(
+    client: TestClient, script: TeamScript
+) -> None:
+    session = post(client, "session.create")["id"]
+    script.say(mail(), [ToolCall("r", "team_close", {"task": 1, "action": "report", "outcome": "Done."})], [TextChunk("Reported.")])  # fmt: skip
+    script.say(
+        lead(),
+        [ToolCall("a", "team_assign", ASSIGN)],
+        [TextChunk("Given.")],
+        [ToolCall("v", "team_close", {"task": 1, "action": "verify", "outcome": "All there."})],
+        [TextChunk("Done.")],
+    )
+    chat(client, session, "Go")
+    wait(lambda: task_row(1)["state"] == "verified" or None, "verified", 30)
+    first = task_row(1)["owner_session"]
+    said = team.close(
+        agent.current().ctx, session=task_row(1)["assigner_session"], sender=task_row(1)["assigner"],
+        task=1, action="reject", outcome="Also the March ones", evidence=[],
+    )  # fmt: skip
+    assert said.startswith("Sent back")
+    assert task_row(1)["state"] == "working" and task_row(1)["owner_session"] == first

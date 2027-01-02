@@ -29,7 +29,7 @@ const SECTIONS: readonly Section[] = [
     id: "usage",
     label: "backoffice.nav.usage",
     parts: [
-      { id: "model-use", title: "usage.title", find: ["usage.cap"], content: () => <UsageSettings /> },
+      { id: "model-use", title: "usage.title", find: ["usage.cap", "usage.cap.agent", "usage.cap.amount"], content: () => <UsageSettings /> },
       { id: "resources", title: "resources.title", find: ["resources.battery"], content: () => <ResourceSettings /> },
     ],
   },

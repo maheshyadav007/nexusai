@@ -3750,10 +3750,10 @@ def build_tools(
         forget: bool = False,
         topic: MemoryTopic = "",
     ) -> str:
-        from nexusai.modules.agent import memory_rows
+        from nexusai.modules.agent import finish, memory_rows
         from nexusai.modules.mail import accounts
 
-        if not text.strip():
+        if not text.strip() or finish.echoes(text):
             return "Nothing saved."
         stop = _past_limit("write_memory")
         if stop:
@@ -4073,7 +4073,10 @@ def build_tools(
             )
         )
         drafts.remember(ctx, thread_id, body)
-        return f"Saved as a draft. Nothing was sent. The person reviews it in Drafts.{note}"
+        return (
+            "Saved as a draft under the conversation's own subject, which you can't change."
+            f" Nothing was sent. The person reviews it in Drafts.{note}"
+        )
 
     def draft_forward(thread_id: int, to: list[str], tool_call_id: str, note: str = "") -> str:
         rows = ctx.bus.db.fetch_all(
