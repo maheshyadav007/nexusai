@@ -566,9 +566,6 @@ def _chat_messages(request: ModelRequest, native_tools: bool) -> list[dict[str, 
             for t in request.tools
         ]
         instructions += "\n\n" + JSON_TOOL_NOTE + json.dumps(described)
-        if names := request.named():
-            # Written tools can't be forced, and leaving the others out would change the start.
-            fresh += f"\n\n# This step\nCall {' or '.join(names)} now, and no other tool."
     if fresh:
         instructions += "\n\n" + fresh.lstrip()
     output: list[dict[str, Any]] = [{"role": "system", "content": instructions}]
@@ -629,6 +626,9 @@ class OpenAiCompatibleProvider:
         return sorted(str(item["id"]) for item in response.json().get("data", []))
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
+        # A server here may ignore a named tool, so a forced call offers only what fits. That one
+        # call is read afresh; the rest of the chat still starts the same.
+        request = request.narrowed()
         body: dict[str, Any] = {
             "model": request.model,
             "messages": _chat_messages(request, self.supports_tools),
@@ -637,14 +637,6 @@ class OpenAiCompatibleProvider:
         }
         # Only when asked: servers that don't know it may refuse the whole request.
         server = (self.base_url, request.model)
-        if request.named() and self.supports_tools:
-            name = request.named()[0]
-            # One tool can be named; for a few, any of the list is the most this API can say.
-            body["tool_choice"] = (
-                {"type": "function", "function": {"name": name}}
-                if len(request.named()) == 1
-                else ANY_TOOL
-            )
         # Claude behind such a server caches only what's marked; others cache by themselves.
         marked = "claude" in request.model.lower() and server not in _NO_MARKS
         if marked:
@@ -700,9 +692,6 @@ class OpenAiCompatibleProvider:
                         # Nothing was streamed yet, so the same request goes again without it.
                         _NO_EFFORT.add(server)
                         yield from self.stream(request)
-                        return
-                    if response.status_code == 400 and "tool_choice" in body:
-                        yield from self.stream(request.narrowed())
                         return
                     if response.status_code == 400 and marked:
                         _NO_MARKS.add(server)

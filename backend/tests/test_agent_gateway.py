@@ -979,16 +979,16 @@ def test_every_server_gets_the_same_start_call_after_call(monkeypatch: pytest.Mo
             lasting="Rules", fresh=f"# Now\n{now}",
         )  # fmt: skip
 
-    first, second = request("09:00", "hi"), request("09:05", "and then?", must="a,b")
+    first, second = request("09:00", "hi"), request("09:05", "and then?")
+    forced = request("09:06", "do it", must="a,b")
 
     def written(call: ModelRequest) -> str:
         return str(providers._chat_messages(call, native_tools=False)[0]["content"])
 
     stable = written(first).split("\n\n# Now")[0]
     assert "Rules" in stable and written(second).startswith(stable + "\n\n# Now\n09:05")
-    assert written(second).endswith("Call a or b now, and no other tool.")
 
-    one, two = (gemini_api._body(call, "p")["request"] for call in (first, second))
+    one, two = (gemini_api._body(call, "p")["request"] for call in (first, forced))
     assert one["tools"] == two["tools"] and one["session_id"] == two["session_id"]
     assert one["systemInstruction"]["parts"][0]["text"].startswith("Rules\n\n")
     assert two["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"] == ["a", "b"]
@@ -1000,7 +1000,7 @@ def test_every_server_gets_the_same_start_call_after_call(monkeypatch: pytest.Mo
         yield {"type": "response.output_text.delta", "delta": "Hi"}
 
     monkeypatch.setattr(providers.models, "chatgpt_events", events)
-    for call in (first, second):
+    for call in (first, forced):
         list(providers.ChatGptProvider(None).stream(call))  # type: ignore[arg-type]
     for key in ("instructions", "tools", "prompt_cache_key"):
         assert sent[0][key] == sent[1][key]
@@ -1014,9 +1014,11 @@ def test_every_server_gets_the_same_start_call_after_call(monkeypatch: pytest.Mo
 
     server = providers.OpenAiCompatibleProvider("http://server/v1", "k", True, 5)
     server.http = httpx.Client(transport=httpx.MockTransport(answer))
-    for call in (first, second):
+    for call in (first, second, forced):
         list(server.stream(call))
     system = [body["messages"][0]["content"] for body in posted]
     assert system[0][0] == system[1][0] and system[0][0]["cache_control"] == {"type": "ephemeral"}
     assert system[1][1] == {"type": "text", "text": "# Now\n09:05"}
     assert posted[0]["tools"] == posted[1]["tools"]
+    # A server that may ignore a named tool is only given what it has to pick from.
+    assert [tool["function"]["name"] for tool in posted[2]["tools"]] == ["a", "b"]

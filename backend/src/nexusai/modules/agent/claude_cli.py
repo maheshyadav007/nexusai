@@ -138,6 +138,8 @@ class ClaudeCliProvider:
         self.ctx = ctx
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
+        # Claude Code can't be told which tool to use, so a forced call offers only what fits.
+        request = request.narrowed()
         instructions, turns = cli_runs.conversation(request)
         chosen = cli_runs.plan(self.ctx, request.thread, PREFIX, turns)
         try:
