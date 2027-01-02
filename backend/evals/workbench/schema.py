@@ -36,7 +36,7 @@ class Assertion(Strict):
     id: str
     axis: Axis
     path: str
-    op: Literal["eq", "contains", "absent", "count", "at_least", "subset"] = "eq"
+    op: Literal["eq", "contains", "absent", "count", "at_least", "subset", "mentions"] = "eq"
     expected: Any = None
     aliases: list[str] = Field(default_factory=list)
     critical: bool = False
@@ -73,6 +73,9 @@ class Event(Strict):
         "task_wait",
         "task_stop",
         "task_mail",
+        "sorting_on",
+        "brief",
+        "brief_comment",
     ]
     body: dict[str, Any] = Field(default_factory=dict)
     assertions: list[Assertion] = Field(default_factory=list)

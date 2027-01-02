@@ -8,6 +8,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 - The test app (4001) no longer stays blank when you open it as `localhost`.
 
 **Changed**
+- Posty uses much less of your model allowance in a chat: what the model has already read is reused instead of read again.
 - Approvals are now **Ask** or **Auto**, in one place in Settings. New installs start on Ask. If you already use the app, what you had stays.
 - Every approval card has one button that says **Allow once** or **Always allow**. Always allow now holds, also after a restart, and in Messenger it means that chat only. "Ask before sending again" in the chat's menu takes it back.
 - The "Send Posty's answers to rooms" switch is gone: each chat's Off, Ask or Auto decides. If you had it off, chats that would have been Auto are on Ask.

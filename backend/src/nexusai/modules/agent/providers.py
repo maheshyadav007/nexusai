@@ -161,12 +161,27 @@ class ModelRequest:
     effort: str | None = None
     # Which chat and agent this is, so a CLI keeps one session for it (cli_runs). None is a one-off.
     thread: str | None = None
-    # The one tool it has to call. A server that can't be told still has only that tool.
+    # The tool it has to call (ANY_TOOL, or a few names joined with commas). The tool list stays
+    # whole, so the start of the request stays the same and the server can reuse it.
     must: str | None = None
     # The same instructions in two parts, for a server that keeps the start of a prompt it has read:
     # what stays from run to run, and what's new in this one (the time, the day, the task).
     lasting: str = ""
     fresh: str = ""
+
+    def named(self) -> list[str]:
+        """The tools it has to pick from, when it's told which."""
+        return [] if self.must in (None, ANY_TOOL) else str(self.must).split(",")
+
+    def narrowed(self) -> ModelRequest:
+        """For a server that can't be told which tool to use: it's only given what fits."""
+        names = set(self.named())
+        kept = [tool for tool in self.tools if tool.name in names]
+        return replace(self, must=None, tools=kept or self.tools)
+
+    def parts(self) -> tuple[str, str]:
+        """The instructions as what stays and what's new, which every server gets in that order."""
+        return (self.lasting, self.fresh) if self.fresh else (self.instructions, "")
 
 
 @dataclass
@@ -241,6 +256,16 @@ def _responses_input(messages: list[Message]) -> list[dict[str, Any]]:
     return items
 
 
+def _tool_choice(request: ModelRequest) -> Any:
+    names = request.named()
+    if not names:
+        return ANY_TOOL
+    if len(names) == 1:
+        return {"type": "function", "name": names[0]}
+    allowed = [{"type": "function", "name": name} for name in names]
+    return {"type": "allowed_tools", "mode": "required", "tools": allowed}
+
+
 class ChatGptProvider:
     """A ChatGPT subscription, through the Codex backend."""
 
@@ -300,14 +325,15 @@ class ChatGptProvider:
             items.insert(asked, {"role": "developer", "content": [fresh]})
         body: dict[str, Any] = {
             "model": request.model,
-            "instructions": request.lasting if request.fresh else request.instructions,
+            "instructions": request.parts()[0],
             "input": items,
             "store": False,
             "stream": True,
         }
         if request.thread:
-            # Sends a chat's calls to the same place, so the start it has read is reused. 64 at most.
-            body["prompt_cache_key"] = request.thread[-64:]
+            # Sends a chat's calls to the same place, so the start it has read is reused. The same
+            # id goes in the headers (chatgpt.py), which is what ChatGPT routes by.
+            body["prompt_cache_key"] = str(uuid.uuid5(uuid.NAMESPACE_OID, request.thread))
         body["reasoning"] = {"effort": request.effort or DEFAULT_EFFORT}
         if request.tools:
             body["tools"] = [
@@ -320,9 +346,7 @@ class ChatGptProvider:
                 for t in request.tools
             ]
         if request.must:
-            body["tool_choice"] = (
-                ANY_TOOL if request.must == ANY_TOOL else {"type": "function", "name": request.must}
-            )
+            body["tool_choice"] = _tool_choice(request)
 
         started = False
         try:
@@ -354,8 +378,7 @@ class ChatGptProvider:
             if FLAGGED.search(str(error)):
                 raise ModelFlagged(str(error)) from error
             if request.must and not started:
-                # A model that can't be told which tool to use is only given what fits.
-                yield from self.stream(replace(request, must=None))
+                yield from self.stream(request.narrowed())
                 return
             raise ModelUnavailable(str(error)) from error
 
@@ -536,13 +559,15 @@ def _retry_after(response: httpx.Response) -> float | None:
 
 
 def _chat_messages(request: ModelRequest, native_tools: bool) -> list[dict[str, Any]]:
-    instructions = request.instructions
+    instructions, fresh = request.parts()
     if request.tools and not native_tools:
         described = [
             {"name": t.name, "description": t.description, "parameters": t.parameters}
             for t in request.tools
         ]
         instructions += "\n\n" + JSON_TOOL_NOTE + json.dumps(described)
+    if fresh:
+        instructions += "\n\n" + fresh.lstrip()
     output: list[dict[str, Any]] = [{"role": "system", "content": instructions}]
     for message in request.messages:
         if message.role == "tool":
@@ -579,6 +604,8 @@ _THINKING_OPENED_BY_SERVER: set[tuple[str, str]] = set()
 # Servers that refused reasoning_effort (HTTP 400), by server and model: sent without it from then
 # on, so an agent file's effort never stops an agent on a company server (prompt audit, TODO 49).
 _NO_EFFORT: set[tuple[str, str]] = set()
+# Servers that refused a cache mark, the same way.
+_NO_MARKS: set[tuple[str, str]] = set()
 
 
 class OpenAiCompatibleProvider:
@@ -599,6 +626,9 @@ class OpenAiCompatibleProvider:
         return sorted(str(item["id"]) for item in response.json().get("data", []))
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
+        # A server here may ignore a named tool, so a forced call offers only what fits. That one
+        # call is read afresh; the rest of the chat still starts the same.
+        request = request.narrowed()
         body: dict[str, Any] = {
             "model": request.model,
             "messages": _chat_messages(request, self.supports_tools),
@@ -607,6 +637,18 @@ class OpenAiCompatibleProvider:
         }
         # Only when asked: servers that don't know it may refuse the whole request.
         server = (self.base_url, request.model)
+        # Claude behind such a server caches only what's marked; others cache by themselves.
+        marked = "claude" in request.model.lower() and server not in _NO_MARKS
+        if marked:
+            stable = body["messages"][0]["content"]
+            fresh = request.fresh and stable.endswith(request.fresh)
+            if fresh:
+                stable = stable[: -len(request.fresh)].rstrip()
+            mark = {"type": "ephemeral"}
+            blocks = [{"type": "text", "text": stable, "cache_control": mark}]
+            if fresh:
+                blocks.append({"type": "text", "text": request.fresh})
+            body["messages"][0]["content"] = blocks
         effort = bool(request.effort) and server not in _NO_EFFORT
         if effort:
             body["reasoning_effort"] = request.effort
@@ -649,6 +691,10 @@ class OpenAiCompatibleProvider:
                     if response.status_code == 400 and effort:
                         # Nothing was streamed yet, so the same request goes again without it.
                         _NO_EFFORT.add(server)
+                        yield from self.stream(request)
+                        return
+                    if response.status_code == 400 and marked:
+                        _NO_MARKS.add(server)
                         yield from self.stream(request)
                         return
                     failed = ModelServerError if response.status_code >= 500 else ModelUnavailable

@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 
 from nexusai.kernel.config import Config
@@ -15,7 +16,7 @@ from nexusai.kernel.database import Database
 from nexusai.kernel.event_bus import EventBus
 from nexusai.kernel.home import create_home
 from nexusai.kernel.module import Context
-from nexusai.modules.agent import context, gateway, guard, providers
+from nexusai.modules.agent import context, gateway, gemini_api, guard, providers
 from nexusai.modules.agent.gateway import DailyCapReached, Layer, call_model
 from nexusai.modules.agent.guard import (
     DAMAGED_KEY,
@@ -964,3 +965,61 @@ def test_chatgpt_calls_of_one_chat_share_a_cache_key(
         )
     assert keys[0] == keys[1] and len(set(keys)) == 3
     assert all(len(key) <= 64 for key in keys)
+
+
+def test_every_server_gets_the_same_start_call_after_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server charges less for a start it has read: the instructions that stay and the whole tool
+    list come first, byte for byte, whatever changes at the end (the time, a tool it has to call)."""
+    tools = [ToolSpec(name, "Does it.", {"type": "object"}) for name in ("a", "b", "c")]
+
+    def request(now: str, said: str, must: str | None = None) -> ModelRequest:
+        messages = [Message("user", said)]
+        return ModelRequest(
+            "claude-x", f"Rules\n\n# Now\n{now}", messages, tools, thread="s/posty", must=must,
+            lasting="Rules", fresh=f"# Now\n{now}",
+        )  # fmt: skip
+
+    first, second = request("09:00", "hi"), request("09:05", "and then?")
+    forced = request("09:06", "do it", must="a,b")
+
+    def written(call: ModelRequest) -> str:
+        return str(providers._chat_messages(call, native_tools=False)[0]["content"])
+
+    stable = written(first).split("\n\n# Now")[0]
+    assert "Rules" in stable and written(second).startswith(stable + "\n\n# Now\n09:05")
+
+    one, two, three = (gemini_api._body(call, "p")["request"] for call in (first, second, forced))
+    assert one["tools"] == two["tools"] and one["session_id"] == two["session_id"]
+    assert one["systemInstruction"]["parts"][0]["text"].startswith("Rules\n\n")
+    assert three["toolConfig"]["functionCallingConfig"] == {"mode": "ANY"}
+    assert [tool["name"] for tool in three["tools"][0]["functionDeclarations"]] == ["a", "b"]
+
+    sent: list[dict[str, Any]] = []
+
+    def events(_: Any, body: dict[str, Any]) -> Any:
+        sent.append(body)
+        yield {"type": "response.output_text.delta", "delta": "Hi"}
+
+    monkeypatch.setattr(providers.models, "chatgpt_events", events)
+    for call in (first, forced):
+        list(providers.ChatGptProvider(None).stream(call))  # type: ignore[arg-type]
+    for key in ("instructions", "tools", "prompt_cache_key"):
+        assert sent[0][key] == sent[1][key]
+    assert sent[1]["tool_choice"]["type"] == "allowed_tools"
+
+    posted: list[dict[str, Any]] = []
+
+    def answer(incoming: httpx.Request) -> httpx.Response:
+        posted.append(json.loads(incoming.content))
+        return httpx.Response(200, text="data: [DONE]\n")
+
+    server = providers.OpenAiCompatibleProvider("http://server/v1", "k", True, 5)
+    server.http = httpx.Client(transport=httpx.MockTransport(answer))
+    for call in (first, second, forced):
+        list(server.stream(call))
+    system = [body["messages"][0]["content"] for body in posted]
+    assert system[0][0] == system[1][0] and system[0][0]["cache_control"] == {"type": "ephemeral"}
+    assert system[1][1] == {"type": "text", "text": "# Now\n09:05"}
+    assert posted[0]["tools"] == posted[1]["tools"]
+    # A server that may ignore a named tool is only given what it has to pick from.
+    assert [tool["function"]["name"] for tool in posted[2]["tools"]] == ["a", "b"]
