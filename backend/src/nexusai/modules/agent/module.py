@@ -343,6 +343,7 @@ from nexusai.modules.mail import accounts, pst_search, pst_upload
 from nexusai.modules.mail import export as mail_export
 from nexusai.modules.mail import module as mail
 from nexusai.modules.mail.source import thread_source
+from nexusai.modules.models.module import makes_pictures
 from nexusai.modules.planner import outgoing
 from nexusai.modules.planner import work as planner_work
 from nexusai.modules.semantic import module as semantic
@@ -3251,6 +3252,7 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
                 own_default=entry.default is not None,
             )
             for entry in policy.TOOL_ENTRIES
+            if entry.name != "make_picture" or makes_pictures(ctx)
         ],
         sections=[ToolSection(name=name, note=note) for name, note in policy.SECTIONS],
     )

@@ -181,6 +181,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - PC-45 ☑️ What comes back from a session: its title and time above it, each on its own; a question is the question card; the same after a reload
 - PC-46 ☑️ "Priya replied" in a task's chat; steps count the same everywhere
 - PC-47 ☑️ Three shapes in a chat: yours right, triggers left with an icon inside, messages between sessions with an arc and name at the corner
+- PC-48 🟡 Make a picture in the chat
 
 ## 11. Posty on mail
 - PM-1 ☑️ Importance, status, reason per email

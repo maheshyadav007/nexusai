@@ -266,3 +266,12 @@ def test_a_model_that_cant_see_gets_no_screenshot(
 ) -> None:
     (shot,) = look(client, script, {})
     assert not shot.pictures and pictures.CANT_SEE_SCREEN in shot.text
+
+
+def test_making_pictures_is_offered_only_with_the_chatgpt_sign_in(client: TestClient) -> None:
+    """Without it the tool isn't in the list, so nothing changes for those people."""
+
+    def listed() -> set[str]:
+        return {t["name"] for t in client.post("/api/queries/tools.catalog").json()["tools"]}
+
+    assert "make_picture" not in listed()
