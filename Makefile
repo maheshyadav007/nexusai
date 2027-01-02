@@ -49,6 +49,8 @@ eval-skills:
 # make test-reset wipes it, so the next make test-start begins at setup again.
 TEST_DIR := $(CURDIR)/.test-instance
 TEST_DATA := NEXUSAI_APP_DATA=$(TEST_DIR)/app-data
+# The backend and the frontend both check the address, so both get both names.
+TEST_ORIGINS := NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001
 
 # make test-start COMPANY=1 also runs a made-up company's mail server (POP3 and SMTP, on this
 # computer only) holding the Korvia mockup mailbox, and makes it the test instance's company
@@ -63,13 +65,13 @@ test-start:
 	$(MAKE) -j3 test-backend test-serve $(if $(COMPANY),test-company)
 
 test-backend:
-	cd backend && $(TEST_DATA) $(if $(COMPANY),$(COMPANY_MAIL)) NEXUSAI_HOME=$(TEST_DIR)/home NEXUSAI_SECRETS_TEST_FILE=$(TEST_DIR)/secrets.json NEXUSAI_PORT=4101 uv run nexusai-backend
+	cd backend && $(TEST_DATA) $(if $(COMPANY),$(COMPANY_MAIL)) NEXUSAI_HOME=$(TEST_DIR)/home NEXUSAI_SECRETS_TEST_FILE=$(TEST_DIR)/secrets.json NEXUSAI_PORT=4101 $(TEST_ORIGINS) uv run nexusai-backend
 
 test-company:
 	cd backend && uv run python tests/company_server.py
 
 test-serve:
-	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 NEXUSAI_ALLOWED_ORIGINS=http://127.0.0.1:4001,http://localhost:4001 NEXUSAI_NEXT_DIR=.next-test npx next start -H 127.0.0.1 -p 4001
+	cd frontend && $(TEST_DATA) NEXUSAI_DESKTOP_BACKEND_URL=http://127.0.0.1:4101 $(TEST_ORIGINS) NEXUSAI_NEXT_DIR=.next-test npx next start -H 127.0.0.1 -p 4001
 
 # Made-up messenger worlds for trying Posty on the running test instance: personal, developer or
 # manager. Loading one forgets the one before. The answer sheet is written to output/message-worlds/.

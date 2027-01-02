@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2027-01-02
 
+**Fixed**
+- The test app (4001) no longer stays blank when you open it as `localhost`.
+
 **Changed**
 - Approvals are now **Ask** or **Auto**, in one place in Settings. New installs start on Ask. If you already use the app, what you had stays.
 - Every approval card has one button that says **Allow once** or **Always allow**. Always allow now holds, also after a restart, and in Messenger it means that chat only. "Ask before sending again" in the chat's menu takes it back.
