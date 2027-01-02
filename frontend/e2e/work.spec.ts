@@ -400,39 +400,36 @@ test("agent screens open cleanly and what you add to memory is kept", async ({ p
 
 test("the new settings sections save, and the guard masks a sample", async ({ page }) => {
   await page.goto("/settings?section=permissions");
-  // One app-wide choice, Ask or Auto; the tools are the person's to set under either.
-  const approvals = page.getByRole("radiogroup", { name: "Approvals" });
-  await expect(page.getByRole("radiogroup", { name: "Sending", exact: true }).getByRole("radio").first()).toBeEnabled();
-  // One setting per section; a section opens to set its tools one by one.
-  await expect(page.getByTestId("permission-section")).toHaveCount(9);
+  // One switch for everything; the tools are the person's to set under either.
+  const everything = page.getByRole("switch", { name: "Do everything without asking" });
+  await expect(everything).toBeVisible();
+  // One row per kind of thing; a row opens to set its tools one by one. No messenger here, so no row for messages.
+  await expect(page.getByTestId("permission-section")).toHaveCount(6);
+  const level = (tool: string) => page.getByRole("radiogroup", { name: tool, exact: true });
   await page.getByRole("button", { name: "Set Your computer tool by tool" }).click();
-  await page.getByRole("button", { name: "Set Sending tool by tool" }).click();
-  await page.getByRole("combobox", { name: "Run commands" }).click();
-  await page.getByRole("option", { name: "Off" }).click();
+  await level("Run commands").getByRole("radio", { name: "Off" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Set Your computer tool by tool" }).click();
-  await page.getByRole("button", { name: "Set Sending tool by tool" }).click();
-  await expect(page.getByRole("combobox", { name: "Run commands" })).toHaveText(/Off/);
-  await page.getByRole("combobox", { name: "Run commands" }).click();
-  await page.getByRole("option", { name: "Ask", exact: true }).click();
-  // Sending asks until the person approves it here, and all three are theirs to pick (2026-12-07).
-  await expect(page.getByRole("combobox", { name: "Send mail" })).toHaveText(/Ask/);
-  await page.getByRole("combobox", { name: "Send mail" }).click();
-  await expect(page.getByRole("option")).toHaveText(["Off", "Ask", "Auto"]);
-  await page.keyboard.press("Escape");
-  // A section's setting sets its tools, leaving trash asking.
-  const mail = page.getByTestId("permission-section").filter({ hasText: "File, mark and draft" });
-  await mail.getByRole("radio", { name: "Auto" }).click();
+  await expect(level("Run commands").getByRole("radio", { name: "Off" })).toBeChecked();
+  await level("Run commands").getByRole("radio", { name: "Auto" }).click();
+  // Sending asks until the person approves it here.
+  await page.getByRole("button", { name: "Set Sending mail tool by tool" }).click();
+  await expect(level("Send mail").getByRole("radio", { name: "Ask" })).toBeChecked();
+  await expect(level("Send mail").getByRole("radio")).toHaveCount(3);
+  // A row's switch sets all its tools.
+  await level("Deleting").getByRole("radio", { name: "Ask" }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Set Mail tool by tool" }).click();
-  await expect(page.getByRole("combobox", { name: "Delete mail" })).toHaveText(/Ask/);
-  await expect(page.getByRole("combobox", { name: "Write drafts" })).toHaveText(/Auto/);
+  await page.getByRole("button", { name: "Set Deleting tool by tool" }).click();
+  await expect(level("Delete mail").getByRole("radio", { name: "Ask" })).toBeChecked();
+  await level("Deleting").getByRole("radio", { name: "Auto" }).click();
   await noViolations(page);
-  await approvals.getByRole("radio", { name: /^Auto/ }).click();
-  await expect(approvals.getByRole("radio", { name: /^Auto/ })).toBeChecked();
-  await approvals.getByRole("radio", { name: /^Ask/ }).click();
+  await everything.click();
+  await expect(everything).toBeChecked();
+  await everything.click();
+  await expect(everything).not.toBeChecked();
 
   await page.goto("/settings?section=guard");
+  await page.getByRole("button", { name: "Patterns and a test box" }).click();
   await page.getByRole("button", { name: "Test rules" }).click();
   await expect(page.getByTestId("guard-result")).toContainText("<EMAIL_1>");
   await expect(page.getByTestId("guard-result")).not.toContainText("kim.j@samsung.com");

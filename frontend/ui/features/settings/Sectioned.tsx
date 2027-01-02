@@ -51,9 +51,9 @@ export function SectionedBody({ sections, base, label, moved = {}, overPage = fa
   const owner = shown.find((section) => section.id === requested || section.parts.some(means));
   const current = owner ?? (shown[0] as Section);
   const linked = owner && owner.id !== requested ? (owner.parts.find(means)?.id ?? null) : null;
-  // Under tabs the link picks the tab; there's nothing to scroll to.
-  const part = current.tabs ? null : linked;
   const tab = current.tabs?.find((item) => linked && item.parts.includes(linked)) ?? current.tabs?.[0];
+  // Under tabs the link picks the tab; only a part below its first one is scrolled to.
+  const part = tab && tab.parts[0] === linked ? null : linked;
   const away = requested ? moved[requested] : undefined;
   useEffect(() => {
     if (away) router.replace(away);

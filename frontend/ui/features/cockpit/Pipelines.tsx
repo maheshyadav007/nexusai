@@ -17,7 +17,7 @@ export const PIPELINE_TONES = { running: "running", waiting: "done", stopped: "i
 
 const SUGGESTED_MORE = "1000";
 
-function GetMore({ row }: { row: Pipeline }) {
+export function GetMore({ row }: { row: Pipeline }) {
   const more = usePipelineMore();
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(SUGGESTED_MORE);

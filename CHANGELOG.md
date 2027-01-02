@@ -4,6 +4,13 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2027-01-02
 
+**Changed: Settings**
+- Settings is bigger, with icons on the left, and every page is plain rows.
+- Mail has three tabs: Account, Folders and rules, and Sending. "Manage folders" opens Folders and rules.
+- Permissions has one switch, "Do everything without asking" (messages still go by each chat), and one Off, Ask or Auto for each kind of thing Posty does.
+- On a new install everything but sending mail and messages starts on Auto. If you already use the app, what you had stays.
+- The overnight learning switches are on the Night shift routine.
+
 **Fixed**
 - Replying in Loom to Posty's message, or writing @posty in your reply, now wakes Posty.
 - The test app (4001) no longer stays blank when you open it as `localhost`.

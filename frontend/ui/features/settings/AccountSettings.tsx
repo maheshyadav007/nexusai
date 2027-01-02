@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { MailProfile } from "@/ui/client/contracts.generated";
 import { useMailAccounts, useMailPresets, useMailStatus, useProbeServer, useRemoveAccount, useSaveAccount, useSetNeverDelete, useTestAccount } from "@/ui/client/mail";
-import { usePausePipeline, usePipelines, useRunPipeline } from "@/ui/client/work";
+import { usePausePipeline, usePipelines, useRunPipeline, useStopPipeline } from "@/ui/client/work";
+import { GetMore } from "@/ui/features/cockpit/Pipelines";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
 import { Card } from "@/ui/primitives/Card";
@@ -134,6 +135,7 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
   const row = usePipelines().data?.pipelines.find((item) => item.id === MAIL_PIPELINE);
   const pause = usePausePipeline();
   const run = useRunPipeline();
+  const stop = useStopPipeline();
   const neverDelete = useSetNeverDelete();
   const [editing, setEditing] = useState(false);
   const [login, setLogin] = useState("");
@@ -216,6 +218,7 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
               { id: "test", label: t("accounts.test"), onSelect: () => test.mutate({ profile: active.profile, count: false }) },
               ...(row?.available ? [
                 ...(row.state === "stopped" ? [] : [{ id: "sync", label: t("pipelines.run"), onSelect: () => run.mutate(row.id) }]),
+                ...(row.history_open && row.state !== "stopped" ? [{ id: "stop", label: t("pipelines.stop"), onSelect: () => stop.mutate(row.id) }] : []),
                 { id: "pause", label: t(row.state === "stopped" ? "pipelines.resume" : "pipelines.pause"), onSelect: () => pause.mutate({ id: row.id, paused: row.state !== "stopped" }) },
               ] : []),
               { id: "remove", label: t("accounts.remove"), danger: true, divider: true, onSelect: () => remove.mutate(active.name) },
@@ -239,6 +242,11 @@ export function AccountSettings({ brief = false }: { brief?: boolean }) {
             ) : null}
             {test.isError ? <ErrorState title={t("accounts.testFailed")} description={messageOf(test.error)} /> : null}
             <MailDownload />
+            {row?.available && !row.history_open && row.left ? (
+              <SettingRow label={t("accounts.older", { left: row.left.toLocaleString() })}>
+                <GetMore row={row} />
+              </SettingRow>
+            ) : null}
             <SettingRow label={t("accounts.neverDelete")}>
               <Switch label={t("accounts.neverDelete")} hideLabel checked={status.data?.never_delete ?? true} onChange={(value) => neverDelete.mutate(value)} />
             </SettingRow>

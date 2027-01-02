@@ -1,28 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { ApiRequestError } from "@/ui/client/api";
-import { useAddConnector, useApproveConnector, useConnectors, useRefreshConnector, useRemoveConnector, useSetConnectorEnabled, useTestConnector } from "@/ui/client/connectors";
+import { useAddConnector, useApproveConnector, useRefreshConnector, useRemoveConnector, useSetConnectorEnabled, useTestConnector } from "@/ui/client/connectors";
 import type { AddConnector, Connector, ConnectorTool } from "@/ui/client/contracts.generated";
 import { usePermissions, useSavePermissions } from "@/ui/client/sessions";
 import { PstImportCard } from "@/ui/features/mail/PstImportCard";
 import { AccountSettings } from "@/ui/features/settings/AccountSettings";
-import { Icon } from "@/ui/icons";
-import { Rise } from "@/ui/primitives/Motion";
-import { Pressable } from "@/ui/primitives/Pressable";
 import { Button } from "@/ui/primitives/Button";
-import { Card } from "@/ui/primitives/Card";
 import { Dialog } from "@/ui/primitives/Dialog";
-import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
-import { PageHeader } from "@/ui/primitives/PageHeader";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
-import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
 import { t, tn, type StringKey } from "@/ui/strings";
@@ -40,7 +32,7 @@ const STATE_LABEL: Readonly<Record<string, StringKey>> = {
 };
 const INSECURE = "http://";
 
-/** The mail account and old mail together. Setup and the Connectors page both show this. */
+/** The mail account and old mail together. Setup and Settings both show this. */
 export function EmailConnector({ brief = false }: { brief?: boolean }) {
   return (
     <div className="flex flex-col gap-4">
@@ -228,24 +220,6 @@ export function AddServer({ open: given, onOpenChange }: { open?: boolean; onOpe
         </div>
       </form>
     </Dialog>
-  );
-}
-
-/** The MCP servers list, also the Servers tab on Integrations. */
-export function OtherConnectors() {
-  const connectors = useConnectors();
-  const servers = (connectors.data?.connectors ?? []).filter((row) => row.kind === "mcp");
-  return (
-    <Card title={t("connectors.mcp")} description={t("connectors.mcp.description")} aside={<AddServer />}>
-      {connectors.isPending ? <Skeleton className="h-6 w-full" /> : null}
-      {connectors.isError ? <ErrorState title={t("connectors.error")} onRetry={() => void connectors.refetch()} /> : null}
-      {connectors.isSuccess && !servers.length ? <EmptyState icon="connectors" title={t("connectors.mcp.empty")} /> : null}
-      <div className="flex flex-col gap-2">
-        {servers.map((connector) => (
-          <ServerRow key={connector.id} connector={connector} />
-        ))}
-      </div>
-    </Card>
   );
 }
 

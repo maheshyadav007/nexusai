@@ -582,7 +582,7 @@ test("mail has folders, a reading pane, and categories people make", async ({ pa
   await page.goto("/mail/priority");
   await expect(page.getByTestId("thread-row").filter({ hasText: subject })).toBeVisible();
 
-  // Renaming on the Folders page carries the mail with it, and the sidebar follows from the event alone.
+  // Renaming in Settings, under Folders, carries the mail with it, and the sidebar follows from the event alone.
   await page.goto("/mail/folders");
   const category = page.getByTestId("folder-row").filter({ hasText: "Invoices" });
   await expect(category).toBeVisible();

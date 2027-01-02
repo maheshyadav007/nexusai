@@ -78,17 +78,15 @@ test("a mail account can be tested, and a wrong password says so", async ({ page
   await expect(page.getByTestId("mail-state")).toContainText("Up to date", { timeout: 20_000 });
   await expect(page.getByText(USER)).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-  const sync = page.getByTestId("pipeline").filter({ hasText: "Mail sync" });
-  await expect(sync).toContainText("Finished");
   await expect(page.getByRole("switch", { name: "Never delete anything on the server" })).toBeChecked();
 
   // Getting more fetches what the first choice left behind.
-  await sync.getByRole("button", { name: "Get more" }).click();
+  await page.getByRole("button", { name: "Get more" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("1 older emails");
   await noViolations(page);
   await dialog.getByRole("button", { name: "All 1" }).click();
-  await expect(sync.getByRole("button", { name: "Get more" })).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Get more" })).toHaveCount(0, { timeout: 20_000 });
 
   // A password that expired is all there is to type: the account's own details are filled in.
   await page.keyboard.press("Escape");
@@ -123,7 +121,9 @@ test("mail sync shows on the Schedules page and the Cockpit, and can be paused f
 
   await page.goto("/connectors?connector=email");
   await expect(page.getByTestId("mail-state")).toContainText("Paused");
-  await page.getByRole("button", { name: "Resume" }).click();
+  // Pausing and resuming are on the account's right-click menu.
+  await page.getByTestId("mail-account").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Resume" }).click();
   await expect(page.getByTestId("mail-state")).toContainText("Up to date", { timeout: 20_000 });
 
   // What came in while it was stopped is reported once it's going again.
@@ -650,11 +650,13 @@ test("a PST file can be sent up, and picks up again after a dropped connection",
 });
 
 test("the Connectors page lists Email and takes an MCP server by its address", async ({ page }) => {
-  // Connectors are in Settings › Mail now (2026-12 look); the old address still gets there.
+  // The mail account is in Settings › Mail, where the old address still gets there; servers are on Integrations.
   await page.goto("/connectors");
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
-  await page.getByTestId("connection-mcp").click();
-  await page.getByRole("button", { name: "Add a server" }).click();
+  await expect(page.getByTestId("mail-account")).toBeVisible();
+  await page.goto("/addons");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Connector" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Name" }).fill("Nothing there");
   await dialog.getByRole("textbox", { name: "Web address" }).fill("http://127.0.0.1:9/mcp");

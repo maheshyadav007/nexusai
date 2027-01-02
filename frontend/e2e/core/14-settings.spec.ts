@@ -25,7 +25,8 @@ test("ST-2 accounts: mail account and model sign-in, each with status and Test",
   // Knox is left out: messenger rows are set aside for now.
   await page.goto("/connectors?connector=email");
   await expect(page.getByTestId("mail-state")).toContainText(/Up to date|Syncing|Connected/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Test", exact: true }).click();
+  await page.getByTestId("mail-account").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Test", exact: true }).click();
   await expect(page.getByTestId("account-test")).toHaveText("Connection works", { timeout: 30_000 });
   await shot(page, "ST-2");
   await page.goto("/settings?section=models");
@@ -40,22 +41,21 @@ test("ST-2 accounts: mail account and model sign-in, each with status and Test",
 test("ST-3 Posty: model, and what it may do without asking (Allow / Ask / Off)", async ({ page }) => {
   await page.goto("/settings?section=models");
   await expect(page.getByRole("list", { name: "Models" })).toBeVisible();
-  await page.goto("/settings?section=privacy");
-  const approvals = page.getByRole("radiogroup", { name: "Approvals" });
-  for (const group of ["Sending", "Mail", "Documents and memory"]) {
-    const choice = page.getByRole("radiogroup", { name: group });
+  await page.goto("/settings?section=permissions");
+  for (const group of ["Organising", "Deleting", "Your computer"]) {
+    const choice = page.getByRole("radiogroup", { name: group, exact: true });
     for (const option of ["Auto", "Ask", "Off"]) await expect(choice.getByRole("radio", { name: option }), `${group}: ${option}`).toBeVisible();
   }
-  const mail = page.getByRole("radiogroup", { name: "Mail" });
-  const was = (await mail.getByRole("radio", { name: "Auto" }).isChecked()) ? "Auto" : "Ask";
-  await mail.getByRole("radio", { name: "Ask", exact: true }).click();
+  const filing = page.getByRole("radiogroup", { name: "Organising", exact: true });
+  await filing.getByRole("radio", { name: "Ask", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: "Ask", exact: true })).toBeChecked();
+  await expect(filing.getByRole("radio", { name: "Ask", exact: true })).toBeChecked();
   await shot(page, "ST-3");
-  await page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: was }).click();
-  await approvals.getByRole("radio", { name: /^Auto/ }).click();
-  await expect(approvals.getByRole("radio", { name: /^Auto/ })).toBeChecked();
-  await approvals.getByRole("radio", { name: /^Ask/ }).click();
+  await filing.getByRole("radio", { name: "Auto" }).click();
+  const everything = page.getByRole("switch", { name: "Do everything without asking" });
+  await everything.click();
+  await expect(everything).toBeChecked();
+  await everything.click();
 });
 
 test("ST-4 what Posty knows about you: see, edit and remove each item", async ({ page }) => {
@@ -114,7 +114,7 @@ test("ST-7 this computer: where data lives, storage used, recovery key (start wi
   const home = (await post(request, "/api/home/status", {})).path as string;
   await page.goto("/settings?section=computer");
   await expect(page.getByText(home)).toBeVisible();
-  await expect(page.getByText("Used by NexusAI")).toBeVisible();
+  await expect(page.getByText(/ used, .+ free/)).toBeVisible();
   await expect(page.getByText(/\d+(\.\d)? (MB|GB)/).first()).toBeVisible();
   await expect(page.getByRole("region", { name: "Recovery key" })).toBeVisible();
   await shot(page, "ST-7");
