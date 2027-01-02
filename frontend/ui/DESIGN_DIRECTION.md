@@ -126,7 +126,7 @@ Agreed with the person on two pictures. Every card in a chat is `ui/primitives/C
 - **Three types, one look.** Needs an answer (question, permission, message to send, new routine, new task): title, facts, buttons. To read (what was made, found or installed): a link at most. One line (`line`): answered, waiting for its time, done, or running elsewhere.
 - **Buttons** (`ChatCardActions`) stand at the left, the main one first, the quiet one last.
 - **No boxes in the box.** Options are rows, parts are set apart by space.
-- Tables, code and other people's messages in a room take the same tone. Posty's answer in a room has no box, only its name. What was saved or handed over stays a line, errors keep their red tint, and the person's own words their fill.
+- Tables, code and other people's messages in a room take the same tone. Posty's answer in a room has no box, only its name. What was saved or handed over stays a line, errors keep their red tint, and the person's own words their fill. A sent message keeps an empty line under its "via … Posty" line, everywhere (2027-01-02): the line is in the text, so the messenger shows it too.
 
 ## Agents' work in a chat (2026-12-26)
 

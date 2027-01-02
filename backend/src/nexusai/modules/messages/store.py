@@ -1260,8 +1260,9 @@ POSTY_LINES = (
 
 
 def posty_tagged(text: str, agent: str) -> str:
-    """`agent` is the name on Posty's card: the person may have renamed it."""
-    return f"Via {agent} · {secrets.choice(POSTY_LINES)}\n{text}"
+    """`agent` is the name on Posty's card: the person may have renamed it. The empty line sets
+    the answer apart, in Loom and in the messenger alike."""
+    return f"Via {agent} · {secrets.choice(POSTY_LINES)}\n\n{text}"
 
 
 def outbox(db: Database, source: str) -> list[OutgoingMessage]:

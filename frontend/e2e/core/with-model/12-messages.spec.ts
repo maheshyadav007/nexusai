@@ -267,7 +267,7 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   await matrixSay(request, auto.source, ME, hello(auto.id));
   await expect.poll(() => inRoom(request, auto.source), { timeout: 20_000 }).toHaveLength(3);
   const said = (await inRoom(request, auto.source)).at(-1)!;
-  expect(said).toMatch(/^Via Mahesh's Posty · .+\nThe date is Friday\.$/);
+  expect(said).toMatch(/^Via Mahesh's Posty · .+\n\nThe date is Friday\.$/);
 
   // Ask asks first, with exactly what will go out.
   await page.goto("/settings?section=messenger");
