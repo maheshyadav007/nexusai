@@ -437,8 +437,8 @@ TOOL_ENTRIES = (
         "install",
         AGENTS,
         "Install plugins, skills and servers",
-        "Fetch a plugin or skill, or connect an MCP server, from what you gave. Asks first unless"
-        " you shared it yourself.",
+        "Fetch a plugin or skill, or connect an MCP server, from what you gave. A skill or plugin"
+        " you didn't ask for is shown to you before it's added.",
         "data",
         careful=True,
     ),

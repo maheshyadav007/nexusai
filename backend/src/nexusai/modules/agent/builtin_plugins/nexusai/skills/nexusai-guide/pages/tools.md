@@ -19,9 +19,9 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 ## Mail: changing
 
 - `update_mail`: folder, status, flag, read, or archive, for many conversations in one call.
-- `trash_mail`: to Trash, asking first. Nothing is deleted on the server.
+- `trash_mail`: to Trash. Nothing is deleted on the server.
 - `draft_reply`, `draft_forward`, `save_draft`: drafts for the person to check; they never send. `remove_drafts`.
-- `send_mail`: with Sending on Allow, or in Auto, it sends. Otherwise, and in Plan and Confirm, it keeps the mail ready in the chat with a Send button, and nothing pauses. On a task it goes by the task's own Sending.
+- `send_mail`: with Sending mail on Auto, or Do everything without asking on, it sends. Otherwise, and in Plan and Confirm, it keeps the mail ready in the chat with a Send button, and nothing pauses. On a task it goes by the task's own Sending.
 - `create_mail_folders`, `update_mail_folders`, `remove_mail_folders`: folders. `save_rule`, `remove_rules`: rules. `set_sender_reading`: which side of the AI a sender is on.
 - `search_pst_files`, `import_pst`, `list_pst_imports`: PST archives.
 
@@ -40,7 +40,7 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 ## Documents and files
 
 - `search_documents`, `list_documents`, `read_document`, `update_documents` (folder and tags), `remove_documents`.
-- `search_files` (stops after a time or a number of files on a large folder, and says so: search a smaller folder), `list_files`, `read_file`, `write_file`, `edit_file`, `move_file`, `remove_file` (asks first).
+- `search_files` (stops after a time or a number of files on a large folder, and says so: search a smaller folder), `list_files`, `read_file`, `write_file`, `edit_file`, `move_file`, `remove_file` (can't be undone).
 - `run_command`: a shell command in the agent's work folder, stopped after a time limit.
 - **Work folder:** an agent on a task works in that task's shared folder (`scratch/task-<id>`), so the lead and every member open the same files by the same path. Otherwise it's the chat's own scratch folder.
 - **Nothing long is cut.** A tool answer or report longer than 20,000 characters is kept whole in a file in the work folder; the agent sees its start and reads on with `read_file` (by offset) or `grep`.

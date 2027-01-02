@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from nexusai.contracts.agent import Permissions
 from nexusai.modules.agent import app_commands, module, sources, tools
 from nexusai.modules.agent.providers import TextChunk, ToolCall, Usage
 from test_agent_sessions import (  # noqa: F401 - fixtures
@@ -200,6 +201,8 @@ def test_a_file_made_is_linked_in_the_answer_and_opens(
 
 
 def test_a_file_a_command_made_is_linked(client: TestClient, script: Script) -> None:  # noqa: F811
+    body = Permissions(command="ask").model_dump()
+    client.post("/api/commands/permissions.save", json=body)
     session = new_session(client)
     script.replies = [
         [ToolCall("c1", "run_command", {"command": "echo hi > made.txt"}), Usage(5, 1)]

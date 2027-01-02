@@ -131,7 +131,7 @@ def test_a_built_in_skill_name_cant_be_taken(client: TestClient) -> None:
 
 
 def test_the_lead_proposes_from_text_and_asks_before_fetching(
-    client: TestClient, script: TeamScript
+    client: TestClient, script: TeamScript, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import threading
 
@@ -158,6 +158,7 @@ def test_the_lead_proposes_from_text_and_asks_before_fetching(
     wait(lambda: not call(client, "approvals.list")["approvals"], "the first card settled")
     # The first run has to finish before the next message, or it's refused as busy.
     wait(lambda: agent.current().active_turn(session) is None, "the first run to finish")
+    call(client, "permissions.save", {"tools": {"install": "ask"}})
     script.say(
         lead(),
         [ToolCall("f", "install", {"source": "https://example.com/SKILL.md"})],
@@ -167,6 +168,17 @@ def test_the_lead_proposes_from_text_and_asks_before_fetching(
     approval = wait(lambda: call(client, "approvals.list")["approvals"], "approval")[0]
     assert approval["tool"] == "install" and "example.com" in approval["summary"]
     call(client, "approvals.decide", {"id": approval["id"], "choice": "deny"})
+    wait(lambda: agent.current().active_turn(session) is None, "the second run to finish")
+    # On Auto it fetches at once: no card for the fetch.
+    call(client, "permissions.save", {"tools": {}})
+    mock_fetch(monkeypatch, {})
+    script.say(
+        lead(),
+        [ToolCall("g", "install", {"source": "https://example.com/SKILL.md"})],
+        [TextChunk("ok")],
+    )
+    chat(client, session, "Add it again")
+    assert call(client, "approvals.list")["approvals"] == []
 
 
 def test_agents_cant_write_into_skills(client: TestClient, script: TeamScript) -> None:

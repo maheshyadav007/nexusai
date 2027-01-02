@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from nexusai.contracts.agent import Permissions
 from nexusai.modules.agent.providers import TextChunk, ToolCall
 from test_agent_work import Script, app_config, client, fake, script, wait  # noqa: F401
 from test_chat_engine import (
@@ -152,6 +153,8 @@ def test_a_change_shows_before_and_after_and_only_what_changed(
     client: TestClient, script: Script
 ) -> None:
     made = kept(client, script, FRIDAY)
+    body = Permissions(tools={"update_routine": "ask"}).model_dump()
+    client.post("/api/commands/permissions.save", json=body)
     card, told = approved(
         client, script, "update_routine", {"routine_id": made["id"], "time": "18:00"}
     )
