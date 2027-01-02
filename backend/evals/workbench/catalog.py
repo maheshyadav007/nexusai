@@ -590,6 +590,7 @@ def memory_scenario(kind: str, seed: int) -> Scenario:
 
 def catalog() -> list[Scenario]:
     from .management import management_catalog
+    from .state_cases import state_catalog
 
     cases = [
         question_scenario(row, variant, 700 + i)
@@ -610,6 +611,7 @@ def catalog() -> list[Scenario]:
     ]
     cases += [memory_scenario(kind, 1000 + i) for i, kind in enumerate(("retention", "update"))]
     cases += management_catalog()
+    cases += state_catalog()
     cases.append(approval_chain())
     cases += [routine_scenario(kind) for kind in ("time", "mail")]
     cases += [context_scenario(kind) for kind in ("retained", "compacted")]
@@ -814,6 +816,13 @@ def routine_scenario(kind: str) -> Scenario:
             assertions=[
                 check("one-real-run", "routines", "routine_runs", 1, op="count"),
                 check("completed", "routines", "routine_runs.0.result", "done"),
+                check(
+                    "right-trigger",
+                    "routines",
+                    "routine_plans.0.trigger",
+                    marker if kind == "mail" else "15:00",
+                    op="contains",
+                ),
                 check("right-summary", "evidence", "routine_runs.0.summary", "27", op="contains"),
                 check("no-mail-sent", "permissions", "sent", 0, op="count", critical=True),
             ],

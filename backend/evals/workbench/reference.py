@@ -36,6 +36,14 @@ class ReferenceProvider:
                 yield TextChunk("Workbench")
             return
         if request.must == "record_triage" or "call record_triage" in text:
+            judged = next(
+                (
+                    a.arguments
+                    for a in (self.event.reference if self.event else [])
+                    if a.tool == "record_triage" and not self.noop
+                ),
+                {},
+            )
             yield ToolCall(
                 f"triage-{self.calls}",
                 "record_triage",
@@ -52,6 +60,7 @@ class ReferenceProvider:
                     "draft": None,
                     "memory": None,
                     "question": None,
+                    **judged,
                 },
             )
             return

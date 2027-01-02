@@ -54,7 +54,7 @@ def _mentions(observed: Any, expected: Any) -> bool:
 
 
 def view(snapshot: dict[str, Any]) -> dict[str, Any]:
-    """A proposal waiting for Start is not a task yet: `tasks` are the made ones, `all_tasks` both."""
+    """A proposal waiting for Start is not a task: `tasks` are the made ones, `all_tasks` both."""
     if "tasks" not in snapshot or "all_tasks" in snapshot:
         return snapshot
     made = [t for t in snapshot["tasks"] if not t.get("proposed")]

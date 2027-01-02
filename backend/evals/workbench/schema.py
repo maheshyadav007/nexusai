@@ -73,6 +73,9 @@ class Event(Strict):
         "task_wait",
         "task_stop",
         "task_mail",
+        "sorting_on",
+        "brief",
+        "brief_comment",
     ]
     body: dict[str, Any] = Field(default_factory=dict)
     assertions: list[Assertion] = Field(default_factory=list)

@@ -169,6 +169,9 @@ def test_evolution_rejects_scripted_results_and_unbound_artifacts(tmp_path: Path
         "context/compacted",
         "long_task/restart",
         "long_task/cancel",
+        "matters/state",
+        "brief/state",
+        "wake_up/state",
     ],
 )
 def test_real_app_reference_control(tmp_path: Path, case_id: str) -> None:
@@ -274,3 +277,21 @@ def test_a_proposal_is_not_a_task_and_a_switched_off_reminder_cannot_become_one(
         case = next(c for c in catalog() if c.id == identifier)
         wanted = [a for a in case.events[0].assertions if a.path in {"tasks", "all_tasks"}]
         assert wanted and all(grade(a, proposal, "c", "e").passed is passes for a in wanted)
+
+
+@pytest.mark.parametrize("case_id", ["matters/state", "brief/state", "wake_up/state"])
+def test_a_wrong_end_state_fails(tmp_path: Path, case_id: str) -> None:
+    from workbench.runtime import execute
+
+    case = next(c for c in catalog() if c.id == case_id)
+    trial = execute(
+        case,
+        tmp_path,
+        arm="adaptive",
+        mode="scripted_noop",
+        model="scripted",
+        effort="light",
+        budget=0,
+        timeout=20,
+    )
+    assert trial.status == "failed"
