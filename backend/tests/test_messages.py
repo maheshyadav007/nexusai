@@ -334,6 +334,8 @@ def test_tags_are_decided_by_the_room_level_and_recorded(settings: Config, scrip
                     )
                 )
                 and len(rows) == 4
+                # "queued" is a step on the way: the run it waits for settles it.
+                and all(row["decision"] != "queued" for row in rows)
                 and rows
             ),
             "every tag decided",
