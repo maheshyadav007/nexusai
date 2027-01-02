@@ -112,7 +112,9 @@ def active_mode_id(permissions: Permissions) -> str:
 
 def mode_for_context(db: Database, context: dict[str, Any]) -> PermissionMode:
     if snapshot := context.get("permission_preset"):
-        return PermissionMode.model_validate(snapshot)
+        # A run saved before the update carries a name and description too.
+        known = {k: v for k, v in snapshot.items() if k in PermissionMode.model_fields}
+        return PermissionMode.model_validate(known)
     # Read old room turns without inventing a second definition or changing their behavior.
     mode_id = context.get("permission_mode") or context.get("room_mode")
     return permission_mode(mode_id or active_mode_id(load_permissions(db)))

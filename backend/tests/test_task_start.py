@@ -182,7 +182,7 @@ def test_what_goes_to_others_waits_for_start_and_then_for_its_time(
 def test_a_time_nobody_gave_or_a_careful_mode_still_waits_for_start(
     client: TestClient, script: Posty, chosen: str, text: str
 ) -> None:
-    do(client, "permissions.save", mode=chosen)
+    do(client, "permissions.save", yolo=chosen == "auto")
     found = set_up(client, script, spend(start_at=later(), start_words="tonight"), text)
     assert not found["started"] and not wakeups(found["id"])
 
@@ -261,7 +261,7 @@ def test_what_goes_to_others_or_waits_for_something_still_needs_start_there(
 ) -> None:
     connect(client, fake)
     know(client, fake, RAVI)
-    do(client, "permissions.save", mode=chosen)
+    do(client, "permissions.save", yolo=chosen == "auto")
     found = set_up(client, script, spend(**given))
     assert not found["started"] and not wakeups(found["id"])
 

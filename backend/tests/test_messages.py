@@ -697,40 +697,6 @@ def test_typing_in_a_rooms_chat_makes_it_untrusted_before_the_run(
         assert seen == [1]
 
 
-def test_posty_doesnt_send_into_a_room_set_to_be_answered_here(
-    settings: Config, script: Script
-) -> None:
-    told: list[str] = []
-
-    def reply(request: ModelRequest) -> list[Any]:
-        if request.messages[-1].role == "tool":
-            told.append(request.messages[-1].text)
-            return [TextChunk("Here it is.")]
-        room = int(
-            re.search(r"Message room (\d+)", "\n".join(m.text for m in request.messages)).group(1)
-        )  # type: ignore[union-attr]
-        return [ToolCall("s", "messages_reply", {"room": room, "text": "hi"})]
-
-    script.reply = reply
-    with app(settings) as client:
-        install(client)
-        post(
-            client,
-            "messages.ingest",
-            fake.batch(TELEGRAM, [fake.room("dm-bot", "Posty", "bot")], []),
-        )
-        room = rooms(client)["dm-bot"]["id"]
-        post(client, "messages.room.set", {"id": room, "reply_where": "nexusai"})
-        post(
-            client,
-            "messages.ingest",
-            fake.batch(TELEGRAM, [], [fake.message("b1", "dm-bot", fake.ME, "say hi", 0)]),
-        )
-        wait(lambda: told, "the refusal")
-        assert "to be answered here" in told[0]
-        assert not post(client, "approvals.list")["approvals"]
-
-
 def test_a_plugin_cant_take_another_sources_id_and_its_source_follows_its_switch(
     settings: Config, script: Script, tmp_path: Path
 ) -> None:

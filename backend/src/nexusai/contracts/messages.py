@@ -294,9 +294,6 @@ class RoomRow(BaseModel):
     # What starts Posty here: the room's own choice, else its messenger's defaults.
     posty: RoomPostyRules
     posty_custom: bool = False
-    reply_where: ReplyWhere
-    # The room set where answers go itself, instead of following its messenger.
-    reply_custom: bool = False
     can_send: bool
     # The person can edit and delete what they wrote here (Matrix).
     can_change: bool = False
@@ -381,9 +378,8 @@ class SetRoom(BaseModel):
     id: int
     pinned: bool | None = None
     posty: RoomPostyRules | None = None
-    reply_where: ReplyWhere | None = None
     # Back to following the messenger's defaults.
-    reset: list[Literal["posty", "reply_where"]] = Field(default_factory=list)
+    reset: list[Literal["posty"]] = Field(default_factory=list)
 
 
 class SendToRoom(BaseModel):
@@ -559,7 +555,6 @@ class Messenger(BaseModel):
     state: str
     error: str | None = None
     rooms: int
-    send: bool
     posty_tag: bool
     # Words at the start of the person's own message that call their Posty.
     posty_words: list[str]
@@ -582,7 +577,6 @@ class SetMessenger(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: str
-    send: bool | None = None
     posty_tag: bool | None = None
     posty_words: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
         default=None, max_length=10

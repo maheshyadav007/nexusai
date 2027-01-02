@@ -201,7 +201,7 @@ Every must-have feature in a few words each. Full wording for test cases: `CORE_
 - MG-7 ❌ Mentions (you, team, @all) marked, counted
 - MG-8 ☑️ Opening marks read
 - MG-9 🟡 Each chat: Off, Ask or Auto
-- MG-10 ☑️ Posty's answers stay in NexusAI while sending is off
+- MG-10 🟡 Typed questions stay private
 - MG-12 ☑️ New messages within 5 s
 - MG-13 🟡 Messenger defaults; Ask shows a card
 - MG-14 ☑️ Unconfirmed sends fail after 5 min

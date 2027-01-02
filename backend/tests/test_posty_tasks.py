@@ -60,7 +60,7 @@ def budget(client: TestClient, script: Posty, fake: FakeMail) -> dict[str, Any]:
 
 
 def mode(client: TestClient, chosen: str) -> None:
-    do(client, "permissions.save", mode=chosen)
+    do(client, "permissions.save", yolo=chosen == "auto")
 
 
 def states(client: TestClient, identifier: int) -> list[str]:

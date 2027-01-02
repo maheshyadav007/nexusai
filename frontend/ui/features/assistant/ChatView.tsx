@@ -867,7 +867,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             // Where the chat is all there is (quick ask), the cursor is in its box at once.
             autoFocus={autoFocus}
             {...(!managed ? { onAction: screenAction } : {})}
-            trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
+            trailing={!managed && !roomActions.strip ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
           />
 
           {footer}

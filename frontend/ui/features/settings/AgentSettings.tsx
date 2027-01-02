@@ -24,17 +24,17 @@ import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
-import { ChoiceCards } from "@/ui/primitives/TileGroup";
 import { TimeField } from "@/ui/shell/WhenFields";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 type Level = NonNullable<Permissions["command"]>;
 type CheckLevel = NonNullable<SendCheckSettings["newer_reply"]>;
 
+// Off, Ask, Auto: the one order, here and in Messenger.
 const LEVEL_OPTIONS = [
-  { value: "allow", label: t("permissions.allow") },
-  { value: "ask", label: t("permissions.ask") },
   { value: "off", label: t("permissions.off") },
+  { value: "ask", label: t("permissions.ask") },
+  { value: "allow", label: t("permissions.allow") },
 ];
 
 /** The one app-wide choice: tools that change things ask first, or just run. */
@@ -45,15 +45,19 @@ export function AgentPresets() {
   if (permissions.isError) return <ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} />;
   return (
     <fieldset disabled={save.isPending}>
-      <ChoiceCards
-        label={t("permissions.modes")}
-        value={permissions.data.yolo ? "auto" : "ask"}
-        onChange={(id) => save.mutate({ ...permissions.data, yolo: id === "auto" })}
-        choices={[
-          { value: "ask", label: t("permissions.ask"), description: t("permissions.ask.note") },
-          { value: "auto", label: t("permissions.allow"), description: t("permissions.allow.note") },
-        ]}
-      />
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 text-md text-ink-secondary">{t(permissions.data.yolo ? "permissions.allow.note" : "permissions.ask.note")}</p>
+        <Segmented
+          label={t("permissions.modes")}
+          hideLabel
+          value={permissions.data.yolo ? "auto" : "ask"}
+          onChange={(id) => save.mutate({ ...permissions.data, yolo: id === "auto" })}
+          options={[
+            { value: "ask", label: t("permissions.ask") },
+            { value: "auto", label: t("permissions.allow") },
+          ]}
+        />
+      </div>
       {save.isError ? <ErrorState title={t("permissions.error")} /> : null}
     </fieldset>
   );

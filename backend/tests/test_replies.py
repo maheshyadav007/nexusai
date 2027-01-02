@@ -285,6 +285,47 @@ def test_old_room_settings_become_off_ask_auto(settings: Config, script: Script)
         }  # fmt: skip
 
 
+def test_where_sending_was_off_auto_becomes_ask(settings: Config, script: Script) -> None:
+    with app(settings) as client:
+        install(client)
+        team = chat(client, "team", tagged="auto", posty="auto")
+        plain = chat(client, "plain")
+        db_ = db()
+        with db_.transaction() as tx:
+            tx.execute(
+                "UPDATE chat_sources SET manifest = json_set(manifest, '$.reply_where', 'nexusai')"
+            )
+            for statement in store._SWITCH_GONE.split(";"):
+                if statement.strip():
+                    tx.execute(statement)
+        rows = {r["id"]: r for r in post(client, "messages.rooms")["rooms"]}
+        assert rows[team]["posty"] == {"messaged": "off", "tagged": "ask", "posty": "ask"}
+        # A chat with no choice of its own follows the defaults, which ask now too.
+        assert rows[plain]["posty"]["posty"] == "ask" and not rows[plain]["posty_custom"]
+
+
+@pytest.mark.parametrize(("level", "sent"), [("ask", 0), ("auto", 1)])
+@pytest.mark.parametrize("where", ["the chat's box", "another chat"])
+def test_a_typed_ask_sends_unasked_only_into_a_chat_on_auto(
+    settings: Config, script: Script, where: str, level: str, sent: int
+) -> None:
+    with app(settings) as client:
+        install(client)
+        post(client, "permissions.save", Permissions(yolo=True).model_dump())
+        room = chat(client, "team", posty=level)
+        script.reply = send_into(room)
+        session = (
+            post(client, "messages.roomSession", {"id": room})["session"]
+            if where == "the chat's box"
+            else "main-chat"
+        )
+        with client.stream(
+            "POST", "/api/sessions/chat", json={"id": session, "text": "tell them I'm late"}
+        ) as response:
+            list(response.iter_lines())
+        assert len(db().fetch_all("SELECT 1 FROM chat_outbox")) == sent
+
+
 def test_a_receive_only_chat_offers_nothing_to_send(settings: Config, script: Script) -> None:
     me = [{"source_person_id": fake.ME["source_person_id"]}]
     with app(settings) as client:

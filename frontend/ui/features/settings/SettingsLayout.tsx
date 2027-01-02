@@ -54,7 +54,7 @@ const SECTIONS: readonly Section[] = [
   {
     id: "messenger",
     label: "settings.nav.messenger",
-    parts: [{ id: "messenger", title: "messenger.title", find: ["rooms.posty.messaged", "rooms.posty.tagged", "messenger.send", "messenger.ownRooms"], content: () => <MessengerSettings /> }],
+    parts: [{ id: "messenger", title: "messenger.title", find: ["rooms.posty.messaged", "rooms.posty.tagged", "messenger.ownRooms"], content: () => <MessengerSettings /> }],
   },
   {
     id: "privacy",

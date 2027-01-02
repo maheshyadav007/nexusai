@@ -79,9 +79,6 @@ function Sheet({ messenger }: { messenger: Messenger }) {
           <Row label={t("messenger.tag", { agent })}>
             <Switch hideLabel label={t("messenger.tag", { agent })} checked={messenger.posty_tag} disabled={busy} onChange={(posty_tag) => save({ posty_tag })} />
           </Row>
-          <Row label={t("messenger.send", { agent })}>
-            <Switch hideLabel label={t("messenger.send", { agent })} checked={messenger.send} disabled={busy} onChange={(send) => save({ send })} />
-          </Row>
         </Group>
         <Group>
           <OwnRooms messenger={messenger} />
@@ -134,7 +131,7 @@ function OwnRooms({ messenger }: { messenger: Messenger }) {
         {messenger.custom_rooms.map((room) => (
           <li key={room.id} className="flex items-center gap-2 rounded-sm px-2 py-1 text-md">
             <span className="min-w-0 flex-1 truncate">{room.name}</span>
-            <Button size="inline" variant="quiet" disabled={setRoom.isPending} onClick={() => setRoom.mutate({ id: room.id, reset: ["posty", "reply_where"] })}>{t("messenger.useDefaults")}</Button>
+            <Button size="inline" variant="quiet" disabled={setRoom.isPending} onClick={() => setRoom.mutate({ id: room.id, reset: ["posty"] })}>{t("messenger.useDefaults")}</Button>
           </li>
         ))}
       </ul>

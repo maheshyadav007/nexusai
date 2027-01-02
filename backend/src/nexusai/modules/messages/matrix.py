@@ -866,7 +866,7 @@ def page(db: Any) -> MessengerPage:
         return MessengerPage()
     sync = db.fetch_all("SELECT state, error FROM matrix_sync WHERE source = ?", (found.id,))
     rooms = db.fetch_all(
-        "SELECT id, name, posty_rules, reply_where FROM chat_rooms"
+        "SELECT id, name, posty_rules FROM chat_rooms"
         " WHERE source = ? AND archived = 0 ORDER BY name COLLATE NOCASE",
         (found.id,),
     )
@@ -885,14 +885,13 @@ def page(db: Any) -> MessengerPage:
             state=sync[0]["state"] if sync else "starting",
             error=sync[0]["error"] if sync else None,
             rooms=len(rooms),
-            send=found.reply_where == "source",
             posty_tag=bool(found.settings.get("posty_tag", True)),
             posty_words=list(found.settings.get("posty_words", tagging.POSTY_WORDS)),
             defaults=defaults,
             custom_rooms=[
                 CustomRoom(id=row["id"], name=row["name"])
                 for row in rooms
-                if row["posty_rules"] is not None or row["reply_where"] is not None
+                if row["posty_rules"] is not None
             ],
             failed=[
                 FailedSend(
@@ -920,10 +919,7 @@ def set_messenger(ctx: Context, command: SetMessenger) -> None:
         settings["posty_words"] = [word.strip() for word in command.posty_words if word.strip()]
     if command.defaults is not None:
         settings["posty_defaults"] = command.defaults.model_dump()
-    reply = found.reply_where
-    if command.send is not None:
-        reply = "source" if command.send else "nexusai"
-    store.save_source(ctx, found.model_copy(update={"settings": settings, "reply_where": reply}))
+    store.save_source(ctx, found.model_copy(update={"settings": settings}))
 
 
 def _message(ctx: Context, identifier: int) -> Any:

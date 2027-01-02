@@ -512,11 +512,10 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 "/api/commands/messages.messenger.set",
                 json={
                     "source": reader.source,
-                    "send": True,
                     "defaults": {"posty": mode},
                 },
             ).json()["messenger"]
-            assert page["send"] and page["defaults"]["posty"] == mode
+            assert page["defaults"]["posty"] == mode
             database.add(
                 matrix_room,
                 "@mahesh.yadav:nexus.local",
@@ -618,13 +617,10 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
             client.post("/api/commands/messages.room.set", json={"id": second, "posty": changed})
             assert not view(second)["posty_custom"]
             client.post(
-                "/api/commands/messages.room.set", json={"id": first, "reply_where": "source"}
-            )
-            client.post(
                 "/api/commands/messages.room.set",
-                json={"id": first, "reset": ["posty", "reply_where"]},
+                json={"id": first, "reset": ["posty"]},
             )
-            assert view(first)["posty"] == changed and not view(first)["reply_custom"]
+            assert view(first)["posty"] == changed and not view(first)["posty_custom"]
             # A restart keeps the person's choices on the source.
             reader.http.close()
             reader = reader_for(config, matrix_fixture)
@@ -734,7 +730,7 @@ def test_room_kind_read_only_rooms_and_profiles_come_from_matrix_state(
             assert (pair.kind, pair.name) == ("direct", "Ana Silva")
             # Bots post in CI notifications, the person can't: read only, a channel.
             ci = room_row_of(db, rooms["developer/ci"])
-            assert (ci.kind, ci.can_send, ci.reply_where) == ("channel", False, "nexusai")
+            assert (ci.kind, ci.can_send) == ("channel", False)
             with pytest.raises(matrix.CommandError) as refused:
                 store.queue_send(ctx, ci.id, "Hello", None)
             assert refused.value.code == "messages.read_only"

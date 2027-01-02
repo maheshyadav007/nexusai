@@ -249,9 +249,9 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | MG-7 | Mentions of the person, their team and @all are marked, and counted in the rooms list | ❌ |
 | MG-8 | Opening a room marks it read | ☑️ |
 | MG-9 | Each chat has Off, Ask or Auto, set from its right-click menu: someone messaging you (DMs, Off), someone tagging you (groups, Ask), you tagging @posty (Auto); Off starts nothing by itself | 🟡 |
-| MG-10 | Posty's answers in a room are seen only in NexusAI while sending is off (the default) | ☑️ |
+| MG-10 | A question typed to Posty in a room's box is answered there; nothing reaches the room unless you ask, and a chat that isn't on Auto never gets a send without your yes | 🟡 |
 | MG-12 | New Knox messages appear within 5 seconds | ☑️ |
-| MG-13 | Settings › Messenger holds every chat's defaults (the three Off/Ask/Auto choices, the words that call Posty, the "Via Posty" line, sending, chats with their own choice); Auto sends Posty's answer, Ask shows a card with exactly what goes out, never its thinking; failed sends show with Retry | 🟡 |
+| MG-13 | Settings › Messenger holds every chat's defaults (the three Off/Ask/Auto choices, the words that call Posty, the "Via Posty" line, chats with their own choice); Auto sends Posty's answer, Ask shows a card with exactly what goes out, never its thinking; failed sends show with Retry | 🟡 |
 | MG-14 | A message Matrix took but never echoed back within 5 minutes shows as failed, with Retry | ☑️ |
 | MG-15 | Only the person's own message starting with @posty or posty (or a structured mention of their agent) calls their Posty; another member's never does, and Posty's room prompt works for its person alone; its messages say whose it is ("Via Mahesh's Posty") | ☑️ |
 | MG-16 | Each Matrix room is a DM, group or channel (bridge's room_kind, m.direct, who may post, public join rule, two members); a room the person can't post in is read only and nothing is sent there | ☑️ |

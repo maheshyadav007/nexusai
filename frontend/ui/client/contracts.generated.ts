@@ -4874,8 +4874,6 @@ export type LastAt = string | null;
 export type LastText = string | null;
 export type Pinned4 = boolean;
 export type PostyCustom = boolean;
-export type ReplyWhere1 = "nexusai" | "source";
-export type ReplyCustom = boolean;
 export type CanSend = boolean;
 export type CanChange = boolean;
 export type ReadOnly1 = boolean;
@@ -4927,8 +4925,7 @@ export type Reach = number | null;
 export type Id164 = number;
 export type Id165 = number;
 export type Pinned5 = boolean | null;
-export type ReplyWhere2 = ("nexusai" | "source") | null;
-export type Reset = ("posty" | "reply_where")[];
+export type Reset = "posty"[];
 export type Room10 = number;
 export type Text43 = string;
 export type ReplyTo2 = number | null;
@@ -4993,13 +4990,11 @@ export type PersonId1 = string;
 export type State25 = string;
 export type Error12 = string | null;
 export type Rooms2 = number;
-export type Send1 = boolean;
 export type PostyTag = boolean;
 export type PostyWords = string[];
 export type CustomRooms = CustomRoom[];
 export type Failed2 = FailedSend[];
 export type Source25 = string;
-export type Send2 = boolean | null;
 export type PostyTag1 = boolean | null;
 export type PostyWords1 =
   | []
@@ -12819,8 +12814,6 @@ export interface RoomRow {
   pinned: Pinned4;
   posty: RoomPostyRules;
   posty_custom?: PostyCustom;
-  reply_where: ReplyWhere1;
-  reply_custom?: ReplyCustom;
   can_send: CanSend;
   can_change?: CanChange;
   read_only?: ReadOnly1;
@@ -12912,7 +12905,6 @@ export interface SetRoom {
   id: Id165;
   pinned?: Pinned5;
   posty?: RoomPostyRules | null;
-  reply_where?: ReplyWhere2;
   reset?: Reset;
 }
 /**
@@ -13143,7 +13135,6 @@ export interface Messenger {
   state: State25;
   error?: Error12;
   rooms: Rooms2;
-  send: Send1;
   posty_tag: PostyTag;
   posty_words: PostyWords;
   defaults: RoomPostyRules;
@@ -13174,7 +13165,6 @@ export interface GetMessenger {
  */
 export interface SetMessenger {
   source: Source25;
-  send?: Send2;
   posty_tag?: PostyTag1;
   posty_words?: PostyWords1;
   defaults?: RoomPostyRules | null;

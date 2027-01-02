@@ -168,6 +168,24 @@ def _rules_sql(old: str) -> str:
 _SAVED_DEFAULTS = "json_extract(manifest, '$.settings.posty_defaults')"
 
 
+_NEW_DEFAULTS = RoomPostyRules().model_dump_json()
+
+
+# The "send answers to rooms" switch is gone: where it was off, Auto becomes Ask, so nothing starts
+# sending by itself.
+_SWITCH_GONE = f"""
+UPDATE chat_rooms SET posty_rules = replace(coalesce(posty_rules,
+  (SELECT {_SAVED_DEFAULTS} FROM chat_sources WHERE id = chat_rooms.source), '{_NEW_DEFAULTS}'),
+  '"auto"', '"ask"')
+WHERE (posty_rules IS NOT NULL OR reply_where IS NOT NULL) AND coalesce(reply_where,
+  (SELECT json_extract(manifest, '$.reply_where') FROM chat_sources WHERE id = chat_rooms.source),
+  'nexusai') = 'nexusai';
+UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults', json(replace(
+  coalesce({_SAVED_DEFAULTS}, '{_NEW_DEFAULTS}'), '"auto"', '"ask"')))
+WHERE coalesce(json_extract(manifest, '$.reply_where'), 'nexusai') = 'nexusai';
+"""  # noqa: S608
+
+
 # Off, Ask or Auto in place of two switches, two modes and the older AI level (2027-01-02). A chat
 # that had everything off stays off. What the person sent with Reply is theirs, not Posty's.
 REPLY_RULES_MIGRATION = Migration(
@@ -184,7 +202,7 @@ WHERE posty_rules IS NULL AND source NOT IN
 UPDATE chat_sources SET manifest = json_set(
   manifest, '$.settings.posty_defaults', json({_rules_sql(_SAVED_DEFAULTS)}))
 WHERE json_extract(manifest, '$.settings.posty_defaults') IS NOT NULL;
-""",  # noqa: S608
+{_SWITCH_GONE}""",  # noqa: S608
 )
 
 
@@ -795,7 +813,6 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
     mention_counts = summary(db, room["id"])
     manifest = manifests.get(room["source"])
     can_send = room_can_send(room, manifest)
-    reply = room["reply_where"] or (manifest.reply_where if manifest else "nexusai")
     return RoomRow(
         id=room["id"],
         source=room["source"],
@@ -813,8 +830,6 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         pinned=bool(room["pinned"]),
         posty=rules_of(db, room, manifest),
         posty_custom=room["posty_rules"] is not None,
-        reply_where=reply if can_send else "nexusai",
-        reply_custom=room["reply_where"] is not None,
         can_send=can_send,
         can_change=can_send and bool(manifest and manifest.settings.get("matrix")),
         person=next(
@@ -1009,7 +1024,6 @@ def set_room(
     ctx: Context,
     room: int,
     pinned: bool | None,
-    reply_where: str | None,
     posty: RoomPostyRules | None = None,
     reset: Sequence[str] = (),
 ) -> None:
@@ -1020,14 +1034,8 @@ def set_room(
             # The same as the defaults is no choice of its own: it keeps following them.
             own = posty.model_dump_json() if posty is not None and posty != defaults else None
             work.tx.execute("UPDATE chat_rooms SET posty_rules = ? WHERE id = ?", (own, room))
-        if "reply_where" in reset:
-            work.tx.execute("UPDATE chat_rooms SET reply_where = NULL WHERE id = ?", (room,))
         if pinned is not None:
             work.tx.execute("UPDATE chat_rooms SET pinned = ? WHERE id = ?", (int(pinned), room))
-        if reply_where is not None:
-            work.tx.execute(
-                "UPDATE chat_rooms SET reply_where = ? WHERE id = ?", (reply_where, room)
-            )
         work.emit("messages.changed", {"room": room}, source=SOURCE, trace_id=ctx.trace_id)
 
 

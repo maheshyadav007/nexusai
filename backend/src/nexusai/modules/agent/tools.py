@@ -371,6 +371,13 @@ def _guarded(
         _log_call(ctx, session, call_id, tool, detail or summary, said, "tried", None, 0)
         return said
     # Routine runs stay pre-approved in every preset (decided 2026-11-30); Plan still only reads.
+    from nexusai.modules.agent import rooms
+
+    asks_first = room is not None and not rooms.sends_unasked(db, room)
+    if routine_run is not None and asks_first:
+        reason = "That chat asks before anything is sent, and nobody is there to say yes."
+        _log_call(ctx, session, call_id, tool, detail or summary, reason, "refused", None, 0)
+        return f"Not allowed: {reason}"
     if routine_run is not None:
         approved_by = "routine"
     else:
@@ -378,7 +385,8 @@ def _guarded(
         granted = policy.allowed_for_session(db, session, kind)
         own = run_context.get("send") or {}
         level = own.get("level") if room is not None and own.get("room") == room else None
-        from nexusai.modules.agent import rooms
+        if level is None and asks_first:
+            level = "ask"
 
         here = rooms.room_of(db, session)
         if permissions.yolo:
@@ -3446,11 +3454,6 @@ def build_tools(
             return (
                 f"Not done: {found['name']} is read only, the person can't post there. Give"
                 " your answer in this chat."
-            )
-        if placed.reply_where != "source":
-            return (
-                f"Not done: the person set {found['name']} to be answered here, not in the room."
-                " Give your answer in this chat."
             )
 
         answering = run_context_of(ctx, session)[0].get("send") or {}

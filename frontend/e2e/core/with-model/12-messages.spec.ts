@@ -60,7 +60,7 @@ test.beforeAll(async ({ request }) => {
   await signIn(request);
   await connectMatrix(request);
   // After a failed check this runs again; the rooms are made once.
-  await messenger(request, { send: false, posty_tag: true, defaults: DEFAULTS });
+  await messenger(request, { posty_tag: true, defaults: DEFAULTS });
   if ((await rooms(request)).some((room) => room.source_room_id === ROOM)) return;
   await makeRoom(request, ROOM, NAME, [ME, ANA, JIN]);
   await makeRoom(request, QUIET, "Quiet corner", [ME, ANA, JIN]);
@@ -68,7 +68,6 @@ test.beforeAll(async ({ request }) => {
   // For MG-14: something that is sent, taken, and never comes back; it takes 5 minutes to show.
   await makeRoom(request, LOST, "Lost and found", [ME, ANA]);
   const lost = await roomId(request, LOST);
-  await post(request, "/api/commands/messages.room.set", { id: lost, reply_where: "source" });
   await matrixSay(request, LOST, ME, `@posty ${tool("messages_reply", { room: lost, text: "Parcel is on its way [never echoed]" })}`);
   await matrixSay(request, ROOM, ANA, "Morning all.");
   await roomId(request);
@@ -204,18 +203,17 @@ test("MG-12 a new message shows within 5 seconds, by itself", async ({ page, req
   await expect(bubble(page, "The van is here.")).toBeVisible({ timeout: 5000 });
 });
 
-test("MG-10 Posty's answers stay in NexusAI while sending is off, which is the default", async ({ page, request }) => {
-  const page_ = await post(request, "/api/queries/messages.messenger", {});
-  expect(page_.messenger.send).toBe(false);
+test("MG-10 a question typed to Posty in a room's box is answered there; nothing reaches the room", async ({ page, request }) => {
   const id = await roomId(request);
   const before = (await inRoom(request)).length;
-  await matrixSay(request, ROOM, ME, "@posty what is left for the launch?");
   await open(page, id);
+  const box = page.getByRole("textbox", { name: "Message the agent" });
+  await box.fill("what is left for the launch?");
+  await box.press("Enter");
   await expect(page.getByTestId("agent-message").filter({ hasText: "Hello from gpt-best" }).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole("log", { name: "Conversation" })).toContainText(/only in NexusAI/i);
   await shot(page, "MG-10");
   await page.waitForTimeout(3000);
-  expect((await inRoom(request)).length).toBe(before + 1);
+  expect((await inRoom(request)).length).toBe(before);
 });
 
 /** A room of its own for one check, open to Posty as asked. */
@@ -261,8 +259,6 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   await page.goto("/settings?section=messenger");
   const sheet = page.getByRole("region", { name: "Messenger" });
   for (const title of ["When someone messages you", "When someone tags you", "When you tag Posty"]) await expect(sheet.getByRole("radiogroup", { name: title })).toBeVisible();
-  await sheet.getByRole("switch", { name: "Send Posty's answers to rooms" }).click();
-  await expect.poll(async () => (await post(request, "/api/queries/messages.messenger", {})).messenger.send).toBe(true);
   await shot(page, "MG-13");
 
   // Auto sends the final answer, and only that.
@@ -293,7 +289,7 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   await messenger(request, { defaults: DEFAULTS });
 
   // One the messenger refuses shows with Retry, and Retry sends it.
-  const refused = await ownRoom(request, "Refused room", { reply_where: "source" });
+  const refused = await ownRoom(request, "Refused room");
   await matrixSay(request, refused.source, ME, `@posty ${tool("messages_reply", { room: refused.id, text: "Third time lucky [refuse once]" })}`);
   await page.goto("/settings?section=messenger");
   const failed = sheet.getByRole("listitem").filter({ hasText: "Third time lucky" });
@@ -302,11 +298,10 @@ test("MG-13 Settings › Messenger sets every room's defaults, a room's menu ove
   await failed.getByRole("button", { name: "Retry" }).click();
   await expect.poll(async () => (await inRoom(request, refused.source)).some((words) => words.includes("Third time lucky")), { timeout: 20_000 }).toBe(true);
   await expect(failed).toHaveCount(0, { timeout: 20_000 });
-  await messenger(request, { send: false, posty_tag: true, defaults: DEFAULTS });
+  await messenger(request, { posty_tag: true, defaults: DEFAULTS });
 });
 
 test("MG-15 only your own @posty or posty calls your Posty, and its messages say whose it is", async ({ request }) => {
-  await messenger(request, { send: true });
   const { id, source } = await ownRoom(request, "Whose Posty");
   await matrixSay(request, source, ANA, "@posty what is due today?");
   await matrixSay(request, source, ANA, "Posty, add my todo");
@@ -320,7 +315,6 @@ test("MG-15 only your own @posty or posty calls your Posty, and its messages say
   await matrixSay(request, source, ME, text("And tomorrow?", ["posty"]));
   await expect.poll(() => answersIn(request, id), { timeout: 20_000 }).toBe(2);
   expect((await sentToModel(request)).some((body) => body.includes(`You work only for Mahesh Yadav (${matrixUser(ME)})`))).toBe(true);
-  await messenger(request, { send: false });
 });
 
 test("MG-16 a room is a DM, group or channel, and one you can't post in is read only", async ({ page, request }) => {
@@ -330,7 +324,6 @@ test("MG-16 a room is a DM, group or channel, and one you can't post in is read 
   await matrixSay(request, "!open:nexus.local", ANA, "Welcome.");
   await makeRoom(request, NOTICES, "Notices", [ME, ANA], [["m.room.power_levels", { users: { [matrixUser(ANA)]: 50 }, users_default: 0, events: { "m.room.message": 50 } }, ""]]);
   await matrixSay(request, NOTICES, ANA, "Office closed on Monday.");
-  await messenger(request, { send: true });
   const notices = await roomId(request, NOTICES);
   await roomId(request, DM);
   await roomId(request, "!open:nexus.local");
@@ -346,7 +339,6 @@ test("MG-16 a room is a DM, group or channel, and one you can't post in is read 
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByTestId("agent-message").last()).toContainText("Not done", { timeout: 20_000 });
   expect(await inRoom(request, NOTICES)).toEqual(["Office closed on Monday."]);
-  await messenger(request, { send: false });
 });
 
 test("MG-18 a person's card shows what the bridge says about them", async ({ page, request }) => {
@@ -383,7 +375,7 @@ test("MG-19 in a DM, @ and one of your names is a mention; a plain name isn't, a
 
 test("MG-20 Posty never answers its own message, and your next ask still works", async ({ page, request }) => {
   // Sent with no Via line, its text would call Posty: "posty …" from your own account.
-  await messenger(request, { send: true, posty_tag: false });
+  await messenger(request, { posty_tag: false });
   const { id, source } = await ownRoom(request, "Echo room");
   await matrixSay(request, source, ME, `@posty ${tool("messages_reply", { room: id, text: "posty all done" })}`);
   await expect.poll(async () => (await inRoom(request, source)).filter((words) => words === "posty all done").length, { timeout: 20_000 }).toBe(1);
@@ -399,7 +391,7 @@ test("MG-20 Posty never answers its own message, and your next ask still works",
   expect((await inRoom(request, source)).length).toBe(count + 1);
   await matrixSay(request, source, ME, "posty and now?");
   await expect.poll(() => answersIn(request, id), { timeout: 20_000 }).toBe(2);
-  await messenger(request, { send: false, posty_tag: true });
+  await messenger(request, { posty_tag: true });
 });
 
 test("MG-21 a first import starts nothing, old messages don't either, and waiting mentions are one run", async ({ page, request }) => {
@@ -496,7 +488,6 @@ test("MG-26 right-click your own message to edit or delete it; deleting asks fir
 });
 
 test("MG-27 Always allow holds for that chat until you ask to be asked again", async ({ page, request }) => {
-  await messenger(request, { send: true });
   const { id, source } = await ownRoom(request, "Trusted chat", { posty: { ...DEFAULTS, posty: "ask" } });
   const send = (words: string) => matrixSay(request, source, ME, `@posty ${tool("messages_reply", { room: id, text: words })}`);
   // Counted, not matched by words: the fake model repeats the first tool request it's shown.
@@ -518,7 +509,6 @@ test("MG-27 Always allow holds for that chat until you ask to be asked again", a
   await expect(page.getByTestId("approval").first()).toBeVisible({ timeout: 20_000 });
   expect(await sent()).toBe(2);
   await shot(page, "MG-27");
-  await messenger(request, { send: false });
 });
 
 test("MG-14 a message taken but never echoed back shows as failed after 5 minutes, with Retry", async ({ page }) => {

@@ -156,7 +156,6 @@ def set_room(command: SetRoom, ctx: Context) -> RoomView:
         ctx,
         command.id,
         command.pinned,
-        command.reply_where,
         command.posty,
         command.reset,
     )

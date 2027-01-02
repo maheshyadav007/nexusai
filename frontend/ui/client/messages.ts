@@ -44,7 +44,7 @@ export const useMarkRoomRead = () => useRoomCommand((id: number) => command("mes
 /** Off, Ask, Auto: the one set of words for what Posty does in a chat. */
 export const replyOptions = () => (["off", "ask", "auto"] as const).map((value) => ({ value, label: t(`rooms.reply.${value}`) }));
 
-export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; posty?: RoomPostyRules; reply_where?: ReplyWhere; reset?: ("posty" | "reply_where")[] }) => command("messages.room.set", input));
+export const useSetRoom = () => useRoomCommand((input: { id: number; pinned?: boolean; posty?: RoomPostyRules; reset?: "posty"[] }) => command("messages.room.set", input));
 export const useSendToRoom = () => useRoomCommand((input: { room: number; text: string; reply_to: number }) => command("messages.send", input));
 export const useForwardMessage = () => useRoomCommand((input: { message: number; room: number; line: string }) => command("messages.forward", input));
 export const useEditMessage = () => useRoomCommand((input: { message: number; text: string }) => command("messages.edit", input));

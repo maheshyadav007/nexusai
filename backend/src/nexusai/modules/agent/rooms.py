@@ -44,7 +44,7 @@ QUIET = timedelta(seconds=60)
 # On Auto, anything older than this waits for the person.
 STALE = timedelta(hours=1)
 # The line another person's Posty starts its messages with (store.posty_tagged).
-VIA = re.compile(r"Via .*Posty.* · ")
+VIA = re.compile(r"Via [^\n]+ · ")
 # Someone else named the person: they're asked, not Posty (WAKEUPS_AND_TODOS_PLAN §5.2).
 MENTION = "mention"
 # These runs in trigger_runs, the one record of what started by itself. Its `message` column is
@@ -114,15 +114,21 @@ def context_text(
         recent = store.recent_text(db, room, RECENT, upto)
     else:
         recent, read["read"] = store.unread_by_posty(db, room, RECENT, upto)
-    answer = (
-        f"You can send into the room: call messages_reply with room {room} and your final answer"
-        " only, short and plain unless the person asked for more. Your notes and steps stay"
-        " here. Say in the chat what you sent. Write people's names without @ unless the person"
-        " asked you to tag them: an @ notifies them."
-        if row.reply_where == "source" and row.can_send
-        else "Answer here, in this chat. Nothing you write is sent into the room."
-        + ("" if row.can_send else " The room is read only.")
+    how = (
+        f"call messages_reply with room {room} and your final answer only, short and plain unless"
+        " the person asked for more. Your notes and steps stay here. Say in the chat what you"
+        " sent. Write people's names without @ unless the person asked you to tag them: an @"
+        " notifies them."
     )
+    if not row.can_send:
+        answer = "Answer here, in this chat. Nothing you write is sent into the room. The room is read only."
+    elif read is None:
+        # Typed to Posty here, so private unless they say to send.
+        answer = (
+            f"Answer here, in this chat. Only when the person asks you to send into the room, {how}"
+        )
+    else:
+        answer = f"You can send into the room: {how}"
     owner_id, owner = store.owner_name(db, row.source)
     # Everyone in a room may have their own Posty: this one works for its person alone.
     agent = cards.name(db, "session")
@@ -213,11 +219,16 @@ def _decide_tag(ctx: Context, runtime: Any, event: MessageTagged) -> None:
     if event.tag not in ("mentions_posty", *THEIRS):
         _decide(db, event, "noted", "Mentions a team or everyone: shown, nothing runs.")
     elif level_of(db, event) == "off":
-        _decide(db, event, "not_run", "Posty is off for this in this chat.")
+        _decide(db, event, "not_run", f"{cards.name(db, 'session')} is off for this in this chat.")
     elif event.tag == "to_me" and not any(c.isalnum() for c in event.text):
         _decide(db, event, "not_run", "Only emoji: nothing to answer.")
     else:
         _queue(ctx, runtime, event)
+
+
+def sends_unasked(db: Database, room: int) -> bool:
+    """Whether a send nobody tagged for may go without a yes: only into a chat on Auto."""
+    return store.rules_of(db, store.get_room(db, room)).posty == "auto"
 
 
 def level_of(db: Database, event: MessageTagged) -> str:
@@ -540,7 +551,7 @@ def _refusal(ctx: Context, event: MessageTagged) -> str | None:
     if not asked_again and store.too_old(ctx, event.sent_at):
         return "Too old by the time it could start: nothing runs."
     if level_of(db, event) == "off":
-        return "Posty is off for this in this chat."
+        return f"{cards.name(db, 'session')} is off for this in this chat."
     if event.tag in THEIRS and db.fetch_all(
         "SELECT 1 FROM chat_messages m JOIN chat_rooms r ON r.id = m.room"
         " WHERE m.room = ? AND r.kind = 'direct' AND m.from_me = 1 AND m.sent_at > ?",
@@ -642,7 +653,7 @@ def readable(db: Database, room: int, by_person: bool = False) -> str | None:
         return f"Not done: there's no room {room}. List them with messages_rooms."
     if not by_person and store.is_off(store.rules_of(db, found), found["kind"]):
         return (
-            f"Not done: Posty is off in {found['name']}, so work that starts by itself can't read"
+            f"Not done: {cards.name(db, 'session')} is off in {found['name']}, so work that starts by itself can't read"
             " it. The person can switch it on in the room, or ask you there."
         )
     return None
@@ -652,7 +663,7 @@ def rooms_text(db: Database, by_person: bool = False) -> str:
     off = set() if by_person else store.off_rooms(db)
     rows = [row for row in store.rooms(db, 50) if row.id not in off]
     if not rows:
-        return "No rooms you can read: Posty is off in every room."
+        return f"No rooms you can read: {cards.name(db, 'session')} is off in every room."
     return "\n".join(
         f"- room {row.id}: {row.name} ({row.source_name}, {row.kind}), {row.messages} messages,"
         f" {row.unread} unread" + (", can send" if row.can_send else "")

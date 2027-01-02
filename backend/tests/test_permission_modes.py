@@ -85,6 +85,14 @@ def test_ask_and_auto_enforce_real_tools(settings: Config, script: Script, auto:
         assert path.exists()
 
 
+def test_a_run_saved_before_the_update_still_loads(settings: Config, script: Script) -> None:
+    old = {"id": "confirm", "name": "Confirm actions", "description": "Ask first.",
+           "instructions": "Ask.", "confirm_actions": True}  # fmt: skip
+    with app(settings):
+        assert policy.mode_for_context(db(), {"permission_preset": old}).confirm_actions
+        assert policy.mode_for_context(db(), {"room_mode": "custom"}).id == "ask"
+
+
 def test_presets_respect_disabled_tools() -> None:
     saved = Permissions(write="off", tools={"write_file": "off"})
     for mode in policy.PERMISSION_MODES:
