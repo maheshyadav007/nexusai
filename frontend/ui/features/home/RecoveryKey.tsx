@@ -7,6 +7,7 @@ import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { Dialog } from "@/ui/primitives/Dialog";
 import { ErrorState } from "@/ui/primitives/ErrorState";
+import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { useToast } from "@/ui/primitives/Toast";
 import { t } from "@/ui/strings";
@@ -40,8 +41,7 @@ export function RecoverySettings() {
   if (pending.isError) return <ErrorState title={t("recovery.error")} onRetry={() => void pending.refetch()} />;
   if (pending.data.pending) return <PendingRecoveryKey value={pending.data.pending} action={t("recovery.done")} />;
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-md text-ink-secondary">{t("recovery.description")}</p>
+    <SettingRow label={t("recovery.title")}>
       <Dialog
         title={t("recovery.new.title")}
         description={t("recovery.new.description")}
@@ -56,6 +56,6 @@ export function RecoverySettings() {
           </Button>
         </div>
       </Dialog>
-    </div>
+    </SettingRow>
   );
 }

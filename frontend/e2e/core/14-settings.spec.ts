@@ -16,7 +16,7 @@ test("ST-1 opens on You: name, role, signature, what matters to you", async ({ p
   expect(sections[0], "You is first").toBe("You");
   for (const text of ["Signature", "What matters most", "About your work"]) await expect(page.getByText(text, { exact: true }).first(), text).toBeVisible();
   // Name and role are edited together on the card.
-  await page.getByRole("button", { name: "Edit" }).first().click();
+  await page.getByTestId("profile-card").click();
   await expect(page.getByLabel("Role")).toBeVisible();
   await shot(page, "ST-1");
 });

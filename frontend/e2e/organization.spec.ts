@@ -64,7 +64,7 @@ test("an empty Smart folder can be changed to Exact by supplying a prefix", asyn
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(async () => (await post(request, "/api/queries/categories.list")).categories.find((folder: { name: string }) => folder.name === name)?.mode).toBe("exact");
-  await expect(row).toContainText("Rule");
+  await expect(row).toContainText("Subject starts with “[MODE]”");
 });
 
 test("Priority, Inbox, Important and Starred are separate views", async ({ page, request }) => {

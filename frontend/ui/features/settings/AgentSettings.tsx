@@ -125,8 +125,8 @@ export function PermissionsSettings() {
           <SettingRow label={t("permissions.full")} description={t("permissions.commandsNote")}>
             <Switch label={t("permissions.full")} hideLabel checked={value.full_computer_access ?? false} onChange={(full_computer_access) => update({ full_computer_access })} />
           </SettingRow>
+          <SharedFolders value={value} update={update} />
         </Card>
-        <SharedFolders value={value} update={update} />
       </fieldset>
       {save.isError ? <ErrorState title={t("permissions.error")} /> : null}
     </div>
@@ -137,6 +137,7 @@ export function PermissionsSettings() {
  * app a folder is added with the system's own dialog; in a browser its path is typed. */
 function SharedFolders({ value, update }: { value: Permissions; update: (changes: Partial<Permissions>) => void }) {
   const [typed, setTyped] = useState("");
+  const [adding, setAdding] = useState(false);
   const folders = value.folders ?? [];
   const writable = value.writable_folders ?? [];
   const pick = desktopApi()?.pickFolder;
@@ -147,20 +148,20 @@ function SharedFolders({ value, update }: { value: Permissions; update: (changes
     update({ writable_folders: next === "write" ? [...writable.filter((item) => item !== path), path] : writable.filter((item) => item !== path) });
   const remove = (path: string) => update({ folders: folders.filter((item) => item !== path), writable_folders: writable.filter((item) => item !== path) });
   return (
-    <Card
-      title={t("permissions.folders.title")}
-      aside={pick ? <Button onClick={() => void pick().then((path) => add(path ?? ""))}>{t("permissions.folders.add")}</Button> : undefined}
-    >
-      {pick ? null : (
+    <div className="border-t border-line-subtle py-2">
+      <SettingRow label={t("permissions.folders.title")} {...(folders.length ? {} : { description: t("permissions.folders.none") })}>
+        <Button {...(pick ? {} : { "aria-expanded": adding })} onClick={() => (pick ? void pick().then((path) => add(path ?? "")) : setAdding(!adding))}>{t("permissions.folders.add")}</Button>
+      </SettingRow>
+      {pick || !adding ? null : (
         <form
-          className="mb-3 flex items-end gap-2"
+          className="my-3 flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             add(typed.trim());
             setTyped("");
           }}
         >
-          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input invalid={invalid} spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} {...control} />}</Field></div>
+          <div className="min-w-0 flex-1"><Field label={t("permissions.addFolder")}>{({ invalid, ...control }) => <Input autoFocus invalid={invalid} spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} {...control} />}</Field></div>
           <Button type="submit" disabled={!typed.trim()}>{t("memory.addAction")}</Button>
         </form>
       )}
@@ -185,10 +186,8 @@ function SharedFolders({ value, update }: { value: Permissions; update: (changes
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-sm text-ink-muted">{t("permissions.folders.none")}</p>
-      )}
-    </Card>
+      ) : null}
+    </div>
   );
 }
 
@@ -219,7 +218,7 @@ export function SendCheckSettingsCard() {
         <Segmented label={t("checks.newer")} hideLabel value={value.newer_reply ?? "warn"} options={CHECK_OPTIONS as { value: CheckLevel; label: string }[]} onChange={(newer_reply) => update({ newer_reply })} />
       </SettingRow>
       <SettingRow label={t("checks.undo")}>
-        <Input className="py-1" aria-label={t("checks.undo")} type="number" min={0} max={60} value={value.undo_seconds ?? 5} onChange={(event) => update({ undo_seconds: Number(event.target.value) })} />
+        <span className="flex items-center gap-3 text-md text-ink-muted"><span className="w-header"><Input aria-label={t("checks.undo")} type="number" min={0} max={60} value={value.undo_seconds ?? 5} onChange={(event) => update({ undo_seconds: Number(event.target.value) })} /></span>{t("checks.seconds")}</span>
       </SettingRow>
     </Card>
   );

@@ -78,7 +78,7 @@ test("a mail account can be tested, and a wrong password says so", async ({ page
   await expect(page.getByTestId("mail-state")).toContainText("Up to date", { timeout: 20_000 });
   await expect(page.getByText(USER)).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Never delete anything on the server" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Never delete on the server" })).toBeChecked();
 
   // Getting more fetches what the first choice left behind.
   await page.getByRole("button", { name: "Get more" }).click();
@@ -573,7 +573,7 @@ test("a document uploads, is read by itself, and opens with its text", async ({ 
 test("PST imports show progress and can be paused and resumed", async ({ page }) => {
   await page.goto("/connectors?connector=email");
   // Archives sit under the email connection, folded away until opened.
-  await page.getByRole("button", { name: "Mail archives" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   await page.getByRole("textbox", { name: "PST file" }).fill("/no/such/file.pst");
   await page.getByRole("button", { name: "Import" }).click();
   await expect(page.getByText("That file doesn't exist")).toBeVisible();
@@ -591,7 +591,7 @@ test("PST imports show progress and can be paused and resumed", async ({ page })
     return route.fulfill({ json: { imports: [{ ...job, status }] } });
   });
   await page.reload();
-  await page.getByRole("button", { name: "Mail archives" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   const card = page.getByTestId("pst-import");
   await expect(card).toContainText("40 of 100 read, 38 added, 2 already here");
   await card.getByRole("button", { name: "Pause" }).click();
@@ -609,7 +609,7 @@ test("a PST import says which step it's on, and one that isn't moving can be tri
     return route.fulfill({ json: { imports: [current] } });
   });
   await page.goto("/connectors?connector=email");
-  await page.getByRole("button", { name: "Mail archives" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   const card = page.getByTestId("pst-import");
   // Before any mail is read, it says what it's doing rather than "0 of 0".
   await expect(card).toContainText("Opening the archive…");
@@ -618,7 +618,7 @@ test("a PST import says which step it's on, and one that isn't moving can be tri
 
   current = { ...job, stage: "opening", stalled_since: new Date().toISOString() };
   await page.reload();
-  await page.getByRole("button", { name: "Mail archives" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(card).toContainText("Not moving");
   await expect(card).toContainText("while opening the archive");
   await expect(card).toContainText("OneDrive");
@@ -631,7 +631,7 @@ test("a PST import says which step it's on, and one that isn't moving can be tri
 test("a PST file can be sent up, and picks up again after a dropped connection", async ({ page }) => {
   await page.goto("/connectors?connector=email");
   // Archives sit under the email connection, folded away until opened.
-  await page.getByRole("button", { name: "Mail archives" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
   let dropped = 0;
   await page.route("**/api/pst/upload/**", (route) => {
     // The second piece fails twice, as if the connection dropped.

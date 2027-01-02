@@ -462,6 +462,7 @@ test("an agent can be set to Claude through Claude Code, and back to the default
   const claude = page.getByTestId("provider-claude-cli");
   await expect(claude).toContainText("Signed in through Claude Code · team");
   await expect(page.getByTestId("provider-gemini")).toContainText("Not signed in");
+  await page.getByRole("button", { name: "Model for each agent" }).click();
   const lead = page.getByTestId("agent-model").first();
   const picker = lead.getByRole("combobox");
   await picker.click();
@@ -469,6 +470,7 @@ test("an agent can be set to Claude through Claude Code, and back to the default
   await page.getByRole("option", { name: "Claude · Sonnet" }).click();
   await saved;
   await page.reload();
+  await page.getByRole("button", { name: "Model for each agent" }).click();
   await expect(page.getByTestId("agent-model").first().getByRole("combobox")).toHaveText("Claude · Sonnet");
   await noViolations(page);
   await page.getByTestId("agent-model").first().getByRole("combobox").click();
@@ -479,10 +481,10 @@ test("an agent can be set to Claude through Claude Code, and back to the default
 test("a send warns about a missing attachment, and can be undone", async ({ page }) => {
   await page.goto("/settings?section=send-checks");
   const saved = page.waitForResponse("**/api/commands/sendChecks.save");
-  await page.getByRole("spinbutton", { name: "Seconds to undo a send" }).fill("3");
+  await page.getByRole("spinbutton", { name: "Time to undo a send" }).fill("3");
   await saved;
   await page.reload();
-  await expect(page.getByRole("spinbutton", { name: "Seconds to undo a send" })).toHaveValue("3");
+  await expect(page.getByRole("spinbutton", { name: "Time to undo a send" })).toHaveValue("3");
 
   await page.goto("/mail/all");
   await page.getByRole("button", { name: "Compose", exact: true }).click();
@@ -537,7 +539,7 @@ test("a new recovery key can be made in Settings, and is only shown until saved"
   // Setup shows the first one, and this file's setup skips that step.
   await page.request.post("/api/home/recovery-key/confirm", { data: {} });
   await page.goto("/settings?section=home");
-  await page.getByRole("button", { name: "Create a new recovery key" }).click();
+  await page.getByRole("button", { name: "New key" }).click();
   await noViolations(page);
   await page.getByRole("button", { name: "Replace my key" }).click();
   await expect(page.getByTestId("recovery-key")).toHaveText(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/);
@@ -547,7 +549,7 @@ test("a new recovery key can be made in Settings, and is only shown until saved"
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByTestId("recovery-key")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Create a new recovery key" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New key" })).toBeVisible();
   await expect(page.getByTestId("recovery-key")).toHaveCount(0);
 });
 

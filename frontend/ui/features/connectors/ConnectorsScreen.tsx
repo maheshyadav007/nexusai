@@ -15,6 +15,7 @@ import { Field } from "@/ui/primitives/Field";
 import { Input, Textarea } from "@/ui/primitives/Input";
 import { Segmented } from "@/ui/primitives/Segmented";
 import { Select } from "@/ui/primitives/Select";
+import { SettingRow } from "@/ui/primitives/SettingRow";
 import { StatusDot } from "@/ui/primitives/StatusDot";
 import { Switch } from "@/ui/primitives/Switch";
 import { t, tn, type StringKey } from "@/ui/strings";
@@ -34,12 +35,18 @@ const INSECURE = "http://";
 
 /** The mail account and old mail together. Setup and Settings both show this. */
 export function EmailConnector({ brief = false }: { brief?: boolean }) {
+  const [old, setOld] = useState(false);
   return (
     <div className="flex flex-col gap-4">
       <AccountSettings brief={brief} />
-      {brief ? null : <ExpandRow variant="plain" label={t("connections.archives")} title={t("connections.archives")} meta={t("connections.archives.hint")}>
-        <PstImportCard />
-      </ExpandRow>}
+      {brief ? null : (
+        <div className="ml-5 flex flex-col gap-3 border-y border-line-subtle py-3">
+          <SettingRow label={t("connections.archives")} description={t("connections.archives.hint")}>
+            <Button aria-expanded={old} onClick={() => setOld(!old)}>{t(old ? "connections.archives.close" : "connections.archives.open")}</Button>
+          </SettingRow>
+          {old ? <PstImportCard /> : null}
+        </div>
+      )}
     </div>
   );
 }

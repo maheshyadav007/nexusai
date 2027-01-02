@@ -76,7 +76,7 @@ test("a new person goes from landing through setup into the app, and setup resum
   await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "How much can Posty do without asking?" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Ask", exact: true })).toBeChecked();
-  await expect(page.getByText("Does the work, and asks before it sends, deletes or runs commands.")).toBeVisible();
+  await expect(page.getByText("Does the work, and asks before it sends.")).toBeVisible();
   await noViolations(page);
   await page.getByRole("button", { name: "Enter NexusAI" }).click();
   await expect(page).toHaveURL(/\/today$/);

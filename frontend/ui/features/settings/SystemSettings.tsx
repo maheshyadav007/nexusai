@@ -38,12 +38,11 @@ export function HomeSettings() {
   const size = diagnostics.data ? t("settings.home.size", { used: used(diagnostics.data.used_bytes ?? 0), free: gigabytes(diagnostics.data.free_bytes) }) : "";
   return (
     <Card title={t("settings.home.data")}>
-      <SettingRow label={t("home.location")} description={[home.data?.path, size].filter(Boolean).join(" · ")}>{null}</SettingRow>
+      <SettingRow label={t("settings.home.folder")} description={[home.data?.path, size].filter(Boolean).join(" · ")}>{null}</SettingRow>
       <SettingRow label={t("export.title")} {...(exporting.data ? { description: t("export.into", { folder: exporting.data.folder }) } : {})}>
-        <Button loading={exporting.isPending} onClick={() => exporting.mutate()}>{t("export.start")}</Button>
+        <Button loading={exporting.isPending} aria-label={t("export.title")} onClick={() => exporting.mutate()}>{t("export.start")}</Button>
       </SettingRow>
-      <section aria-label={t("recovery.title")} className="flex flex-col gap-3 border-t border-line-subtle py-3">
-        <h3 className="text-md text-ink-primary">{t("recovery.title")}</h3>
+      <section aria-label={t("recovery.title")} className="border-t border-line-subtle py-2">
         <RecoverySettings />
       </section>
     </Card>
@@ -74,12 +73,12 @@ export function NetworkSettings() {
   const diagnostics = useDiagnostics();
   const check = useNetworkCheck();
   const copy = (report: string) => void copyText(report).then(() => toast({ title: t("settings.network.copied") }));
-  const about = diagnostics.data ? [diagnostics.data.proxy ?? t("settings.network.noProxy"), diagnostics.data.platform, `${t("settings.network.failed")} ${diagnostics.data.failed_events}`].join(" · ") : "";
+  const about = diagnostics.data ? [diagnostics.data.proxy ?? t("settings.network.noProxy"), diagnostics.data.failed_events ? `${t("settings.network.failed")} ${diagnostics.data.failed_events}` : ""].filter(Boolean).join(" · ") : "";
   return (
     <Card title={t("settings.network.troubleshoot")}>
       {diagnostics.isError ? <ErrorState title={t("settings.network.error")} onRetry={() => void diagnostics.refetch()} /> : null}
       <SettingRow label={t("settings.section.network")} description={about}>
-        <Button loading={check.isPending} onClick={() => check.mutate()}>{t("settings.network.check")}</Button>
+        <Button loading={check.isPending} aria-label={t("settings.network.checkLabel")} onClick={() => check.mutate()}>{t("settings.network.check")}</Button>
       </SettingRow>
       {check.isError ? <ErrorState title={t("settings.network.checkError")} /> : null}
       {check.data ? (
@@ -95,7 +94,7 @@ export function NetworkSettings() {
       ) : null}
       {diagnostics.data ? (
         <SettingRow label={t("settings.network.report")}>
-          <Button onClick={() => copy(diagnostics.data.report)}>{t("settings.network.copy")}</Button>
+          <Button aria-label={t("settings.network.copyLabel")} onClick={() => copy(diagnostics.data.report)}>{t("settings.network.copy")}</Button>
         </SettingRow>
       ) : null}
     </Card>
@@ -137,7 +136,7 @@ export function ResetSettings() {
           setOpen(next);
           setWord("");
         }}
-        trigger={<Button variant="danger">{t("reset.open")}</Button>}
+        trigger={<Button variant="danger" aria-label={t("reset.title")}>{t("reset.open")}</Button>}
       >
         <form
           className="flex flex-col gap-4"
@@ -199,9 +198,10 @@ export function AboutSettings() {
   };
   return (
     <Card title={t("settings.section.about")} hideTitle>
-      <SettingRow label={t("settings.about.version")}>
-        <Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{installed || diagnostics.data?.version || ""}</Pressable>
-      </SettingRow>
+      <div data-testid="setting-row" className="flex flex-col items-start py-2">
+        <p className="text-md text-ink-primary">{t("settings.about.version")}</p>
+        <Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm text-sm tabular-nums text-ink-muted">{installed || diagnostics.data?.version || ""}</Pressable>
+      </div>
       <DesktopUpdates />
     </Card>
   );

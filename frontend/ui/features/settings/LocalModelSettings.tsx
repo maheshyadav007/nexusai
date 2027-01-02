@@ -107,29 +107,29 @@ export function LocalModelSettings({ brief = false, bare = false }: { brief?: bo
   if (!model) return null;
   const importFailed = importFiles.error instanceof ApiRequestError ? importFiles.error.detail.message : importFiles.isError ? t("semantic.import.failed") : null;
   return (
-    <Card bare={bare} title={t("semantic.title")} description={bare ? undefined : t("semantic.description")}>
+    <Card bare={bare} title={t("semantic.title")}>
       <div className="flex flex-col gap-4" data-testid="local-model">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-md text-ink-primary">{model.label}</p>
-            <p className="text-sm text-ink-muted">{model.description}</p>
+            <p className="text-sm text-ink-muted">{brief ? model.description : t("semantic.local")}</p>
           </div>
           {model.state === "ready" ? (
             <p className="text-sm text-status-success">{t("semantic.state.ready")}</p>
           ) : model.state === "downloading" ? (
             <Button onClick={() => cancel.mutate(model.id)}>{t("semantic.cancel")}</Button>
           ) : (
-            <Button variant="primary" loading={download.isPending} onClick={() => download.mutate(model.id)}>
+            <Button {...(brief ? { variant: "primary" as const } : {})} loading={download.isPending} onClick={() => download.mutate(model.id)}>
               {t(model.state === "failed" ? "semantic.retry" : "semantic.download", { size: megabytes(model.size_bytes) })}
             </Button>
           )}
         </div>
         <SearchProgress />
         {model.state === "failed" && model.error ? <p role="alert" className="text-sm text-status-danger">{model.error}</p> : null}
-        {brief ? null : <IndexVersions />}
         {brief && model.state !== "failed" ? null : (
           // Keyed on failing, so a download that fails while you watch opens the other ways to get it too.
-          <ExpandRow key={model.state === "failed" ? "failed" : "fine"} label={t("semantic.more")} title={t("semantic.more")} defaultOpen={model.state === "failed"}>
+          <ExpandRow key={model.state === "failed" ? "failed" : "fine"} variant="plain" label={t("semantic.more")} title={t("semantic.more")} meta={t("semantic.more.note")} defaultOpen={model.state === "failed"}>
+            {brief ? null : <IndexVersions />}
             <SettingRow label={t("semantic.choose")} description={t("semantic.choose.note")}>
               <Select label={t("semantic.choose")} value={model.id} options={status.models.map((row) => ({ value: row.id, label: row.label }))} onChange={(id) => choose.mutate(id)} />
             </SettingRow>
