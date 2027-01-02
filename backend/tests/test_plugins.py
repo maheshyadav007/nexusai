@@ -261,6 +261,9 @@ def test_every_agents_tools_are_as_they_were_but_for_the_organizer_fold() -> Non
         # Added since (2026-12-02 prompt audit): a skill's files are readable from the first step.
         if expected_shown is not None:
             expected_shown = sorted({*expected_shown, "read_skill_file"})
+        # Pictures (2027-01-02): shown up front to Posty and agents like it, where a model makes them.
+        if expected_shown is not None and agent != "mail":
+            expected_shown = sorted({*expected_shown, "make_picture"})
         assert (sorted(shown) if shown is not None else None) == expected_shown, key
     assert team.TASK_ORIGIN in {key.split("|")[1] for key in TOOLS_GOLDEN}
 

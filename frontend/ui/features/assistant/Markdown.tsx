@@ -68,6 +68,8 @@ const LINK = "focus-ring rounded-sm text-accent-default underline underline-offs
 function ChatLink({ href, children }: { href?: string; children: ReactNode }) {
   const router = useRouter();
   const assistant = useAssistantIfAny();
+  // A link written around a citation leads nowhere: only its words stay.
+  if (href?.includes(CITE)) return <>{children}</>;
   if (!href || !/^\/(?!\/)/.test(href)) {
     return <a href={href} target="_blank" rel="noreferrer noopener" className={LINK}>{children}</a>;
   }
@@ -98,11 +100,11 @@ const COMPONENTS: Components = {
   hr: () => <hr className="my-4 border-line-subtle" />,
   a: ({ href, children }) => (href?.startsWith(CITE) ? <Cited cite={href.slice(CITE.length)} /> : <ChatLink href={href}>{children}</ChatLink>),
   // A picture would load from wherever the model points, which could carry data out. It stays a link.
-  img: ({ src, alt }) => (
+  img: ({ src, alt }) => (typeof src === "string" && src.includes(CITE) ? null : (
     <a href={typeof src === "string" ? src : undefined} target="_blank" rel="noreferrer noopener" className="focus-ring rounded-sm text-accent-default underline underline-offset-2">
       {alt || t("chat.image")}
     </a>
-  ),
+  )),
   table: ({ children }) => (
     <div className="my-3 overflow-x-auto rounded-lg bg-surface-card px-4 py-1">
       <table className="w-full border-collapse text-left tabular-nums">{children}</table>

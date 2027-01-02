@@ -1720,6 +1720,8 @@ LEAD_SHOWN = ALWAYS_SHOWN | {
     "list_tasks", "list_reminders", "create_tasks", "create_reminders", "list_mail_folders",
     "list_rules", "list_routines", "list_panels", "wake_me",
     "team_assign", "team_inbox", "team_message", "team_close",
+    # Offered only where a model can make one (build_tools), so it costs nothing elsewhere.
+    "make_picture",
 }  # fmt: skip
 MAIL_SHOWN = ALWAYS_SHOWN | {
     "search_mail", "read_thread", "read_recipients", "list_mail",
@@ -4224,7 +4226,7 @@ def build_tools(
                 return results.not_done(str(error), "unavailable", next_move="Tell the person.")
             words = "-".join(re.findall(r"[A-Za-z0-9]+", prompt)[:6]).lower() or "picture"
             made = save_upload(ctx, f"{words}.png", data)
-            return f"Made {made.name}. The person sees it in the chat. [doc:{made.key}]"
+            return f"Made {made.name}. The person sees it in the chat, so don't link it. [doc:{made.key}]"
 
         return _guarded(
             ctx, session, tool_call_id, "make_picture", "write", ctx.config.home / "memory",
@@ -4682,8 +4684,7 @@ def build_tools(
         (
             make_picture,
             _MakePicture,
-            "Make a picture from words and show it in the chat, or change one made earlier."
-            " Draw charts and diagrams with code instead.",
+            "Make or change a picture (image). Not for charts or diagrams.",
         ),
         (
             web_search,
