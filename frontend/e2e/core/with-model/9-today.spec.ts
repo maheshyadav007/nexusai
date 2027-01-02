@@ -306,7 +306,7 @@ test("NY-32 the divider stands at the middle of Today, whatever the brief's leng
   // On a phone the page scrolls as a whole.
   await page.setViewportSize({ width: 390, height: 844 });
   await settle(page);
-  expect(await page.getByTestId("today-brief").evaluate((box) => getComputedStyle(box).overflowY)).toBe("visible");
+  expect(await page.getByTestId("today-first-half").evaluate((box) => getComputedStyle(box).overflowY)).toBe("visible");
   await expect(page.getByRole("button", { name: "More below" })).toHaveCount(0);
   await shot(page, "NY-32-phone");
   await page.setViewportSize({ width: 1440, height: 900 });

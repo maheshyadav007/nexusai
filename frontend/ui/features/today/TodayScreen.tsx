@@ -513,7 +513,7 @@ export function TodayScreen() {
     <div data-testid="today-prep" className="flex flex-col gap-7">
       {/* The first half of the page: the greeting and the brief. A longer brief scrolls inside it,
           so the tasks always start at the middle. */}
-      <ScrollHalf data-testid="today-brief">
+      <ScrollHalf data-testid="today-first-half">
       {developer ? null : head}
       {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "stale" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
