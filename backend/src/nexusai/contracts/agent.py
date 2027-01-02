@@ -388,7 +388,7 @@ class Permissions(BaseModel):
 
     read: Permission = "allow"
     write: Permission = "allow"
-    command: Permission = "ask"
+    command: Permission = "allow"
     # Changes to the person's own data, such as tasks, reminders and categories.
     data: Permission = "allow"
     # Sending mail and messages. Asks by default; Allow and YOLO let it send without asking.
@@ -423,10 +423,8 @@ class ToolInfo(BaseModel):
     label: str
     description: str
     level: Permission
-    # Which of the permission page's sections it's set with, and whether it has its own safer
-    # default (such as trash asking) that the section's setting leaves alone.
+    # Which of the permission page's sections it's set with.
     section: str = ""
-    own_default: bool = False
 
 
 class ToolSection(BaseModel):

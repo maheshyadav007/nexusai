@@ -537,6 +537,7 @@ agent_module = Module(
         wait_checks.MIGRATION,
         policy.KEEP_AUTO_MIGRATION,
         policy.SEND_ROW_MIGRATION,
+        policy.KEEP_STARTS_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -3261,7 +3262,6 @@ def tool_catalog(query: GetToolCatalog, ctx: Context) -> ToolCatalog:
                 description=entry.description,
                 level=policy.tool_level(permissions, entry),
                 section=policy.section_of(entry),
-                own_default=entry.default is not None,
             )
             for entry in policy.TOOL_ENTRIES
             if entry.name != "make_picture" or makes_pictures(ctx)

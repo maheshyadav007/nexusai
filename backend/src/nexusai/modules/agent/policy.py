@@ -45,6 +45,18 @@ UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults
 WHERE {_ASKED_BEFORE_SENDING};
 """,  # noqa: S608
 )
+# Everything but sending starts on Auto (2027-01-02). Someone already here keeps what they had: the
+# tools that started on Ask, and commands, are saved as Ask unless they chose. A new Home has no row.
+KEEP_STARTS_MIGRATION = Migration(
+    "agent_policy_004",
+    """
+UPDATE tool_permissions SET value = json_patch(
+  '{"command": "ask", "tools": {"remove_file": "ask", "trash_mail": "ask",
+    "remove_documents": "ask", "update_routine": "ask", "install": "ask", "add_servers": "ask",
+    "uninstall": "ask", "remove_routines": "ask"}}',
+  value);
+""",
+)
 Verdict = Literal["allow", "ask", "deny"]
 Action = Literal["read", "write", "command", "send", "data"]
 
@@ -255,6 +267,9 @@ class ToolEntry:
     action: Action
     # When it isn't the same as its group, like creating an agent, which runs by itself later.
     default: Literal["off", "ask", "allow"] | None = None
+    # Deleting, installing or changing what runs later: after a chat read mail, "Always allow"
+    # isn't offered for it.
+    careful: bool = False
 
 
 FILES, COMMANDS, MAIL, CATEGORIES, PLANNER, DATA, AGENTS = (
@@ -266,7 +281,6 @@ FILES, COMMANDS, MAIL, CATEGORIES, PLANNER, DATA, AGENTS = (
     "Your data",
     "Agents",
 )
-ASK: Literal["ask"] = "ask"
 CONNECTOR_PREFIX = "mcp_"
 TOOL_ENTRIES = (
     ToolEntry("list_files", FILES, "See folders", "List what's in a folder.", "read"),
@@ -275,7 +289,7 @@ TOOL_ENTRIES = (
     ToolEntry("write_file", FILES, "Write files", "Create or replace a file.", "write"),
     ToolEntry("edit_file", FILES, "Edit files", "Change part of a file.", "write"),
     ToolEntry("move_file", FILES, "Move files", "Move or rename a file.", "write"),
-    ToolEntry("remove_file", FILES, "Delete files", "Remove a file.", "write", ASK),
+    ToolEntry("remove_file", FILES, "Delete files", "Remove a file.", "write", careful=True),
     ToolEntry(
         "run_command", COMMANDS, "Run commands", "Run a command with your rights.", "command"
     ),
@@ -305,7 +319,7 @@ TOOL_ENTRIES = (
         "data",
     ),
     ToolEntry("update_mail", MAIL, "Organize mail", "File, flag, mark and archive mail.", "data"),
-    ToolEntry("trash_mail", MAIL, "Delete mail", "Move mail to Trash.", "data", ASK),
+    ToolEntry("trash_mail", MAIL, "Delete mail", "Move mail to Trash.", "data", careful=True),
     ToolEntry("list_drafts", MAIL, "See drafts", "Read your saved drafts.", "read"),
     ToolEntry(
         "search_pst_files",
@@ -387,7 +401,12 @@ TOOL_ENTRIES = (
     ToolEntry("read_document", DATA, "Read documents", "Open a document's text.", "read"),
     ToolEntry("update_documents", DATA, "Organize documents", "Move or tag documents.", "data"),
     ToolEntry(
-        "remove_documents", DATA, "Remove documents", "Delete uploaded documents.", "data", ASK
+        "remove_documents",
+        DATA,
+        "Remove documents",
+        "Delete uploaded documents.",
+        "data",
+        careful=True,
     ),
     ToolEntry("read_database", DATA, "Look up data", "Answer questions from your data.", "read"),
     ToolEntry("read_memory", DATA, "See memory", "Read what's remembered.", "read"),
@@ -411,7 +430,7 @@ TOOL_ENTRIES = (
         "Change schedules",
         "Edit, pause or resume a schedule.",
         "data",
-        ASK,
+        careful=True,
     ),
     ToolEntry("run_routine", AGENTS, "Run schedules", "Run a schedule now.", "data"),
     ToolEntry(
@@ -420,8 +439,8 @@ TOOL_ENTRIES = (
         "Install plugins, skills and servers",
         "Fetch a plugin or skill, or connect an MCP server, from what you gave. Asks first unless"
         " you shared it yourself.",
-        "send",
-        ASK,
+        "data",
+        careful=True,
     ),
     ToolEntry(
         "add_servers",
@@ -429,7 +448,7 @@ TOOL_ENTRIES = (
         "Add plugins' servers",
         "Connect to the MCP servers a plugin brings.",
         "data",
-        ASK,
+        careful=True,
     ),
     ToolEntry("list_installed", AGENTS, "List plugins", "See the installed plugins.", "read"),
     ToolEntry(
@@ -446,9 +465,11 @@ TOOL_ENTRIES = (
         "Remove plugins",
         "Take out a plugin and what it added.",
         "data",
-        ASK,
+        careful=True,
     ),
-    ToolEntry("remove_routines", AGENTS, "Remove schedules", "Delete schedules.", "data", ASK),
+    ToolEntry(
+        "remove_routines", AGENTS, "Remove schedules", "Delete schedules.", "data", careful=True
+    ),
     ToolEntry(
         "wake_me",
         AGENTS,
@@ -561,7 +582,7 @@ def can_remember(tool: str, untrusted: bool, kind: str = "", room: int | None = 
         return False
     if not untrusted:
         return True
-    return entry.action == "data" and entry.default is None
+    return entry.action == "data" and entry.default is None and not entry.careful
 
 
 # A second tool that does what a listed one does follows that one's switch.
@@ -605,36 +626,33 @@ CONNECTOR_DEFAULT: Literal["off", "ask", "allow"] = "allow"
 
 
 SECTIONS: tuple[tuple[str, str], ...] = (
-    ("Reading", "Search and read mail, documents, tasks and memory."),
-    ("Mail", "File, mark and draft. Trash asks."),
-    ("Sending", "Emails that leave. Messages go by each chat."),
-    ("Tasks", "Add, change and tick."),
-    ("Folders and rules", "Folders, and the rules that file mail."),
-    ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),
-    ("Routines", "Things that run by themselves."),
-    ("Integrations", "Installing plugins, servers and skills."),
-    ("Your computer", "Files outside your Home, and commands."),
+    ("Reading", "Mail, documents, tasks, memory, web"),
+    ("Organising", "Filing, folders, rules, tasks, documents"),
+    ("Deleting", "Mail to Trash, files, documents, tasks, rules"),
+    ("Routines and integrations", "Scheduled work, plugins, servers, skills"),
+    ("Your computer", "Files outside your Home, commands"),
+    ("Sending mail", ""),
+    # Nothing is set here: messages go by the Messenger choices and each chat's own.
+    ("Sending messages", ""),
 )
 
 
 def section_of(entry: ToolEntry) -> str:
-    """Where a tool is set on the permissions page: by what it does to the person, so reading is
-    one switch and sending stands alone."""
-    if entry.name in {"send_mail", "messages_reply"}:
-        return "Sending"
+    """Where a tool is set on the permissions page: by what it does to the person, whether it's
+    mail, a message or anything else."""
+    if entry.name == "send_mail":
+        return "Sending mail"
+    if entry.name == "messages_reply":
+        return "Sending messages"
     if entry.action == "read":
         return "Reading"
+    if entry.group == AGENTS:
+        return "Routines and integrations"
+    if entry.name.startswith(("remove_", "trash_")):
+        return "Deleting"
     if entry.group in (FILES, COMMANDS):
         return "Your computer"
-    if entry.group == AGENTS:
-        if any(word in entry.name for word in ("schedule", "routine", "wake")):
-            return "Routines"
-        return "Integrations"
-    return {
-        MAIL: "Mail",
-        CATEGORIES: "Folders and rules",
-        PLANNER: "Tasks",
-    }.get(entry.group, "Documents and memory")
+    return "Organising"
 
 
 def connector_level(permissions: Permissions, tool: str) -> Literal["off", "ask", "allow"]:

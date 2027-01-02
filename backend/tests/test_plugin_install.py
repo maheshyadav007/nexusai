@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fake_mcp import SSE_URL, URL, FakeMcp, running
+from nexusai.contracts.agent import Permissions
 from nexusai.modules.agent import installs
 from test_agent_work import (
     app_config,  # noqa: F401
@@ -176,6 +177,9 @@ def test_every_tool_that_takes_a_call_id_declares_it_so_the_model_never_has_to_s
 def test_posty_proposes_a_plugin_from_a_folder_through_its_tool(
     client: TestClient, script: Any, tmp_path: Path
 ) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(tools={"install": "ask"}).model_dump()
+    )
     from nexusai.modules.agent.providers import TextChunk, ToolCall
     from test_agent_work import wait
     from test_chat_engine_tools import (
@@ -238,6 +242,9 @@ def test_mcp_settings_alone_install_from_a_folder_or_a_single_file(
 
 
 def test_posty_adds_an_mcp_server_by_its_address_alone(client: TestClient, script: Any) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(tools={"install": "ask"}).model_dump()
+    )
     from nexusai.modules.agent.providers import TextChunk, ToolCall
     from test_agent_work import wait
     from test_chat_engine_tools import approve_one, chat_in_background, last_result, new_session
@@ -288,6 +295,9 @@ def _ask_posty(client: TestClient, script: Any, arguments: dict[str, Any]) -> st
 
 
 def test_posty_adds_a_server_with_its_headers_and_timeout(client: TestClient, script: Any) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(tools={"install": "ask"}).model_dump()
+    )
     state = FakeMcp(required_header=("X-Api-Key", "k-77"))
     server = running(state)
     next(server)
@@ -312,6 +322,9 @@ def test_posty_adds_a_server_with_its_headers_and_timeout(client: TestClient, sc
 
 
 def test_posty_adds_servers_from_pasted_standard_settings(client: TestClient, script: Any) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(tools={"install": "ask"}).model_dump()
+    )
     state = FakeMcp(sse=True, required_token="tok-5")
     server = running(state)
     next(server)
@@ -435,6 +448,9 @@ def test_a_plugin_from_the_persons_own_folder_installs_in_one_step(
 def test_a_server_the_person_named_is_added_without_asking_and_one_they_didnt_asks(
     client: TestClient, script: Any
 ) -> None:
+    client.post(
+        "/api/commands/permissions.save", json=Permissions(tools={"install": "ask"}).model_dump()
+    )
     from nexusai.modules.agent.providers import TextChunk, ToolCall
     from test_agent_work import wait
     from test_chat_engine_tools import approve_one, chat_in_background, new_session

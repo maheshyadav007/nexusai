@@ -214,6 +214,7 @@ def test_undo_removes_a_file_that_didnt_exist(
 def test_a_command_waits_for_approval_then_runs_and_the_stream_stays_open(
     client: TestClient, script: Script, config: Config
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     marker = config.home / "scratch" / session / "ran.txt"
     script.replies = [
@@ -266,6 +267,7 @@ def test_a_command_waits_for_approval_then_runs_and_the_stream_stays_open(
 def test_a_declined_command_never_runs_and_the_agent_is_told(
     client: TestClient, script: Script, config: Config
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     marker = config.home / "scratch" / session / "ran.txt"
     script.replies = [
@@ -288,6 +290,7 @@ def test_a_declined_command_never_runs_and_the_agent_is_told(
 def test_allow_for_session_stops_asking_for_the_same_kind_only(
     client: TestClient, script: Script, config: Config
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     script.replies = [
         [ToolCall("c1", "run_command", {"command": "echo one"})],
@@ -314,6 +317,7 @@ def test_allow_for_session_stops_asking_for_the_same_kind_only(
 def test_allowed_for_session_says_why_it_asks_again_after_reading_mail(
     client: TestClient, script: Script, config: Config
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     script.replies = [
         [ToolCall("c1", "run_command", {"command": "echo one"})],
@@ -337,6 +341,7 @@ def test_allowed_for_session_says_why_it_asks_again_after_reading_mail(
 def test_several_tool_calls_in_one_step_each_get_decided(
     client: TestClient, script: Script, config: Config
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     script.replies = [
         [
@@ -611,6 +616,7 @@ def test_waiting_sessions_survive_a_restart_and_finish_when_approved(
     app_config: Config, script: Script
 ) -> None:
     with TestClient(create_app(app_config), base_url="http://127.0.0.1:4100") as first:
+        first.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
         session = new_session(first)
         marker = app_config.home / "scratch" / session / "ran.txt"
         script.replies = [
@@ -821,7 +827,7 @@ HOME = Path("/h")
         ("write", HOME / "documents/a", True, {}, "ask"),
         ("write", Path("/etc/x"), True, {"full_computer_access": True}, "ask"),
         ("write", HOME / "scratch/a", False, {"write": "off"}, "deny"),
-        ("command", None, False, {}, "ask"),
+        ("command", None, False, {}, "allow"),
         ("command", None, False, {"command": "allow"}, "allow"),
         ("command", None, False, {"command": "off"}, "deny"),
         ("command", None, True, {"command": "allow"}, "ask"),

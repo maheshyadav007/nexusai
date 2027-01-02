@@ -183,6 +183,7 @@ def test_deleting_a_chat_that_waits_takes_its_question_away(
     client: TestClient,  # noqa: F811
     script: Script,  # noqa: F811
 ) -> None:
+    client.post("/api/commands/permissions.save", json=Permissions(command="ask").model_dump())
     session = new_session(client)
     script.replies = [[ToolCall("c1", "run_command", {"command": "echo hi"})]]
     start_turn(client, session, "Run it")

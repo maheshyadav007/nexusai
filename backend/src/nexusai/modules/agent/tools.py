@@ -2866,7 +2866,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Fetch a skill from {url}",
             f"{url}\n\nWhat comes back is only a proposal. You review it before it's used.",
@@ -3046,7 +3046,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Fetch a plugin from {source}",
             f"{source}\n\nNothing is installed from it yet: what it brings is shown first, unless"
@@ -3182,7 +3182,7 @@ def build_tools(
             session,
             tool_call_id,
             "install",
-            "send",
+            "data",
             None,
             f"Connect to the MCP server {names}",
             "\n".join(f"{s.name}: {s.url} ({s.transport})" for s in found)
