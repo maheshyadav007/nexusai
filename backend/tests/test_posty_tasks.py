@@ -1192,6 +1192,9 @@ def test_opening_a_matter_again_brings_back_the_task_that_closed_it(
     wait(idle, "the sent copy to be looked at")
     with db().transaction() as tx:
         tx.execute("UPDATE threads SET status = 'waiting_on_others' WHERE id = ?", (thread,))
+        # The task was given its matter by hand above, after the mail had gone: when the sent copy
+        # was looked at before that, it has a matter of its own by now.
+        tx.execute("DELETE FROM matter_threads WHERE thread = ?", (thread,))
 
     assert matters.link(agent.current().ctx, thread) == matter
 

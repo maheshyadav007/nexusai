@@ -50,7 +50,7 @@ def test_one_mail_in_a_chat(
     session = new_session(client)
     mail = script.call("send_mail", to=["ravi@example.com"], subject="Hi", body="Lunch?")
     said = say_all(client, script, session, "Mail Ravi about lunch", [mail], [TextChunk("Ok.")])
-    assert ("send now" in said) is at_once and ("keep the message ready" in said) is not at_once
+    assert ("sends now" in said) is at_once and ("keeps the message ready" in said) is not at_once
     assert len(fake.sent) == at_once and not approvals(client)
     kept = ask(client, "tasks.prepared", session=session)["messages"]
     assert [(m["message"]["to_name"], m["message"]["state"]) for m in kept] == [
@@ -74,11 +74,13 @@ def test_one_mail_in_a_chat(
     assert "To Ravi Kumar" in said and "was sent" in said
 
 
-@pytest.mark.parametrize(("mode", "at_once"), MODES)
+@pytest.mark.parametrize("mode", ["ask", "auto"])  # Approvals has no say in a Messenger send
+@pytest.mark.parametrize(("level", "at_once"), [("ask", False), ("auto", True)])
 def test_one_message_in_a_room(
-    client: TestClient, script: Posty, room: int, mode: str, at_once: bool
+    client: TestClient, script: Posty, room: int, mode: str, level: str, at_once: bool
 ) -> None:
-    switch(client, room, "when_i_ask")
+    rules = {"messaged": "off", "tagged": "ask", "posty": level}
+    do(client, "messages.room.set", id=room, posty=rules)
     permissions(client, mode)
     session = new_session(client)
     reply = script.call("messages_reply", room=room, text="The plan is in Documents")
