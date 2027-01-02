@@ -454,7 +454,7 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 room_row["kind"],
                 person,
                 handles,
-                own is not None,
+                own is not None and not _typed(tx, own),
                 _answers(tx, batch.source, message.reply_to),
             )
             if existing is None:
@@ -682,6 +682,17 @@ def _insert(
             (identifier, source, ref.source_person_id),
         )
     return identifier
+
+
+def _typed(tx: Any, outbox: str) -> bool:
+    """The person wrote this send themselves here, so it asks Posty like one typed in the
+    messenger. A forward carries someone else's words, and never does."""
+    return bool(
+        tx.execute(
+            "SELECT 1 FROM chat_outbox WHERE id = ? AND by_person = 1 AND forwarded_from IS NULL",
+            (outbox,),
+        ).fetchone()
+    )
 
 
 def _answers(tx: Any, source: str, reply_to: str | None) -> str | None:
