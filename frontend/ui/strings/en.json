@@ -1655,6 +1655,8 @@
   "chat.copyRaw": "Copy raw reply",
   "chat.copyRaw.none": "No raw reply was kept for this answer",
   "chat.copied": "Copied",
+  "chat.picture.open": "Open the picture",
+  "chat.picture.alt": "A picture made in this chat",
   "chat.image": "Image link",
   "chat.code": "Code",
   "chat.edit": "Edit",

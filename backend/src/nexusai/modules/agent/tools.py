@@ -76,12 +76,15 @@ from nexusai.modules.agent import (
 )
 from nexusai.modules.agent.policy import Action
 from nexusai.modules.agent.prompt_data import untrusted
+from nexusai.modules.agent.providers import ModelNotConfigured, ModelUnavailable
 from nexusai.modules.connectors import module as connectors
 from nexusai.modules.documents.module import get_document as _get_document
 from nexusai.modules.documents.module import list_documents as _list_documents
+from nexusai.modules.documents.module import save_upload
 from nexusai.modules.mail import accounts, outgoing, quotes, readers, store
 from nexusai.modules.mail.extract import extract_safely, looks_like_text
 from nexusai.modules.mail.module import run_search
+from nexusai.modules.models import module as models
 from nexusai.modules.planner import module as planner
 
 log = structlog.get_logger()
@@ -1389,6 +1392,16 @@ class _SearchDocuments(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
+class _MakePicture(BaseModel):
+    prompt: str = Field(min_length=3, max_length=4000, description="What the picture shows.")
+    change: str = Field(
+        default="",
+        max_length=40,
+        description="The key of an earlier picture (u:3) to change, if this changes one.",
+    )
+    tool_call_id: Annotated[str, InjectedToolCallId]
+
+
 class _WebSearch(BaseModel):
     query: str = Field(
         min_length=1, max_length=400, description="What to look for, in a few words."
@@ -2131,6 +2144,11 @@ def build_tools(
     setting_up: bool = False,
 ) -> list[StructuredTool]:
     """With `setting_up`, propose_task sets up a whole task with the person (Posty's own chats)."""
+    # Not offered at all where no model here can make one, so nothing changes for those people.
+    if not models.makes_pictures(ctx):
+        withheld |= {"make_picture"}
+        if allowed is not None:
+            allowed -= {"make_picture"}
     RUN_CONTROLS[session] = control
     # A new run counts its repeats from nothing; turn ids alone can repeat after a restart.
     _SEEN.pop(session, None)
@@ -4131,6 +4149,37 @@ def build_tools(
         note = f"[Page {page}. {tool} with page={page + 1} for more.]" if more else ""
         return _untrusted(paging.joined(_found_lines(rows), note))
 
+    def make_picture(prompt: str, tool_call_id: str, change: str = "") -> str:
+        def work() -> str:
+            base = pictures.open_all(ctx, [change])[change][0] if change else None
+            if change and base is None:
+                return results.not_done(
+                    f"{change} isn't a picture that can be opened",
+                    "bad_input",
+                    next_move="Take the key from the picture made earlier.",
+                )
+            try:
+                rows = ctx.bus.db.fetch_all(
+                    "SELECT agent FROM agent_sessions WHERE id = ?", (session,)
+                )
+                data = gateway.make_picture(
+                    ctx,
+                    agent=rows[0]["agent"] if rows else "",
+                    session=session,
+                    prompt=prompt,
+                    base=base,
+                )
+            except (ModelNotConfigured, ModelUnavailable) as error:
+                return results.not_done(str(error), "unavailable", next_move="Tell the person.")
+            words = "-".join(re.findall(r"[A-Za-z0-9]+", prompt)[:6]).lower() or "picture"
+            made = save_upload(ctx, f"{words}.png", data)
+            return f"Made {made.name}. The person sees it in the chat. [doc:{made.key}]"
+
+        return _guarded(
+            ctx, session, tool_call_id, "make_picture", "write", ctx.config.home / "memory",
+            f"Make a picture: {prompt[:80]}", prompt, False, work,
+        )  # fmt: skip
+
     def web_search(query: str, tool_call_id: str, page: int = 1) -> str:
         return _guarded(
             ctx, session, tool_call_id, "web_search", "read", ctx.config.home / "memory",
@@ -4578,6 +4627,12 @@ def build_tools(
             "Find the person's own documents (their files and mail attachments) by words in their"
             " name or text. Returns keys for read_document. For how NexusAI works, use the"
             " nexusai-guide skill.",
+        ),
+        (
+            make_picture,
+            _MakePicture,
+            "Make a picture from words and show it in the chat, or change one made earlier."
+            " Draw charts and diagrams with code instead.",
         ),
         (
             web_search,

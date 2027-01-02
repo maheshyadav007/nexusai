@@ -327,6 +327,16 @@ def _provider_row(ctx: Context) -> dict[str, Any]:
     return json.loads(rows[0]["value"]) if rows else {"provider": "chatgpt"}
 
 
+def makes_pictures(ctx: Context) -> bool:
+    """Only the ChatGPT sign-in makes pictures, and only where it's the model in use."""
+    return active_settings(ctx).provider == "chatgpt" and _stored_tokens(ctx) is not None
+
+
+def chatgpt_model(ctx: Context) -> str | None:
+    """The ChatGPT model picked, whatever the default provider is."""
+    return _selected(ctx)
+
+
 def active_settings(ctx: Context) -> ActiveModel:
     raw = _provider_row(ctx)
     if system := ctx.config.system_model:

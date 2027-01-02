@@ -23,6 +23,22 @@ CHECKS = {
 }
 
 
+# A plain orange picture, as base64 PNG: what every made picture looks like here.
+PIXELS = (
+    "iVBORw0KGgoAAAANSUhEUgAAAUAAAADICAIAAAAWZq/8AAACYklEQVR4nO3TQQ3AIADAQJgu1CEWHfPAhzS5U9BP"
+    "59lrAE3f6wDgnoEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMw"
+    "hBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZg"
+    "CDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczA"
+    "EGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iB"
+    "IczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjAD"
+    "Q5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEG"
+    "hjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIM"
+    "DGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZ"
+    "GMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAyj6wejPQM0jYbklwAAAABJ"
+    "RU5ErkJggg=="
+)
+
+
 def token(name: str, *, expires_in: int = 3600) -> str:
     claims = {
         "exp": int(time.time()) + expires_in,
@@ -112,6 +128,16 @@ def create_fake() -> FastAPI:
             state["bodies"].append(body)
 
         last = body["input"][-1]
+        if body.get("tools") == [{"type": "image_generation"}]:
+            made = {"type": "image_generation_call", "result": PIXELS}
+            events = [
+                {"type": "response.output_item.done", "item": made},
+                {"type": "response.completed", "response": {"usage": {"input_tokens": 5}}},
+            ]
+            return Response(
+                "".join(f"data: {json.dumps(e)}\n\n" for e in events),
+                media_type="text/event-stream",
+            )
         said = "".join(p.get("text", "") for p in last.get("content", []) if isinstance(p, dict))
 
         # "use tool … then fail": the model goes away once the tool has answered.
