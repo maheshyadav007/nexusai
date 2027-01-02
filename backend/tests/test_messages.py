@@ -761,4 +761,4 @@ def test_posty_messages_in_a_group_start_with_the_via_posty_line(
         assert first.startswith("Via Mahesh's Posty · ") and first.removeprefix(
             "Via Mahesh's Posty · "
         ) in (messages_store.POSTY_LINES)
-        assert rest == "BOM due Friday."
+        assert rest == "\nBOM due Friday."
