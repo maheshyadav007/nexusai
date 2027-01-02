@@ -164,7 +164,9 @@ def run_command(args: argparse.Namespace) -> int:
         env = {
             **os.environ,
             # The app of this checkout, not whichever one the virtualenv was made for.
-            "PYTHONPATH": os.pathsep.join(str(BACKEND / part) for part in ("src", "evals", "tests")),
+            "PYTHONPATH": os.pathsep.join(
+                str(BACKEND / part) for part in ("src", "evals", "tests")
+            ),
         }
         try:
             with (folder / "worker.log").open("w") as log:
