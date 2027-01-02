@@ -56,9 +56,9 @@ function ToolRow({ tool }: { tool: ConnectorTool }) {
   const permissions = usePermissions();
   const save = useSavePermissions();
   const options = [
+    { value: "off", label: t("permissions.off") },
     { value: "ask", label: t("permissions.ask") },
     { value: "allow", label: t("permissions.allow") },
-    { value: "off", label: t("permissions.off") },
   ];
   // A server's tools run without asking unless set otherwise (decided 2026-11-26).
   const value = (permissions.data?.tools?.[tool.id] ?? "allow") as Level;

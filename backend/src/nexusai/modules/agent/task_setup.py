@@ -247,7 +247,7 @@ def _in_room(ctx: Context, person: _Person, said: str, thread: int | None) -> Ta
     except CommandError:
         return f"How to reach {person.name}? There's no room {room}"
     name = view.room.name
-    if not view.room.can_send or view.room.reply_where != "source":
+    if not view.room.can_send:
         # Nothing can be sent there, so mail is the way.
         return _by_mail(ctx, person, said, thread)
     if not waits.posty_on(db, messages_store.get_room(db, room)):

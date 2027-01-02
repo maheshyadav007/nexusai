@@ -641,7 +641,7 @@ def test_sending_stops_at_the_hourly_limit(config: Config, script: TeamScript) -
                 " started, duration_ms) VALUES ('x', 'y', 'send_mail', '', 'Sent.', 'done', ?, 0)",
                 (time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),),
             )
-        post(client, "permissions.save", {"mode": "auto", "yolo": True})
+        post(client, "permissions.save", {"yolo": True})
         session = post(client, "session.create")["id"]
         send = {"to": ["a@b.example"], "subject": "Hi", "body": "Hi"}
         script.say(lead(), [ToolCall("s", "send_mail", send)], [TextChunk("ok")])

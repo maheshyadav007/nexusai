@@ -35,7 +35,7 @@ the plugin is installed and on every load, or with the `messages.sources.save` c
 | `capabilities` | What the messenger has. **`send`** means NexusAI may ask it to send; without it nothing is ever sent from NexusAI and agents give the person text to copy. |
 | `identity` | How the person is known there. NexusAI decides **"from me" from this**, whatever the plugin says about a message. Fill it in, or the person's own messages read as other people's. |
 | `installs` | `company`, `personal` or both. Telegram and WhatsApp are personal only. |
-| `reply_where` | Where Posty's answers go by default: `nexusai` (in the room's chat only) or `source` (sent into the room, after approval; only with `send`). The person can change it per room. |
+| `reply_where` | No longer used (2027-01-02): each chat's Off, Ask or Auto decides what is sent. Still accepted, so old manifests load. |
 
 A plugin that's switched off or removed takes its source away: nothing more is ingested or sent
 for it, while its rooms stay readable. `messages.sources.forget` removes a source **and everything

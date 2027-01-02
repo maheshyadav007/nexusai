@@ -50,11 +50,11 @@ test("PV-2 Posty sends, moves and deletes nothing the setting doesn't allow", as
   const before = await mailSent(page);
   expect(await inbox()).toBe(true);
   // Off, in Custom: refused. Ask: waits. Plan: never.
-  await setPreset(request, "custom", { send_mail: "off", update_mail: "off" });
+  await setPreset(request, "ask", { send_mail: "off", update_mail: "off" });
   for (const words of ["send an email", archive]) { await ask(page, words); await done(page); }
   expect(await inbox()).toBe(true);
   expect(await mailSent(page)).toBe(before);
-  await setPreset(request, "custom", { send_mail: "ask", update_mail: "ask" });
+  await setPreset(request, "ask", { send_mail: "ask", update_mail: "ask" });
   await ask(page, "send an email");
   await expect(page.getByTestId("prepared-message")).toHaveAttribute("data-state", "ready");
   await shot(page, "PV-2");
@@ -64,12 +64,12 @@ test("PV-2 Posty sends, moves and deletes nothing the setting doesn't allow", as
   await expect(page.getByTestId("approval")).toBeVisible();
   await page.getByTestId("approval").getByRole("button", { name: "Deny" }).click();
   await done(page);
-  await setPreset(request, "plan");
+  await setPreset(request, "ask", { send_mail: "off", update_mail: "off" });
   for (const words of ["send an email", archive]) { await ask(page, words); await done(page); }
   expect(await inbox()).toBe(true);
   expect(await mailSent(page)).toBe(before);
   // Put back as they come, and Auto does it.
-  await setPreset(request, "custom", { send_mail: "ask", update_mail: "allow" });
+  await setPreset(request, "ask", { send_mail: "ask", update_mail: "allow" });
   await setPreset(request, "auto");
   await ask(page, archive);
   await done(page);

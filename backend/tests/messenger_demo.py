@@ -195,7 +195,14 @@ def seed(
     sessions: dict[str, str] = {}
     for key, mode, prompt, answer in cases if provider else []:
         room = mapped[key]
-        command("messages.room.set", {"id": room, "pinned": True, "ai_level": "when_i_ask"})
+        command(
+            "messages.room.set",
+            {
+                "id": room,
+                "pinned": True,
+                "posty": {"messaged": "off", "tagged": "off", "posty": "auto"},
+            },
+        )
         session = command("messages.roomSession", {"id": room}).session
         sessions[key] = session
         assert provider is not None

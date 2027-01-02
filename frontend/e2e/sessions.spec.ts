@@ -39,9 +39,9 @@ let permissions: Record<string, unknown> = {};
 test.beforeAll(async ({ request }) => {
   await request.post("/api/home/choose", { data: { path: `${process.env.E2E_HOME}/NexusAI` } });
   await request.post("/api/commands/onboarding.finish", { data: {} });
-  // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Custom.
+  // Auto / YOLO is the default (2026-12-01). These tests check the asking itself, which needs Ask.
   permissions = await (await request.post("/api/queries/permissions.get", { data: {} })).json();
-  await request.post("/api/commands/permissions.save", { data: { ...permissions, mode: "custom", yolo: false } });
+  await request.post("/api/commands/permissions.save", { data: { ...permissions, yolo: false } });
   await connect(request);
 });
 
@@ -214,7 +214,7 @@ test("a command waits for approval in the session, then runs and finishes", asyn
   await expect(page.getByTestId("session-status")).toContainText("Waiting for you");
   await noViolations(page);
 
-  await approval.getByRole("button", { name: "Approve once" }).click();
+  await approval.getByRole("button", { name: "Allow once" }).click();
   await expect(page.getByTestId("agent-message").last()).toContainText("Tool said: from-the-agent");
   await page.getByTestId("thinking").getByRole("button").first().click();
   await expect(page.getByTestId("tool-call")).toContainText("Ran command");

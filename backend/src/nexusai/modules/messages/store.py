@@ -11,7 +11,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from nexusai.contracts.messages import (
-    AiLevel,
     FoundMessage,
     Held,
     IngestBatch,
@@ -24,6 +23,7 @@ from nexusai.contracts.messages import (
     OutgoingMessage,
     PersonRef,
     Reaction,
+    Reply,
     RoomPostyRules,
     RoomRow,
     RoomView,
@@ -89,7 +89,13 @@ CREATE TABLE chat_outbox (
 )
 SOURCE = "messages"
 # Tags that set something off, saved as events; from_me only marks the message.
-EVENT_TAGS: tuple[Tag, ...] = ("mentions_posty", "mentions_me", "mentions_my_team", "mentions_all")
+EVENT_TAGS: tuple[Tag, ...] = (
+    "mentions_posty",
+    "mentions_me",
+    "to_me",
+    "mentions_my_team",
+    "mentions_all",
+)
 # Shown to the person with a marker on the room.
 ROOM_RULES_MIGRATION = Migration(
     "chat_room_posty_001",
@@ -142,21 +148,100 @@ INSERT INTO chat_connected (source, at)
 )
 
 
-def defaults_of(manifest: MessageSource | None) -> RoomPostyRules | None:
-    """The one place a messenger's room defaults live: its source's settings. None: the source
-    has no per-room Posty rules (it uses the AI level)."""
-    if manifest is None or not manifest.settings.get("matrix"):
-        return None
-    return RoomPostyRules.model_validate(manifest.settings.get("posty_defaults", {}))
+def _rules_sql(old: str) -> str:
+    """An old on/off-and-mode rule set (a JSON column or path) as Off, Ask or Auto."""
+
+    def was(name: str, otherwise: str) -> str:
+        return f"COALESCE(json_extract({old}, '$.{name}'), {otherwise})"
+
+    me, posty = was("on_me", "0"), was("on_posty", "1")
+    alone, behalf = was("direct_mode", "'auto'"), was("behalf_mode", "'plan'")
+    return f"""json_object(
+      'messaged', CASE WHEN {me} THEN CASE WHEN {behalf} = 'auto' THEN 'auto' ELSE 'ask' END
+        ELSE 'off' END,
+      'tagged', CASE WHEN {me} AND {behalf} = 'auto' THEN 'auto' WHEN {me} OR {posty} THEN 'ask'
+        ELSE 'off' END,
+      'posty', CASE WHEN NOT {posty} THEN 'off' WHEN {alone} IN ('confirm', 'plan') THEN 'ask'
+        ELSE 'auto' END)"""
 
 
-def rules_of(
-    db: Database, room: Any, manifest: MessageSource | None = None
-) -> RoomPostyRules | None:
-    """A room's own rules if it chose them, else its messenger's defaults (None: the AI level)."""
+_SAVED_DEFAULTS = "json_extract(manifest, '$.settings.posty_defaults')"
+
+
+_NEW_DEFAULTS = RoomPostyRules().model_dump_json()
+
+
+# The "send answers to rooms" switch is gone: where it was off, Auto becomes Ask, so nothing starts
+# sending by itself.
+_SWITCH_GONE = f"""
+UPDATE chat_rooms SET posty_rules = replace(coalesce(posty_rules,
+  (SELECT {_SAVED_DEFAULTS} FROM chat_sources WHERE id = chat_rooms.source), '{_NEW_DEFAULTS}'),
+  '"auto"', '"ask"')
+WHERE (posty_rules IS NOT NULL OR reply_where IS NOT NULL) AND coalesce(reply_where,
+  (SELECT json_extract(manifest, '$.reply_where') FROM chat_sources WHERE id = chat_rooms.source),
+  'nexusai') = 'nexusai';
+UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults', json(replace(
+  coalesce({_SAVED_DEFAULTS}, '{_NEW_DEFAULTS}'), '"auto"', '"ask"')))
+WHERE coalesce(json_extract(manifest, '$.reply_where'), 'nexusai') = 'nexusai';
+"""  # noqa: S608
+
+
+# Off, Ask or Auto in place of two switches, two modes and the older AI level (2027-01-02). A chat
+# that had everything off stays off. What the person sent with Reply is theirs, not Posty's.
+REPLY_RULES_MIGRATION = Migration(
+    "chat_reply_rules_001",
+    f"""
+ALTER TABLE chat_outbox ADD COLUMN by_person INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE chat_outbox ADD COLUMN forwarded_from TEXT;
+UPDATE chat_rooms SET posty_rules = {_rules_sql("posty_rules")} WHERE posty_rules IS NOT NULL;
+UPDATE chat_rooms SET posty_rules = CASE ai_level
+  WHEN 'off' THEN '{{"messaged":"off","tagged":"off","posty":"off"}}'
+  WHEN 'when_i_ask' THEN '{{"messaged":"off","tagged":"off","posty":"auto"}}' END
+WHERE posty_rules IS NULL AND source NOT IN
+  (SELECT id FROM chat_sources WHERE json_extract(manifest, '$.settings.matrix') = 1);
+UPDATE chat_sources SET manifest = json_set(
+  manifest, '$.settings.posty_defaults', json({_rules_sql(_SAVED_DEFAULTS)}))
+WHERE json_extract(manifest, '$.settings.posty_defaults') IS NOT NULL;
+{_SWITCH_GONE}""",  # noqa: S608
+)
+
+
+def defaults_of(manifest: MessageSource | None) -> RoomPostyRules:
+    """The one place a messenger's room defaults live: its source's settings."""
+    saved = manifest.settings.get("posty_defaults", {}) if manifest is not None else {}
+    return RoomPostyRules.model_validate(saved)
+
+
+def rules_of(db: Database, room: Any, manifest: MessageSource | None = None) -> RoomPostyRules:
+    """A room's own rules if it chose them, else its messenger's defaults."""
     if room["posty_rules"]:
         return RoomPostyRules.model_validate_json(room["posty_rules"])
     return defaults_of(manifest or source_of(db, room["source"]))
+
+
+def level_for(rules: RoomPostyRules, kind: str, tag: str) -> Reply:
+    """What Posty does for one tag in a chat of this kind."""
+    if tag == "mentions_posty":
+        return rules.posty
+    if kind == "direct":
+        return rules.messaged if tag in ("mentions_me", "to_me") else "off"
+    return rules.tagged if tag == "mentions_me" else "off"
+
+
+def is_off(rules: RoomPostyRules, kind: str) -> bool:
+    """Everything that applies to this kind of chat is off: Posty leaves it alone."""
+    theirs = rules.messaged if kind == "direct" else rules.tagged
+    return theirs == "off" and rules.posty == "off"
+
+
+def off_rooms(db: Database) -> set[int]:
+    """The chats work that starts by itself can't read."""
+    found = {s.id: s for s in sources(db)}
+    return {
+        int(room["id"])
+        for room in db.fetch_all("SELECT id, kind, source, posty_rules FROM chat_rooms")
+        if is_off(rules_of(db, room, found.get(room["source"])), room["kind"])
+    }
 
 
 MARKED = ("mentions_posty", "mentions_me", "mentions_my_team", "mentions_all")
@@ -364,7 +449,14 @@ def ingest(ctx: Context, batch: IngestBatch, origin: str) -> IngestResult:
                 sent_at,
                 tagging.from_person(message, person),
             )
-            found = tagging.tags_for(message, room_row["kind"], person, handles, own is not None)
+            found = tagging.tags_for(
+                message,
+                room_row["kind"],
+                person,
+                handles,
+                own is not None,
+                _answers(tx, batch.source, message.reply_to),
+            )
             if existing is None:
                 identifier = _insert(
                     tx, batch.source, room_row["id"], message, found, received, times
@@ -592,6 +684,24 @@ def _insert(
     return identifier
 
 
+def _answers(tx: Any, source: str, reply_to: str | None) -> str | None:
+    """Whose message a reply is to, when it's the person's: "posty" when Posty sent it."""
+    if not reply_to:
+        return None
+    parent = tx.execute(
+        "SELECT id, from_me FROM chat_messages WHERE source = ? AND source_message_id = ?",
+        (source, reply_to),
+    ).fetchone()
+    if parent is None or not parent["from_me"]:
+        return None
+    sent = tx.execute(
+        "SELECT 1 FROM chat_outbox WHERE source = ? AND by_person = 0"
+        " AND (message = ? OR sent_id = ?)",
+        (source, parent["id"], reply_to),
+    ).fetchone()
+    return "posty" if sent else "me"
+
+
 def _events(
     identifier: int,
     room: Any,
@@ -606,7 +716,6 @@ def _events(
             room=int(room["id"]),
             message=identifier,
             tag=tag,
-            ai_level=room["ai_level"],
             room_kind=room["kind"],
             source=source,
             sender=message.sender.display_name or message.sender.source_person_id,
@@ -704,7 +813,6 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
     mention_counts = summary(db, room["id"])
     manifest = manifests.get(room["source"])
     can_send = room_can_send(room, manifest)
-    reply = room["reply_where"] or (manifest.reply_where if manifest else "nexusai")
     return RoomRow(
         id=room["id"],
         source=room["source"],
@@ -720,12 +828,10 @@ def room_row(db: Database, room: Any, manifests: dict[str, MessageSource]) -> Ro
         last_at=room["last_at"],
         last_text=(None if last[0]["deleted_at"] else last[0]["text"][:200]) if last else None,
         pinned=bool(room["pinned"]),
-        ai_level=room["ai_level"],
         posty=rules_of(db, room, manifest),
         posty_custom=room["posty_rules"] is not None,
-        reply_where=reply if can_send else "nexusai",
-        reply_custom=room["reply_where"] is not None,
         can_send=can_send,
+        can_change=can_send and bool(manifest and manifest.settings.get("matrix")),
         person=next(
             (
                 member["source_person_id"]
@@ -918,8 +1024,6 @@ def set_room(
     ctx: Context,
     room: int,
     pinned: bool | None,
-    ai_level: AiLevel | None,
-    reply_where: str | None,
     posty: RoomPostyRules | None = None,
     reset: Sequence[str] = (),
 ) -> None:
@@ -930,16 +1034,8 @@ def set_room(
             # The same as the defaults is no choice of its own: it keeps following them.
             own = posty.model_dump_json() if posty is not None and posty != defaults else None
             work.tx.execute("UPDATE chat_rooms SET posty_rules = ? WHERE id = ?", (own, room))
-        if "reply_where" in reset:
-            work.tx.execute("UPDATE chat_rooms SET reply_where = NULL WHERE id = ?", (room,))
         if pinned is not None:
             work.tx.execute("UPDATE chat_rooms SET pinned = ? WHERE id = ?", (int(pinned), room))
-        if ai_level is not None:
-            work.tx.execute("UPDATE chat_rooms SET ai_level = ? WHERE id = ?", (ai_level, room))
-        if reply_where is not None:
-            work.tx.execute(
-                "UPDATE chat_rooms SET reply_where = ? WHERE id = ?", (reply_where, room)
-            )
         work.emit("messages.changed", {"room": room}, source=SOURCE, trace_id=ctx.trace_id)
 
 
@@ -969,7 +1065,8 @@ def search(
         where += " AND m.room = ?"
         params.append(room)
     if agents_only:
-        where += " AND r.ai_level != 'off'"
+        where += " AND r.id NOT IN (SELECT value FROM json_each(?))"
+        params.append(json.dumps(sorted(off_rooms(db))))
     most = " + ".join("(m.text LIKE ? ESCAPE '\\')" for _ in words) + " DESC, " if any_word else ""
     rows = db.fetch_all(
         "SELECT m.id, m.room, r.name FROM chat_messages m JOIN chat_rooms r ON r.id = m.room"
@@ -994,7 +1091,41 @@ def _escape(word: str) -> str:
 # Sending (only for sources with `send`, after the person's approval)
 
 
-def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> OutgoingMessage:
+def source_id(db: Database, message: int) -> str | None:
+    rows = db.fetch_all("SELECT source_message_id FROM chat_messages WHERE id = ?", (message,))
+    return str(rows[0]["source_message_id"]) if rows else None
+
+
+def reply_target(db: Database, room: int, reply_to: str | None) -> str | None:
+    """The messenger's id of the message a send answers, given its id or its #number in the room.
+    A message deleted since is answered by a plain one."""
+    if not reply_to:
+        return None
+    number = reply_to.lstrip("#")
+    if number.isdigit():
+        found = db.fetch_all(
+            f"SELECT source_message_id, deleted_at FROM ({NUMBERED}) WHERE number = ?",  # noqa: S608
+            (room, int(number)),
+        )
+    else:
+        found = db.fetch_all(
+            "SELECT source_message_id, deleted_at FROM chat_messages"
+            " WHERE room = ? AND source_message_id = ?",
+            (room, reply_to),
+        )
+    if not found:
+        return reply_to
+    return None if found[0]["deleted_at"] else str(found[0]["source_message_id"])
+
+
+def queue_send(
+    ctx: Context,
+    room: int,
+    text: str,
+    reply_to: str | None,
+    by_person: bool = False,
+    forwarded_from: str | None = None,
+) -> OutgoingMessage:
     """Puts a message in the source's outbox: an event its plugin listens for, and a file in
     Home/messages/outbox/<source>/ for plugins that watch a folder. The plugin sends it and
     ingests it back with client_id set, which marks it sent."""
@@ -1022,6 +1153,7 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
         source_room_id=found["source_room_id"],
         text=text.strip(),
         reply_to=reply_to,
+        forwarded_from=forwarded_from,
         created=_now(),
     )
     folder = ctx.config.home / "messages" / "outbox" / found["source"]
@@ -1029,7 +1161,7 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
     with ctx.bus.unit_of_work() as work:
         work.tx.execute(
             "INSERT INTO chat_outbox (id, source, room, text, reply_to, created, tried,"
-            " status) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting')",
+            " status, by_person, forwarded_from) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)",
             (
                 outgoing.id,
                 outgoing.source,
@@ -1038,6 +1170,8 @@ def queue_send(ctx: Context, room: int, text: str, reply_to: str | None) -> Outg
                 reply_to,
                 outgoing.created,
                 outgoing.created,
+                int(by_person),
+                forwarded_from,
             ),
         )
         work.emit("message.outgoing", outgoing.model_dump(), source=SOURCE, trace_id=ctx.trace_id)
@@ -1132,6 +1266,7 @@ def outbox(db: Database, source: str) -> list[OutgoingMessage]:
             source_room_id=row["source_room_id"],
             text=row["text"],
             reply_to=row["reply_to"],
+            forwarded_from=row["forwarded_from"],
             created=row["created"],
             status=row["status"],
         )
@@ -1143,6 +1278,77 @@ def outbox(db: Database, source: str) -> list[OutgoingMessage]:
 TO_PERSON = (
     "(r.kind = 'direct' OR EXISTS (SELECT 1 FROM json_each(m.tags) WHERE value = 'mentions_me'))"
 )
+
+
+# "Read by Posty": every message carries a number that rises when it arrives, is edited or is
+# deleted, and a reader keeps the last one it was given in each room. Posty starts at the newest.
+POSTY_READ_MIGRATION = Migration(
+    "chat_posty_read_001",
+    """
+ALTER TABLE chat_messages ADD COLUMN changed INTEGER NOT NULL DEFAULT 0;
+UPDATE chat_messages SET changed = id;
+CREATE INDEX chat_messages_changed ON chat_messages (changed);
+CREATE TABLE chat_posty_read (
+  reader TEXT NOT NULL, room INTEGER NOT NULL, changed INTEGER NOT NULL,
+  PRIMARY KEY (reader, room)
+);
+INSERT INTO chat_posty_read SELECT 'chat', room, MAX(changed) FROM chat_messages GROUP BY room;
+CREATE TRIGGER chat_messages_arrived AFTER INSERT ON chat_messages BEGIN
+  UPDATE chat_messages SET changed = (SELECT MAX(changed) FROM chat_messages) + 1
+  WHERE id = NEW.id;
+END;
+CREATE TRIGGER chat_messages_revised AFTER UPDATE OF text, deleted_at ON chat_messages
+WHEN NEW.text IS NOT OLD.text OR NEW.deleted_at IS NOT OLD.deleted_at BEGIN
+  UPDATE chat_messages SET changed = (SELECT MAX(changed) FROM chat_messages) + 1
+  WHERE id = NEW.id;
+END;
+""",
+)
+# What a reader that has read a room is shown again, for context, beside what's new.
+EARLIER = 3
+
+
+def unread_by_posty(
+    db: Database, room: int, limit: int, upto: int | None = None
+) -> tuple[str, int]:
+    """A room's lines for a reply run: what's new, edited or deleted since Posty last read it, with
+    a few before for context; and the number to remember once the run succeeds."""
+    mark = db.fetch_all(
+        "SELECT changed FROM chat_posty_read WHERE reader = 'chat' AND room = ?", (room,)
+    )
+    since = int(mark[0]["changed"]) if mark else 0
+    total = int(
+        db.fetch_all("SELECT COUNT(*) AS n FROM chat_messages WHERE room = ?", (room,))[0]["n"]
+    )
+    last = min(upto, total) if upto else total
+    shown = around(db, room, last, limit - 1, 0)
+    if not shown:
+        return "", since
+    changed = {
+        row["id"]: int(row["changed"])
+        for row in db.fetch_all(
+            "SELECT id, changed FROM chat_messages WHERE room = ?"
+            " AND id IN (SELECT value FROM json_each(?))",
+            (room, json.dumps([message.id for message in shown])),
+        )
+    }
+    news = [index for index, message in enumerate(shown) if changed[message.id] > since]
+    start = max(0, (news[0] if news else len(shown)) - EARLIER)
+    lines = []
+    for message in shown[start:]:
+        text = line(message)
+        if since and changed[message.id] > since and (message.edited_at or message.deleted):
+            text += " (changed since you last read)"
+        lines.append(text)
+    return "\n".join(lines), max(since, *changed.values())
+
+
+def mark_posty_read(tx: Any, room: int, changed: int) -> None:
+    tx.execute(
+        "INSERT INTO chat_posty_read (reader, room, changed) VALUES ('chat', ?, ?)"
+        " ON CONFLICT (reader, room) DO UPDATE SET changed = MAX(changed, excluded.changed)",
+        (room, changed),
+    )
 
 
 def recent_text(db: Database, room: int, limit: int, upto: int | None = None) -> str:
@@ -1167,9 +1373,9 @@ def to_person(
         " JOIN chat_messages m ON m.room = r.id"
         f" WHERE r.archived = 0 AND r.kind != 'bot' AND m.sent_at >= ? AND m.from_me = 0"  # noqa: S608
         f" AND m.deleted_at IS NULL AND {TO_PERSON}"
-        + (" AND r.ai_level != 'off'" if agents_only else "")
+        + " AND r.id NOT IN (SELECT value FROM json_each(?))"
         + " GROUP BY r.id ORDER BY last DESC",
-        (since,),
+        (since, json.dumps(sorted(off_rooms(db)) if agents_only else [])),
     )
     return [
         (

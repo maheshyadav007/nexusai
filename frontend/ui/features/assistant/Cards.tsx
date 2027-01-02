@@ -9,6 +9,7 @@ import { useDecideApproval, useDecideApprovals } from "@/ui/client/sessions";
 import { Icon, type IconName } from "@/ui/icons";
 import { Badge } from "@/ui/primitives/Badge";
 import { Button } from "@/ui/primitives/Button";
+import { SplitButton } from "@/ui/primitives/SplitButton";
 import { Checkbox, ChoiceMark } from "@/ui/primitives/Checkbox";
 import { TextView } from "@/ui/primitives/TextView";
 import { Input } from "@/ui/primitives/Input";
@@ -177,14 +178,13 @@ function Decisions({ approval, allow, deny }: { approval: ToolApproval; allow: s
     <>
       {refused ? <p role="alert" className="text-sm text-status-danger">{refused}</p> : null}
       <ChatCardActions>
-        <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
-          {allow}
-        </Button>
         {approval.can_remember ? (
-          <Button disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "session" })}>
-            {t("approvals.session")}
+          <SplitButton choices={[allow, t("approvals.session")]} more={t("approvals.other")} loading={decide.isPending} onPress={(always) => decide.mutate({ id: approval.id, choice: always ? "session" : "once" })} />
+        ) : (
+          <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
+            {allow}
           </Button>
-        ) : null}
+        )}
         <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "deny" })}>
           {deny}
         </Button>
@@ -241,14 +241,13 @@ export function ApprovalGroupCard({ approvals }: { approvals: readonly ToolAppro
       </ul>
       {refused ? <p role="alert" className="text-sm text-status-danger">{refused}</p> : null}
       <ChatCardActions>
-        <Button variant="primary" loading={decide.isPending} disabled={!allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined })}>
-          {t("approvals.allowCount", { count: allowed.length })}
-        </Button>
         {first.can_remember ? (
-          <Button disabled={decide.isPending || !allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined, remember: true })}>
-            {t("approvals.session")}
+          <SplitButton choices={[t("approvals.allowCount", { count: allowed.length }), t("approvals.session")]} more={t("approvals.other")} loading={decide.isPending} disabled={!allowed.length} onPress={(remember) => decide.mutate({ allow: allowed, deny: declined, ...(remember ? { remember } : {}) })} />
+        ) : (
+          <Button variant="primary" loading={decide.isPending} disabled={!allowed.length} onClick={() => decide.mutate({ allow: allowed, deny: declined })}>
+            {t("approvals.allowCount", { count: allowed.length })}
           </Button>
-        ) : null}
+        )}
         <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ deny: approvals.map((item) => item.id) })}>
           {t("approvals.denyAll")}
         </Button>

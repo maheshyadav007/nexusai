@@ -292,7 +292,7 @@ def run(play: Callable[[World], None], provider: Any = None, *, model: str = "",
                     gateway.resolve_provider = lambda _: (provider, "scripted")
                 world = World(client, fake)
                 # The chat's mode asks before anything is sent; commands are off.
-                world.do("permissions.save", **Permissions(mode="confirm", command="off").model_dump())  # fmt: skip
+                world.do("permissions.save", **Permissions(yolo=False, command="off").model_dump())  # fmt: skip
                 world.do("mail.accounts.save", name="work", profile=fake.profile(), password=PASSWORD)  # fmt: skip
                 if not team_eval.wait_for(lambda: world.db().fetch_all("SELECT COUNT(*) AS n FROM messages")[0]["n"] >= len(mailbox), 120):  # fmt: skip
                     raise SystemExit("The made-up mailbox didn't arrive.")

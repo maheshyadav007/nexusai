@@ -14,6 +14,7 @@ import ipaddress
 import json
 import os
 import threading
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -109,6 +110,8 @@ def iso(timestamp: int | float) -> str:
 CONFIRM_WITHIN = timedelta(minutes=5)
 # What the bridge may put in a member event about a person (a namespaced block of its own).
 PROFILE = "com.nexusai.profile"
+# Matrix has no forwarding: a copy says who first wrote it.
+FORWARDED = "io.nexusai.forwarded_from"
 PROFILE_META = ("dept_code", "company", "location", "employee_id", "nickname")
 
 
@@ -118,24 +121,33 @@ def room_kind(
     """A room's kind and whether the person may post in it, from its state. The bridge's own
     `com.nexusai.room_kind` wins; then m.direct, then who may post, then a public join rule."""
     state = {(event["type"], event.get("state_key")): event.get("content", {}) for event in states}
+    # A bridge with no way to send back marks its chats: nobody can post from here.
+    one_way = ("io.nexusai.one_way", "") in state
     levels = state.get(("m.room.power_levels", ""))
     can_send = True
     if levels is not None:
         mine = levels.get("users", {}).get(me, levels.get("users_default", 0))
         need = levels.get("events", {}).get("m.room.message", levels.get("events_default", 0))
         can_send = int(mine) >= int(need)
-    said = state.get(("com.nexusai.room_kind", ""), {}).get("kind")
-    if said in ("direct", "group", "channel"):
-        return said, can_send
-    if room in direct or state.get(("m.room.member", me), {}).get("is_direct") is True:
-        return "direct", can_send
-    if not can_send or state.get(("m.room.join_rules", ""), {}).get("join_rule") == "public":
-        return "channel", can_send
+    can_post = can_send
+    can_send = can_send and not one_way
+    for name in ("com.nexusai.room_kind", "io.nexusai.room_kind"):
+        said = state.get((name, ""), {}).get("kind")
+        if said in ("direct", "group", "channel"):
+            return said, can_send
+    # Bots aren't people: a bridge's own account doesn't make a DM a group.
     joined = [
         key
         for (kind, key), content in state.items()
-        if kind == "m.room.member" and content.get("membership") == "join"
+        if kind == "m.room.member"
+        and content.get("membership") == "join"
+        and not str(key).split(":", 1)[0].endswith("bot")
     ]
+    marked = room in direct or state.get(("m.room.member", me), {}).get("is_direct") is True
+    if marked and len(joined) < 3:
+        return "direct", can_send
+    if not can_post or state.get(("m.room.join_rules", ""), {}).get("join_rule") == "public":
+        return "channel", can_send
     if ("m.room.name", "") not in state and len(joined) == 2:
         return "direct", can_send
     return "group", can_send
@@ -474,7 +486,12 @@ class MatrixReader:
             relation = content.get("m.relates_to", {})
             mentions = content.get("m.mentions", {})
             text = str(content.get("body", ""))
-            reply_to = relation.get("m.in_reply_to", {}).get("event_id")
+            # A thread message names one for apps without threads: that isn't a reply.
+            reply_to = (
+                None
+                if relation.get("is_falling_back")
+                else relation.get("m.in_reply_to", {}).get("event_id")
+            )
             if reply_to and text.startswith("> ") and "\n\n" in text:
                 text = text.split("\n\n", 1)[1]
             reactions = [
@@ -515,6 +532,9 @@ class MatrixReader:
                     if event_id in redacted
                     else None,
                     "version": version,
+                    "forwarded_from": {"sender": {"source_person_id": who, "display_name": who}}
+                    if (who := str(content.get(FORWARDED, ""))[:200])
+                    else None,
                     "text": text,
                     "raw": json.dumps(original),
                     "kind": kind,
@@ -594,8 +614,10 @@ class MatrixReader:
     def send(self, outgoing: OutgoingMessage) -> str | None:
         """The event id the server gave it, which its echo comes back with."""
         content: dict[str, Any] = {"msgtype": "m.text", "body": outgoing.text}
+        if outgoing.forwarded_from:
+            content[FORWARDED] = outgoing.forwarded_from
         if outgoing.reply_to:
-            content["m.relates_to"] = {"m.in_reply_to": {"event_id": outgoing.reply_to}}
+            content |= self._answers(outgoing.reply_to)
         # The outbox id as transaction id: a retry is the same message, never a second one.
         response = self.http.put(
             f"/_matrix/client/v3/rooms/{quote(outgoing.source_room_id, safe='')}/send/"
@@ -607,6 +629,44 @@ class MatrixReader:
             return str(response.json()["event_id"])
         except ValueError, KeyError, TypeError:
             return None  # it's sent either way; its echo is matched by its text
+
+    def _answers(self, reply_to: str) -> dict[str, Any]:
+        """A reply's links: to the message, in its thread, naming who wrote it so they're told."""
+        relation: dict[str, Any] = {"m.in_reply_to": {"event_id": reply_to}}
+        found = self.ctx.bus.db.fetch_all(
+            "SELECT sender_id, from_me, thread_root FROM chat_messages"
+            " WHERE source = ? AND source_message_id = ?",
+            (self.source, reply_to),
+        )
+        if found and found[0]["thread_root"]:
+            relation |= {
+                "rel_type": "m.thread",
+                "event_id": found[0]["thread_root"],
+                "is_falling_back": False,
+            }
+        content: dict[str, Any] = {"m.relates_to": relation}
+        if found and not found[0]["from_me"]:
+            content["m.mentions"] = {"user_ids": [found[0]["sender_id"]]}
+        return content
+
+    def _put(self, path: str, content: dict[str, Any]) -> None:
+        self.http.put(f"/_matrix/client/v3/rooms/{path}", json=content).raise_for_status()
+
+    def edit(self, room: str, event: str, text: str) -> None:
+        """Replaces the words of a message the person sent."""
+        content = {
+            "msgtype": "m.text",
+            "body": f"* {text}",
+            "m.new_content": {"msgtype": "m.text", "body": text},
+            "m.relates_to": {"rel_type": "m.replace", "event_id": event},
+        }
+        self._put(f"{quote(room, safe='')}/send/m.room.message/{uuid.uuid4().hex}", content)
+
+    def redact(self, room: str, event: str) -> None:
+        self._put(f"{quote(room, safe='')}/redact/{quote(event, safe='')}/{uuid.uuid4().hex}", {})
+
+    def send_file(self, room: str, content: dict[str, Any]) -> None:
+        self._put(f"{quote(room, safe='')}/send/m.room.message/{uuid.uuid4().hex}", content)
 
     def run(self) -> None:
         while not self.halt.is_set():
@@ -806,7 +866,7 @@ def page(db: Any) -> MessengerPage:
         return MessengerPage()
     sync = db.fetch_all("SELECT state, error FROM matrix_sync WHERE source = ?", (found.id,))
     rooms = db.fetch_all(
-        "SELECT id, name, posty_rules, reply_where FROM chat_rooms"
+        "SELECT id, name, posty_rules FROM chat_rooms"
         " WHERE source = ? AND archived = 0 ORDER BY name COLLATE NOCASE",
         (found.id,),
     )
@@ -817,7 +877,6 @@ def page(db: Any) -> MessengerPage:
         (found.id,),
     )
     defaults = store.defaults_of(found)
-    assert defaults is not None  # a Matrix source always has room defaults
     return MessengerPage(
         messenger=Messenger(
             source=found.id,
@@ -826,14 +885,13 @@ def page(db: Any) -> MessengerPage:
             state=sync[0]["state"] if sync else "starting",
             error=sync[0]["error"] if sync else None,
             rooms=len(rooms),
-            send=found.reply_where == "source",
             posty_tag=bool(found.settings.get("posty_tag", True)),
             posty_words=list(found.settings.get("posty_words", tagging.POSTY_WORDS)),
             defaults=defaults,
             custom_rooms=[
                 CustomRoom(id=row["id"], name=row["name"])
                 for row in rooms
-                if row["posty_rules"] is not None or row["reply_where"] is not None
+                if row["posty_rules"] is not None
             ],
             failed=[
                 FailedSend(
@@ -861,7 +919,71 @@ def set_messenger(ctx: Context, command: SetMessenger) -> None:
         settings["posty_words"] = [word.strip() for word in command.posty_words if word.strip()]
     if command.defaults is not None:
         settings["posty_defaults"] = command.defaults.model_dump()
-    reply = found.reply_where
-    if command.send is not None:
-        reply = "source" if command.send else "nexusai"
-    store.save_source(ctx, found.model_copy(update={"settings": settings, "reply_where": reply}))
+    store.save_source(ctx, found.model_copy(update={"settings": settings}))
+
+
+def _message(ctx: Context, identifier: int) -> Any:
+    rows = ctx.bus.db.fetch_all(
+        "SELECT m.*, r.source_room_id, r.source FROM chat_messages m"
+        " JOIN chat_rooms r ON r.id = m.room WHERE m.id = ? AND m.deleted_at IS NULL",
+        (identifier,),
+    )
+    if not rows:
+        raise CommandError("messages.gone", "That message isn't there any more.", 404)
+    return rows[0]
+
+
+def _own(ctx: Context, identifier: int) -> tuple[Any, MatrixReader]:
+    """A message the person wrote, in a chat they can post in, and the way to change it."""
+    row = _message(ctx, identifier)
+    found = store.get_room(ctx.bus.db, row["room"])
+    manifest = store.source_of(ctx.bus.db, row["source"])
+    reader = _readers.get(row["source"])
+    if not row["from_me"] or not store.room_can_send(found, manifest):
+        raise CommandError("messages.not_yours", "You can't change that message.", 409)
+    if reader is None:
+        raise CommandError("messages.offline", "The messenger isn't connected.", 409)
+    return row, reader
+
+
+def change(ctx: Context, identifier: int, text: str | None) -> None:
+    """Edits the person's message, or deletes it when there are no new words."""
+    row, reader = _own(ctx, identifier)
+    try:
+        if text is None:
+            reader.redact(row["source_room_id"], row["source_message_id"])
+        else:
+            reader.edit(row["source_room_id"], row["source_message_id"], text.strip())
+    except httpx.HTTPError as error:
+        raise CommandError(
+            "messages.change_failed", "The messenger didn't take the change. Try again.", 502
+        ) from error
+
+
+def forward(ctx: Context, identifier: int, room: int, line: str) -> None:
+    """A copy of a message in another chat, saying who first wrote it. Files go along within the
+    same messenger."""
+    row = _message(ctx, identifier)
+    target = store.get_room(ctx.bus.db, room)
+    who = str(
+        store.owner_name(ctx.bus.db, row["source"])[1]
+        if row["from_me"]
+        else row["sender_name"] or row["sender_id"]
+    )
+    content = json.loads(row["raw"] or "{}").get("content", {})
+    reader = _readers.get(target["source"])
+    carries = (
+        row["kind"] != "text" and row["source"] == target["source"] and reader is not None
+    ) and bool(content.get("url"))
+    said = [f"Forwarded from {who}", "" if carries else row["text"], line.strip()]
+    store.queue_send(
+        ctx, room, "\n".join(filter(None, said)), None, by_person=True, forwarded_from=who
+    )
+    if carries and reader is not None:
+        copy = {k: v for k, v in content.items() if k not in ("m.relates_to", "m.mentions")}
+        try:
+            reader.send_file(target["source_room_id"], copy | {FORWARDED: who})
+        except httpx.HTTPError as error:
+            raise CommandError(
+                "messages.change_failed", "The file didn't go. Try again.", 502
+            ) from error

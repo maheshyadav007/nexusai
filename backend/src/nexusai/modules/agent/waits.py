@@ -115,11 +115,8 @@ def check(db: Database, wait: WaitFor) -> WaitFor:
 
 
 def posty_on(db: Database, room: Any) -> bool:
-    """Whether the room lets anything there start Posty: its own rules, or its AI level."""
-    rules = store.rules_of(db, room)
-    if rules is not None:
-        return rules.on_posty or rules.on_me
-    return bool(room["ai_level"] != "off")
+    """Whether the room lets anything there start Posty."""
+    return not store.is_off(store.rules_of(db, room), room["kind"])
 
 
 def describe(db: Database, wait: WaitFor) -> str:

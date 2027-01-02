@@ -427,6 +427,8 @@ class SessionRuntime:
                     }
                 )
                 continue
+            if json.loads(turn["context"] or "{}").get("silent"):
+                continue
             parts = self.db.fetch_all(
                 "SELECT part FROM agent_parts WHERE turn = ? ORDER BY id", (turn["id"],)
             )
@@ -588,9 +590,7 @@ class SessionRuntime:
                 task=rooms.context_text(self.db, room) if room is not None else "",
                 agent=agent,
                 cause="gateway:app",
-                context={"room": room, "permission_mode": rooms.mode_for(self.db, room)}
-                if room is not None
-                else None,
+                context={"room": room} if room is not None else None,
                 items=items,
             ),
             retry,
@@ -1231,10 +1231,24 @@ class SessionRuntime:
             ),
             setting_up=keeps,
         )
-        built[:] = [tool for tool in built if policy.mode_allows_tool(mode, tool.name, keeps)]
+        permissions = policy.load_permissions(self.db)
+        replied = bool((own_context.get("send") or {}).get("replied"))
+        built[:] = [
+            tool
+            for tool in built
+            if policy.mode_allows_tool(mode, tool.name, keeps)
+            # Only a run a reply started may end without a word.
+            and (tool.name != "stay_silent" or replied)
+            # What someone else asked for is suggested to the person, never made for them.
+            and (origin != rooms.MENTION or tool.name not in ("create_tasks", "create_reminders"))
+            # A listed tool that's off says so when called; its twin isn't offered at all.
+            and (tool.name not in policy.TWINS or not policy.switched_off(permissions, tool.name))
+        ]
         shown = tools.shown_for(engine, has_email)
         if shown is not None and suggests:
             shown = shown | policy.SUGGESTING
+        if shown is not None and replied:
+            shown = shown | {"stay_silent"}
         if shown is not None and keeps:
             shown = shown | tools.SETTING_UP
         if subagent:
@@ -1350,7 +1364,7 @@ class SessionRuntime:
         layers.append(
             Layer(
                 "Permission mode",
-                f"PERMISSION MODE: {mode.name}. {mode.instructions}"
+                f"PERMISSION MODE: {mode.id.capitalize()}. {mode.instructions}"
                 f" {prepared.how_it_sends(self.ctx, session, mode, keeps)}".rstrip(),
             )
         )
@@ -1742,6 +1756,16 @@ class SessionRuntime:
         else:
             parts.append({"type": "finish"})
         checkpoint = self._latest_checkpoint(session)
+        silent = bool(
+            self.db.fetch_all(
+                "SELECT 1 FROM agent_parts WHERE turn = ? AND part LIKE"
+                ' \'%"toolName": "stay_silent"%\'',
+                (turn,),
+            )
+        )
+        if silent:
+            # Whatever it muttered on the way out is neither shown nor counted as new.
+            parts = [part for part in parts if part.get("type") != "text-delta"]
         # The final stream parts, session state and turn closure become visible together.
         # Otherwise [DONE] can race a still-running session, or a new request can see
         # a completed session whose previous turn has not closed yet.
@@ -1765,6 +1789,28 @@ class SessionRuntime:
                 work.tx.execute(
                     "INSERT INTO agent_parts (turn, part) VALUES (?, ?)",
                     (turn, json.dumps(part, default=str)),
+                )
+            # Posty has read the chat only once the run got through.
+            if status == "done" and ending not in {"error", "abort"}:
+                given = work.tx.execute(
+                    "SELECT json_extract(context, '$.room') AS room,"
+                    " json_extract(context, '$.read') AS changed FROM agent_turns WHERE id = ?",
+                    (turn,),
+                ).fetchone()
+                if given and given["changed"] is not None:
+                    from nexusai.modules.messages import store as messages_store
+
+                    messages_store.mark_posty_read(work.tx, given["room"], given["changed"])
+            if silent:
+                work.tx.execute(
+                    "DELETE FROM agent_parts WHERE turn = ? AND part LIKE"
+                    ' \'%"type": "text-delta"%\'',
+                    (turn,),
+                )
+                work.tx.execute(
+                    "UPDATE agent_turns SET context = json_set(COALESCE(context, '{}'),"
+                    " '$.silent', 1) WHERE id = ?",
+                    (turn,),
                 )
             for payload in ({"id": session}, {"id": session, "status": status}):
                 work.emit("session.changed", payload, source="agent", trace_id=self.ctx.trace_id)
@@ -1865,7 +1911,11 @@ class SessionRuntime:
 
     def _remember(self, row: Any) -> list[Any]:
         """Allows this kind for the session, and everything of that kind already waiting."""
-        if not policy.can_remember(row["tool"], self.row(row["session"]).untrusted):
+        from nexusai.modules.agent import rooms
+
+        room = rooms.room_of(self.db, row["session"])
+        untrusted = self.row(row["session"]).untrusted
+        if not policy.can_remember(row["tool"], untrusted, row["kind"], room):
             return []
         policy.allow_for_session(self.db, row["session"], row["kind"])
         return self.db.fetch_all(
@@ -2208,6 +2258,8 @@ def ui_call(call: str) -> str:
 
 
 def approvals_view(db: Any) -> ApprovalList:
+    from nexusai.modules.agent import rooms
+
     rows = db.fetch_all(
         "SELECT a.*, s.title AS session_title, s.untrusted AS untrusted FROM tool_approvals a JOIN agent_sessions s ON s.id = a.session"
         " WHERE a.status = 'pending' ORDER BY a.id"
@@ -2232,7 +2284,12 @@ def approvals_view(db: Any) -> ApprovalList:
                     if row["tool"] in policy.TOOLS_BY_NAME
                     else row["tool"].replace("_", " ")
                 ),
-                can_remember=policy.can_remember(row["tool"], bool(row["untrusted"])),
+                can_remember=policy.can_remember(
+                    row["tool"],
+                    bool(row["untrusted"]),
+                    row["kind"],
+                    rooms.room_of(db, row["session"]),
+                ),
             )
             for row in rows
         ]

@@ -58,7 +58,8 @@ Someone else's @posty is meant for their own Posty and never starts this one (ag
 - Ask: Posty prepares the reply and waits. Auto: it sends, also to other people.
 - **Off means off.** With "When you tag Posty" Off, @posty typed in that chat is ignored (agreed; it replaces the 2026-12-07 rule for this case). Asking Posty inside Loom still works.
 - Only a chat with everything Off is left out of the brief and routines. A DM with "When someone messages you" Off and @posty on Auto is still read.
-- The chat's setting decides only sending into that chat; every other tool follows the person's tool defaults.
+- The chat's setting decides sending into that chat; every other tool follows the person's tool defaults. That holds wherever the person asks from (2027-01-02): "When you tag Posty" on Auto sends what they type in Loom at once, Ask or Off shows a card or keeps it ready. Approvals and the tool list have no say: the Send messages row only links to Messenger. A run that others' words started sends unasked only into its own chat, by that chat's setting.
+- Someone who had Send messages on Ask or Off, or chose Confirm actions or Plan, gets Ask wherever a chat said Auto.
 
 ### DM, group or announcement
 

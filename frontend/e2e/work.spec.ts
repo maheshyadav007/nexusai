@@ -400,10 +400,8 @@ test("agent screens open cleanly and what you add to memory is kept", async ({ p
 
 test("the new settings sections save, and the guard masks a sample", async ({ page }) => {
   await page.goto("/settings?section=permissions");
-  // The tools are the person's to set one by one only in Custom; in any other preset they're locked.
-  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
-  await expect(page.getByRole("radiogroup", { name: "Sending", exact: true }).getByRole("radio").first()).toBeDisabled();
-  await page.getByRole("radio", { name: /^Custom/ }).click();
+  // One app-wide choice, Ask or Auto; the tools are the person's to set under either.
+  const approvals = page.getByRole("radiogroup", { name: "Approvals" });
   await expect(page.getByRole("radiogroup", { name: "Sending", exact: true }).getByRole("radio").first()).toBeEnabled();
   // One setting per section; a section opens to set its tools one by one.
   await expect(page.getByTestId("permission-section")).toHaveCount(9);
@@ -416,22 +414,23 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   await page.getByRole("button", { name: "Set Sending tool by tool" }).click();
   await expect(page.getByRole("combobox", { name: "Run commands" })).toHaveText(/Off/);
   await page.getByRole("combobox", { name: "Run commands" }).click();
-  await page.getByRole("option", { name: "Ask first" }).click();
+  await page.getByRole("option", { name: "Ask", exact: true }).click();
   // Sending asks until the person approves it here, and all three are theirs to pick (2026-12-07).
-  await expect(page.getByRole("combobox", { name: "Send mail" })).toHaveText(/Ask first/);
+  await expect(page.getByRole("combobox", { name: "Send mail" })).toHaveText(/Ask/);
   await page.getByRole("combobox", { name: "Send mail" }).click();
-  await expect(page.getByRole("option")).toHaveText(["Approve", "Ask first", "Off"]);
+  await expect(page.getByRole("option")).toHaveText(["Off", "Ask", "Auto"]);
   await page.keyboard.press("Escape");
   // A section's setting sets its tools, leaving trash asking.
   const mail = page.getByTestId("permission-section").filter({ hasText: "File, mark and draft" });
-  await mail.getByRole("radio", { name: "Approve" }).click();
+  await mail.getByRole("radio", { name: "Auto" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Set Mail tool by tool" }).click();
-  await expect(page.getByRole("combobox", { name: "Delete mail" })).toHaveText(/Ask first/);
-  await expect(page.getByRole("combobox", { name: "Write drafts" })).toHaveText(/Approve/);
+  await expect(page.getByRole("combobox", { name: "Delete mail" })).toHaveText(/Ask/);
+  await expect(page.getByRole("combobox", { name: "Write drafts" })).toHaveText(/Auto/);
   await noViolations(page);
-  await page.getByRole("radio", { name: /^Auto \/ YOLO/ }).click();
-  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
+  await approvals.getByRole("radio", { name: /^Auto/ }).click();
+  await expect(approvals.getByRole("radio", { name: /^Auto/ })).toBeChecked();
+  await approvals.getByRole("radio", { name: /^Ask/ }).click();
 
   await page.goto("/settings?section=guard");
   await page.getByRole("button", { name: "Test rules" }).click();

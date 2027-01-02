@@ -184,20 +184,31 @@ def room(client: TestClient) -> int:
     return int(found)
 
 
-def say(client: TestClient, identifier: str, who: dict[str, Any], text: str, **extra: Any) -> None:
+def say(
+    client: TestClient,
+    identifier: str,
+    who: dict[str, Any],
+    text: str,
+    kind: str = "group",
+    **extra: Any,
+) -> None:
     extra = {"sent_at": datetime.now(UTC).isoformat(), **extra}
     one = {**fake_messages.message(identifier, "r1", who, text), **extra}
     do(
         client,
         "messages.ingest",
-        **fake_messages.batch(TELEGRAM, [fake_messages.room("r1", "plm-core")], [one]),
+        **fake_messages.batch(TELEGRAM, [fake_messages.room("r1", "plm-core", kind)], [one]),
     )
 
 
 def switch(client: TestClient, room: int, level: str) -> None:
     with db().transaction() as tx:
         tx.execute(
-            "UPDATE chat_rooms SET ai_level = ?, posty_rules = NULL WHERE id = ?", (level, room)
+            "UPDATE chat_rooms SET posty_rules = ? WHERE id = ?",
+            (
+                '{"tagged":"off","posty":"off"}' if level == "off" else None,
+                room,
+            ),
         )
 
 
@@ -286,3 +297,13 @@ def test_what_it_cant_wait_for_is_refused_in_words(
     session = new_session(client)
     assert says in set_wait(client, script, session, **given)
     assert not listed(client, session)
+
+
+def test_a_wait_in_a_direct_message_does_not_hang_on_how_the_name_is_written(
+    client: TestClient, script: Script, room: int
+) -> None:
+    say(client, "m1", ANA, "Hello", kind="direct")
+    session = new_session(client)
+    set_wait(client, script, session, room=room, message_from="R.Kumar (PLM)")
+    say(client, "m2", ANA, "On it", kind="direct")
+    wait(lambda: state(client, session) == "done", "the wait to run")

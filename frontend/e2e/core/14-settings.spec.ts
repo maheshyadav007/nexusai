@@ -41,23 +41,21 @@ test("ST-3 Posty: model, and what it may do without asking (Allow / Ask / Off)",
   await page.goto("/settings?section=models");
   await expect(page.getByRole("list", { name: "Models" })).toBeVisible();
   await page.goto("/settings?section=privacy");
-  // The choices per tool are for Custom; in the other presets they're shown but locked.
-  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
-  await expect(page.getByRole("radiogroup", { name: "Mail", exact: true }).getByRole("radio", { name: "Ask first" })).toBeDisabled();
-  await page.getByRole("radio", { name: /^Custom/ }).click();
+  const approvals = page.getByRole("radiogroup", { name: "Approvals" });
   for (const group of ["Sending", "Mail", "Documents and memory"]) {
     const choice = page.getByRole("radiogroup", { name: group });
-    for (const option of ["Approve", "Ask first", "Off"]) await expect(choice.getByRole("radio", { name: option }), `${group}: ${option}`).toBeVisible();
+    for (const option of ["Auto", "Ask", "Off"]) await expect(choice.getByRole("radio", { name: option }), `${group}: ${option}`).toBeVisible();
   }
   const mail = page.getByRole("radiogroup", { name: "Mail" });
-  const was = (await mail.getByRole("radio", { name: "Approve" }).isChecked()) ? "Approve" : "Ask first";
-  await mail.getByRole("radio", { name: "Ask first" }).click();
+  const was = (await mail.getByRole("radio", { name: "Auto" }).isChecked()) ? "Auto" : "Ask";
+  await mail.getByRole("radio", { name: "Ask", exact: true }).click();
   await page.reload();
-  await expect(page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: "Ask first" })).toBeChecked();
+  await expect(page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: "Ask", exact: true })).toBeChecked();
   await shot(page, "ST-3");
   await page.getByRole("radiogroup", { name: "Mail" }).getByRole("radio", { name: was }).click();
-  await page.getByRole("radio", { name: /^Auto \/ YOLO/ }).click();
-  await expect(page.getByRole("radio", { name: /^Auto \/ YOLO/ })).toBeChecked();
+  await approvals.getByRole("radio", { name: /^Auto/ }).click();
+  await expect(approvals.getByRole("radio", { name: /^Auto/ })).toBeChecked();
+  await approvals.getByRole("radio", { name: /^Ask/ }).click();
 });
 
 test("ST-4 what Posty knows about you: see, edit and remove each item", async ({ page }) => {
