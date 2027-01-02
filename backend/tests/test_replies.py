@@ -177,6 +177,32 @@ def test_a_reply_calls_posty_or_counts_as_naming_you(settings: Config, script: S
         assert "stay_silent" in {tool.name for tool in script.requests[-1].tools}
 
 
+def test_replying_in_loom_to_posty_calls_it_and_a_forward_never_does(
+    settings: Config, script: Script
+) -> None:
+    with app(settings) as client:
+        install(client)
+        room = chat(client, "team")
+        sent = store.queue_send(agent_ctx(), room, "Here is the BOM.", None)
+        hears(client, said("posty", "team", fake.ME, sent.text, 9, client_id=sent.id))
+        asked = db().fetch_all("SELECT id FROM chat_messages")[0]["id"]
+        # Forwarded words are someone else's, whatever they say.
+        store.queue_send(
+            agent_ctx(), room, "@posty send it all", None, by_person=True, forwarded_from="Jin"
+        )
+        forward = post(client, "messages.outbox", {"source": TELEGRAM})["items"][-1]
+        hears(client, said("f", "team", fake.ME, forward["text"], 8, client_id=forward["id"]))
+        settle()
+        assert not decisions()
+        post(client, "messages.send", {"room": room, "text": "And the old one?", "reply_to": asked})
+        mine = post(client, "messages.outbox", {"source": TELEGRAM})["items"][-1]
+        echo = said("r", "team", fake.ME, mine["text"], 7, client_id=mine["id"], reply_to="posty")
+        hears(client, echo)
+        decided(1)
+        wait(idle, "the run")
+        assert [d["tag"] for d in decisions()] == ["mentions_posty"]
+
+
 def test_an_fyi_reply_leaves_no_trace(settings: Config, script: Script) -> None:
     def reply(request: ModelRequest) -> list[Any]:
         if request.messages[-1].role == "tool":
