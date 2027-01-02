@@ -5,6 +5,7 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2027-01-02
 
 **Changed**
+- Posty uses much less of your model allowance in a chat: what the model has already read is reused instead of read again.
 - Today is in two halves: the greeting and the brief above the middle of the page, your day and Posty's below it. The line between them stays put however long the brief is.
 - The lines between the two days no longer run into each other, and the "A newer brief is not available yet" line is gone.
 - You can drag a to-do onto Posty's day to hand it over, and drag one of Posty's tasks back to your day. A task Posty has now stands in Posty's day only.

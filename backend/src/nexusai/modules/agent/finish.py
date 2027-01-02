@@ -29,7 +29,7 @@ from nexusai.modules.agent import gateway
 from nexusai.modules.agent.context import FINISH, _starts_run, _text, _tool_name
 from nexusai.modules.agent.gateway import Layer
 from nexusai.modules.agent.prompts_builder import packaged
-from nexusai.modules.agent.providers import ANY_TOOL, Message
+from nexusai.modules.agent.providers import Message
 
 log = structlog.get_logger()
 AGENT = "request-check"
@@ -400,13 +400,13 @@ class Finish(AgentMiddleware):
     def wrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
     ) -> ModelResponse:
-        """Sent back for it, the model has only what settles it and has to use it."""
+        """Sent back for it, the model has to use what settles it. The tool list stays as it is:
+        changing it loses everything the server had cached."""
         one = self._sent_for(request.messages)
         only = [t for t in request.tools if one and _tool_name(t) in {one.tool, one.or_with}]
         if not only:
             return handler(request)
-        must = _tool_name(only[0]) if len(only) == 1 else ANY_TOOL
-        return handler(request.override(tools=only, tool_choice=must))
+        return handler(request.override(tool_choice=",".join(_tool_name(t) for t in only)))
 
     def wrap_tool_call(self, request: Any, handler: Callable[[Any], Any]) -> Any:
         call, messages = request.tool_call, request.state["messages"]

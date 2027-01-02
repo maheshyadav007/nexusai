@@ -40,16 +40,16 @@ class Forgets(Posty):
         self.checked: list[str] = []
         self.forced: list[ModelRequest] = []
         self.words = "I couldn't find his number."
-        # What it calls a tool with, when that's the only one it has.
+        # What it calls a tool with, when it has to.
         self.gives: dict[str, dict[str, Any]] = {}
 
     def stream(self, request: ModelRequest) -> Any:
         if "Reply with three lines" in request.instructions:
             self.checked.append(request.messages[-1].text)
             yield TextChunk(said(self.verdict))
-        elif 1 <= len(request.tools) <= 2:
+        elif request.must:
             self.forced.append(request)
-            names = [tool.name for tool in request.tools]
+            names = request.named()
             name = next((name for name in names if name in self.gives), names[0])
             yield self.call(name, **self.gives.get(name, TASK))
         elif self.replies:
@@ -86,7 +86,7 @@ def test_a_model_that_only_answers_still_sets_the_task_up(
     assert made["proposed"] and made["people"][0]["address"] == "ravi@example.com"
     # It may only set the task up, or make a reminder when that's all they asked for.
     assert len(script.forced) == 1
-    assert {tool.name for tool in script.forced[0].tools} == {"propose_task", "create_reminders"}
+    assert set(script.forced[0].named()) == {"propose_task", "create_reminders"}
     assert not fake.sent
 
 
@@ -259,7 +259,7 @@ def test_a_repeating_reminder_read_as_a_routine_is_still_a_reminder(
     pill = {"title": "Tomar la pastilla", "when": "2031-01-05T21:00", "repeat": "daily"}
     script.gives = {"create_reminders": {"reminders": [pill]}}
     say(client, new_session(client), "recuérdame cada noche tomar la pastilla")
-    assert [request.must for request in script.forced] == ["required"]
+    assert [request.named() for request in script.forced] == [["team_assign", "create_reminders"]]
     assert not db().fetch_all("SELECT 1 FROM team_tasks") and not tasks(client)
     assert len(db().fetch_all("SELECT 1 FROM reminders")) == 1
 

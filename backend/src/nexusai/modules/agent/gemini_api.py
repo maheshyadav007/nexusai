@@ -555,8 +555,10 @@ def _body(
         "generationConfig": {"thinkingConfig": thinking},
         "session_id": session,
     }
+    # What stays comes first: Google reuses a request's unchanged start by itself.
     if request.instructions:
-        inner["systemInstruction"] = {"role": "user", "parts": [{"text": request.instructions}]}
+        text = "\n\n".join(part for part in request.parts() if part)
+        inner["systemInstruction"] = {"role": "user", "parts": [{"text": text}]}
     if request.tools:
         inner["tools"] = [
             {
@@ -570,6 +572,11 @@ def _body(
                 ]
             }
         ]
+    if request.must and request.tools:
+        config: dict[str, Any] = {"mode": "ANY"}
+        if names := request.named():
+            config["allowedFunctionNames"] = names
+        inner["toolConfig"] = {"functionCallingConfig": config}
     return {
         "model": model,
         "project": project,
