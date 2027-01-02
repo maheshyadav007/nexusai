@@ -12,7 +12,9 @@ import fake_messages as fake
 import test_messages as message_tests
 from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
+from nexusai.modules.agent import module as agent
 from nexusai.modules.agent import policy, rooms
+from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.messages import store
 from test_messages import KNOX, TELEGRAM, Script, app, db, install, post, wait
@@ -314,16 +316,21 @@ def test_a_typed_ask_sends_unasked_only_into_a_chat_on_auto(
         post(client, "permissions.save", Permissions(yolo=True).model_dump())
         room = chat(client, "team", posty=level)
         script.reply = send_into(room)
+        runtime = agent.current()
         session = (
             post(client, "messages.roomSession", {"id": room})["session"]
             if where == "the chat's box"
-            else "main-chat"
+            else runtime.create("Elsewhere", [], "session").id
         )
-        with client.stream(
-            "POST", "/api/sessions/chat", json={"id": session, "text": "tell them I'm late"}
-        ) as response:
-            list(response.iter_lines())
+        # Not through the chat's stream: a card keeps that open until it's answered.
+        runtime.dispatch(TurnRequest(session, "tell them I'm late"))
+        wait(lambda: pending(client) or runtime.active_turn(session) is None, "a card or the end")
         assert len(db().fetch_all("SELECT 1 FROM chat_outbox")) == sent
+        # Not sent, it waits for their yes: a card in the chat's own box, and in one of the
+        # person's other chats a letter kept ready with its Send button.
+        assert len(pending(client)) == (where == "the chat's box" and not sent)
+        answers = [m.text for m in script.requests[-1].messages if m.role == "tool"]
+        assert where == "the chat's box" or sent or answers[0].startswith("Ready.")
 
 
 def test_a_receive_only_chat_offers_nothing_to_send(settings: Config, script: Script) -> None:

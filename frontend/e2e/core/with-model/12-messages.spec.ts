@@ -509,6 +509,9 @@ test("MG-27 Always allow holds for that chat until you ask to be asked again", a
   await expect(page.getByTestId("approval").first()).toBeVisible({ timeout: 20_000 });
   expect(await sent()).toBe(2);
   await shot(page, "MG-27");
+  // Nothing is left waiting for the checks that follow.
+  const waiting = (await post(request, "/api/queries/approvals.list")).approvals as { id: string }[];
+  for (const { id } of waiting) await post(request, "/api/commands/approvals.decide", { id, choice: "deny" });
 });
 
 test("MG-14 a message taken but never echoed back shows as failed after 5 minutes, with Retry", async ({ page }) => {

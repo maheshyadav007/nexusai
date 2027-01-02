@@ -418,7 +418,7 @@ test("the new settings sections save, and the guard masks a sample", async ({ pa
   // Sending asks until the person approves it here, and all three are theirs to pick (2026-12-07).
   await expect(page.getByRole("combobox", { name: "Send mail" })).toHaveText(/Ask/);
   await page.getByRole("combobox", { name: "Send mail" }).click();
-  await expect(page.getByRole("option")).toHaveText(["Auto", "Ask", "Off"]);
+  await expect(page.getByRole("option")).toHaveText(["Off", "Ask", "Auto"]);
   await page.keyboard.press("Escape");
   // A section's setting sets its tools, leaving trash asking.
   const mail = page.getByTestId("permission-section").filter({ hasText: "File, mark and draft" });

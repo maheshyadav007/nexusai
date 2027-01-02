@@ -198,7 +198,7 @@ export async function ask(page: Page, text: string) {
   await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
   // A new chat says Done until its first message is taken, so leaving before that would lose it.
   const taken = page.waitForResponse((response) => response.url().endsWith("/api/sessions/chat"));
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await taken;
 }
 
