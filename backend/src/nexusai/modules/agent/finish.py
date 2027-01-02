@@ -131,6 +131,25 @@ def ask(ctx: Context, session: str, turn: int, text: str, model: str | None) -> 
         return _asked[key]
 
 
+def asked_to_send(ctx: Context, session: str, turn: int, text: str) -> bool:
+    """Whether what the person wrote asks for a message to go. No answer counts as no."""
+    if not CHECKS:
+        return True
+    try:
+        result = gateway.call_model(
+            ctx,
+            agent=AGENT,
+            session=None,
+            layers=[Layer("Asked to send", packaged("asked-to-send.md"))],
+            messages=[Message("user", _question(ctx, session, turn, text))],
+            effort="low",
+        )
+    except Exception:
+        log.warning("send_check_failed", exc_info=True)
+        return False
+    return result.text.strip(" *\"'`\n").upper().startswith("YES")
+
+
 def handed_over(ctx: Context, session: str) -> str | None:
     """The to-do this chat was opened for with "Do it for me", until its task is set up or the
     person has said something else."""
