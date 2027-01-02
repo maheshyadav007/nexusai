@@ -16,7 +16,7 @@ import { KeyboardSettings, PreferencesSettings } from "./PreferencesSettings";
 import { QuickAskSettings } from "./QuickAskSettings";
 import { NamedLately, ProfileSettings } from "./ProfileSettings";
 import { RulesSettings } from "./RulesSettings";
-import { SectionedBody, type Section } from "./Sectioned";
+import { SectionedBody, type Elsewhere, type Section } from "./Sectioned";
 import { AboutSettings, ComputerSettings, HomeSettings, NetworkSettings, ResetSettings } from "./SystemSettings";
 
 // The sections a person changes things in, opening on You (ST-1), in four kinds set apart by a gap
@@ -106,8 +106,11 @@ const SECTIONS: readonly Section[] = [
 // What moved to another page: old links still get there.
 const MOVED: Readonly<Record<string, string>> = { ...Object.fromEntries(["usage", "resources", "developer"].map((id) => [id, `/backoffice?section=${id}`])), learning: "/agent/schedules/built-in/night-shift", "mail-agent": "/agent/mail?tab=settings", agents: "/agents", context: "/agents?tab=thinking" };
 
+// Found by Settings' search though its switches are on the routine's own page.
+const ELSEWHERE: readonly Elsewhere[] = [{ id: "learning", title: "settings.search.overnight", where: "nav.schedules", find: ["nightShift.corrections", "nightShift.habits", "nightShift.drafts", "nightShift.tidy"] }];
+
 function SettingsBody({ overPage = false, opening }: { overPage?: boolean; opening?: string }) {
-  return <SectionedBody plain sections={SECTIONS} base="/settings" label={t("settings.title")} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
+  return <SectionedBody plain elsewhere={ELSEWHERE} sections={SECTIONS} base="/settings" label={t("settings.title")} moved={MOVED} overPage={overPage} {...(opening ? { opening } : {})} />;
 }
 
 /** `opening`: the part an old address opens, such as Connectors at /connectors. */

@@ -39,7 +39,10 @@ export interface Section {
 
 /** Settings and Back office are the same page: sections on the left, the chosen one's groups on the
  *  right, and a search over every part (2026-12 look). `moved`: old section ids that live on another page now, and where. */
-export function SectionedBody({ sections, base, label, moved = {}, overPage = false, opening, plain = false }: { sections: readonly Section[]; base: string; label: string; plain?: boolean; moved?: Readonly<Record<string, string>>; overPage?: boolean; opening?: string }) {
+/** Something that lives on another page, found by this search; `id` is an old section that leads there. */
+export interface Elsewhere { id: string; title: StringKey; where: StringKey; find?: readonly StringKey[] }
+
+export function SectionedBody({ elsewhere, sections, base, label, moved = {}, overPage = false, opening, plain = false }: { elsewhere?: readonly Elsewhere[]; sections: readonly Section[]; base: string; label: string; plain?: boolean; moved?: Readonly<Record<string, string>>; overPage?: boolean; opening?: string }) {
   const router = useRouter();
   // `opening`: what an old address (such as /connectors) opens when the address names nothing.
   const requested = useSearchParams().get("section") ?? opening ?? null;
@@ -99,7 +102,7 @@ export function SectionedBody({ sections, base, label, moved = {}, overPage = fa
   return (
     <div className={`flex flex-col items-stretch gap-0 lg:flex-row ${overPage ? "min-h-0 flex-1" : ""}`}>
       <nav aria-label={label} className={`flex shrink-0 flex-col gap-4 p-3 lg:w-rail-wide ${overPage ? "lg:h-full lg:overflow-y-auto lg:border-r lg:border-line-subtle" : "lg:sticky lg:top-0 lg:self-start"}`}>
-        <SectionSearch sections={shown} agent={agent} onPick={go} />
+        <SectionSearch sections={shown} elsewhere={elsewhere ?? []} agent={agent} onPick={go} />
         <ul className="flex flex-wrap gap-px lg:flex-col">
           {shown.map((section) => (
             <li key={section.id} className={section.gap ? "lg:mt-4" : ""}>
@@ -146,7 +149,7 @@ export function SectionedBody({ sections, base, label, moved = {}, overPage = fa
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** Finds a part by its name or the names of its rows, and says which section it's in. "/" opens it. */
-function SectionSearch({ sections, agent, onPick }: { sections: readonly Section[]; agent: string; onPick: (id: string) => void }) {
+function SectionSearch({ sections, elsewhere, agent, onPick }: { sections: readonly Section[]; elsewhere: readonly Elsewhere[]; agent: string; onPick: (id: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -158,10 +161,13 @@ function SectionSearch({ sections, agent, onPick }: { sections: readonly Section
     window.addEventListener("keydown", open);
     return () => window.removeEventListener("keydown", open);
   }, []);
-  const index = useMemo(
-    () => sections.flatMap((section) => section.parts.map((part) => ({ id: part.id, title: t(part.title, { agent }), where: t(section.label, { agent }), words: [part.title, ...(part.find ?? [])].map((key) => t(key, { agent })).join(" ").toLowerCase() }))),
-    [sections, agent],
-  );
+  const index = useMemo(() => {
+    const entry = (id: string, title: StringKey, where: StringKey, find: readonly StringKey[] = []) => ({ id, title: t(title, { agent }), where: t(where, { agent }), words: [title, ...find].map((key) => t(key, { agent })).join(" ").toLowerCase() });
+    return [
+      ...sections.flatMap((section) => section.parts.map((part) => entry(part.id, part.title, section.label, part.find))),
+      ...elsewhere.map((one) => entry(one.id, one.title, one.where, one.find)),
+    ];
+  }, [sections, elsewhere, agent]);
   const words = query.trim().toLowerCase();
   const found = words ? index.filter((entry) => entry.words.includes(words)) : [];
   const pick = (id: string) => {

@@ -18,11 +18,13 @@ test("MA-2 new mail appears within a minute, without reloading", async ({ page, 
 
 test("MA-3 mail sent while sync was stopped arrives once it's back, with no duplicates", async ({ page, request }) => {
   await page.goto("/connectors?connector=email");
-  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByTestId("mail-account").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Pause" }).click();
   await expect(page.getByTestId("mail-state")).toContainText("Paused");
   const subject = `While away ${Date.now()}`;
   await post(request, CONTROL, { subject });
-  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByTestId("mail-account").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Resume" }).click();
   await expect(page.getByTestId("mail-state")).toContainText("Up to date", { timeout: 30_000 });
   await page.goto("/mail/all");
   const rows = page.getByTestId("thread-row").filter({ hasText: subject });

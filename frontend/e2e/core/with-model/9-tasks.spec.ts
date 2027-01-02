@@ -342,7 +342,7 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
 });
 
 test("PC-43 when a task asks before a change, Answer in the chat it came from opens it, and Approve lets it go on", async ({ page, request }) => {
-  await setPreset(request, "ask");
+  await setPreset(request, "ask", { run_command: "ask" });
   const title = "Order the printer paper";
   await page.goto("/agent/sessions/new?view=full");
   await ask(page, `We're out of paper. use tool propose_task ${JSON.stringify({ title, done_when: "You said the order is right", steps: [{ text: "Count what's left" }, { text: "Confirm the order with you", needs: "ok" }] })}`);

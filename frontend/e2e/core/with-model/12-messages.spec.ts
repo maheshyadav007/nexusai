@@ -257,7 +257,7 @@ test("MG-9 each chat has Off, Ask or Auto: a DM starts Off, a tag in a group ask
 test("MG-13 Settings › Messenger sets every room's defaults, a room's menu overrides them, and answers go out as the mode allows", async ({ page, request }) => {
   test.setTimeout(150_000);
   await page.goto("/settings?section=messenger");
-  const sheet = page.getByRole("region", { name: "Messenger" });
+  const sheet = page.getByRole("main");
   for (const title of ["When someone messages you", "When someone tags you", "When you tag Posty"]) await expect(sheet.getByRole("radiogroup", { name: title })).toBeVisible();
   await shot(page, "MG-13");
 

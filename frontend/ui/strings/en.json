@@ -47,6 +47,7 @@
   "settings.search.results": "Settings found",
   "settings.search.in": "In {section}",
   "settings.search.none": "Nothing matches",
+  "settings.search.overnight": "Learning overnight",
   "settings.appearance.title": "Appearance",
   "settings.theme": "Theme",
   "settings.density": "Density",
