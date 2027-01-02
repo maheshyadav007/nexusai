@@ -559,6 +559,8 @@ def _body(
     if request.instructions:
         text = "\n\n".join(part for part in request.parts() if part)
         inner["systemInstruction"] = {"role": "user", "parts": [{"text": text}]}
+    # A forced call reuses nothing on Gemini whatever it sends (3 Flash, 2027-01-02), so it
+    # offers only what fits, which is fewer tokens.
     if request.tools:
         inner["tools"] = [
             {
@@ -568,15 +570,12 @@ def _body(
                         "description": t.description,
                         "parametersJsonSchema": t.parameters,
                     }
-                    for t in request.tools
+                    for t in (request.narrowed() if request.must else request).tools
                 ]
             }
         ]
     if request.must and request.tools:
-        config: dict[str, Any] = {"mode": "ANY"}
-        if names := request.named():
-            config["allowedFunctionNames"] = names
-        inner["toolConfig"] = {"functionCallingConfig": config}
+        inner["toolConfig"] = {"functionCallingConfig": {"mode": "ANY"}}
     return {
         "model": model,
         "project": project,

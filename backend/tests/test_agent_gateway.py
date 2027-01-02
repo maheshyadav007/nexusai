@@ -988,10 +988,11 @@ def test_every_server_gets_the_same_start_call_after_call(monkeypatch: pytest.Mo
     stable = written(first).split("\n\n# Now")[0]
     assert "Rules" in stable and written(second).startswith(stable + "\n\n# Now\n09:05")
 
-    one, two = (gemini_api._body(call, "p")["request"] for call in (first, forced))
+    one, two, three = (gemini_api._body(call, "p")["request"] for call in (first, second, forced))
     assert one["tools"] == two["tools"] and one["session_id"] == two["session_id"]
     assert one["systemInstruction"]["parts"][0]["text"].startswith("Rules\n\n")
-    assert two["toolConfig"]["functionCallingConfig"]["allowedFunctionNames"] == ["a", "b"]
+    assert three["toolConfig"]["functionCallingConfig"] == {"mode": "ANY"}
+    assert [tool["name"] for tool in three["tools"][0]["functionDeclarations"]] == ["a", "b"]
 
     sent: list[dict[str, Any]] = []
 
