@@ -5,6 +5,22 @@ import type { IconName } from "../names";
 type Drawing = { outline: string; fine: string; solid: readonly string[]; cut: string };
 
 /** Ink nib, drawn for this app and picked with the person on 2026-12-25. The other sets tried are in docs/design/left-bar-icons. */
+/** Settings' sections, in the same hand (2027-01-02). Never filled, so no solid drawing. */
+export const INK_NIB_SETTINGS: Record<string, Drawing> = Object.fromEntries(
+  (
+    [
+      ["you", "M7.5 8a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0zM3.5 21c.6-4 4-6 8.500-6s7.900 2 8.500 6", "M10 8.300h.2M14 8.300h.2M10.500 10.300c1 .7 2 .7 3 0"],
+      ["general", "M3 7h9M16 7h5M3 17h5M12 17h9M12 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0zM8 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0z", "M3 12h18"],
+      ["mail", "M3.500 5h17A1.500 1.500 0 0 1 22 6.500v11a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 17.500v-11A1.500 1.500 0 0 1 3.500 5zM2.500 6.500l9.500 7 9.500-7", "M2.800 18l6-5.500M21.200 18l-6-5.500"],
+      ["messenger", "M6.500 7.500V5A1.500 1.500 0 0 1 8 3.500h12.500A1.500 1.500 0 0 1 22 5v8a1.500 1.500 0 0 1-1.500 1.500H18M3.500 7.500h13a1.500 1.500 0 0 1 1.500 1.500v9.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 2 18.500V9a1.500 1.500 0 0 1 1.500-1.500z", "M10.700 7.800v12M4.300 11h4M4.300 13.700h4M12.800 10h3v3.600h-3z"],
+      ["permissions", "M4 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0zM10.800 10.800L20 20M16.500 16.500l2.800-2.800M19.200 19.200l2-2", "M7 8h2"],
+      ["privacy", "M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z", "M9.500 11h5v4.500h-5zM10.500 11V9.500a1.500 1.500 0 0 1 3 0V11"],
+      ["models", "M7 5.500h10A1.500 1.500 0 0 1 18.500 7v10a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 17V7A1.500 1.500 0 0 1 7 5.500zM9 2.500v3M15 2.500v3M9 18.500v3M15 18.500v3M2.500 9h3M2.500 15h3M18.500 9h3M18.500 15h3", "M9.500 9.500h5v5h-5z"],
+      ["computer", "M4.500 4h15A1.500 1.500 0 0 1 21 5.500V16H3V5.500A1.500 1.500 0 0 1 4.500 4zM1.500 19.500h21L21 16H3z", "M6 7h12M6 9.500h7"],
+    ] as const
+  ).map(([name, outline, fine]) => [name, { outline, fine, solid: [], cut: "" }]),
+);
+
 export const INK_NIB: Partial<Record<IconName, Drawing>> = {
   today: {
     outline: "M20.6 12.00A2.4 2.4 0 0 1 19.45 16.3A2.4 2.4 0 0 1 16.3 19.45A2.4 2.4 0 0 1 12.00 20.6A2.4 2.4 0 0 1 7.7 19.45A2.4 2.4 0 0 1 4.55 16.3A2.4 2.4 0 0 1 3.4 12.00A2.4 2.4 0 0 1 4.55 7.7A2.4 2.4 0 0 1 7.7 4.55A2.4 2.4 0 0 1 12.00 3.4A2.4 2.4 0 0 1 16.3 4.55A2.4 2.4 0 0 1 19.45 7.7A2.4 2.4 0 0 1 20.6 12.00Z",

@@ -122,17 +122,14 @@ function IdentityCard({ profile, me, saveProfile, saveMe }: { profile: Profile; 
       align="end"
       onOpenChange={(open) => { if (!open) close(); }}
       trigger={
-        <Pressable data-testid="profile-card" className="group flex w-full flex-col justify-between gap-7 rounded-lg bg-surface-raised p-6 text-left shadow-raised">
-          <span className="flex items-start justify-between gap-4">
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="font-serif text-title text-ink-primary">{name || t("profile.notSet")}</span>
-              {profile.role ? <span className="text-lg text-ink-muted">{profile.role}</span> : null}
-            </span>
-            {name ? <Avatar name={name} size="lg" /> : null}
+        <Pressable data-testid="profile-card" className="focus-ring group flex w-full items-center justify-between gap-4 border-b border-line-subtle py-2 text-left hover:bg-hover">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-md text-ink-primary">{[name || t("profile.notSet"), profile.role].filter(Boolean).join(" · ")}</span>
+            <span className="flex min-w-0 flex-wrap gap-x-4 text-sm text-ink-muted">{contact.map((item) => <span key={item}>{item}</span>)}</span>
           </span>
-          <span className="flex items-end justify-between gap-4">
-            <span className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm text-ink-secondary">{contact.map((item) => <span key={item}>{item}</span>)}</span>
+          <span className="flex items-center gap-3">
             <span className="text-sm text-ink-primary opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100">{t("profile.edit")}</span>
+            {name ? <Avatar name={name} /> : null}
           </span>
         </Pressable>
       }

@@ -2,7 +2,7 @@
 
 import { SENDERS_HREF } from "@/ui/shell/customMail";
 import { useLeadName } from "@/ui/client/home";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { MailRule, RuleCondition } from "@/ui/client/contracts.generated";
@@ -243,6 +243,7 @@ export function RulesSettings() {
   const router = useRouter();
   const lead = useLeadName();
   const toast = useToast();
+  const linked = useSearchParams().get("section") === "rules";
   const saved = useRules();
   const save = useSaveRules();
   const [rules, setRules] = useState<MailRule[] | null>(null);
@@ -256,8 +257,8 @@ export function RulesSettings() {
   for (const item of indexed) if (item.rule.name.startsWith(SORTED)) folders.set(item.rule.actions.category ?? "", [...(folders.get(item.rule.actions.category ?? "") ?? []), item]);
   const remove = (index: number) => setRules((rules ?? []).filter((_, i) => i !== index));
   return (
-    <Card title={t("settings.section.rules")} description={t("rules.description")}>
-      <div className="flex flex-col gap-4">
+    <Card title={t("settings.section.rules")} hideTitle>
+      <ExpandRow variant="plain" label={t("rules.open", { name: t("settings.section.rules") })} title={t("settings.section.rules")} defaultOpen={linked}>
         {saved.isError ? <ErrorState title={t("rules.error")} onRetry={() => void saved.refetch()} /> : null}
         {rules === null && saved.isPending ? <Skeleton className="h-6 w-full" /> : null}
         {rules?.length === 0 ? <EmptyState icon="categories" title={t("rules.empty")} /> : null}
@@ -281,7 +282,7 @@ export function RulesSettings() {
           <Button onClick={() => setRules([...(rules ?? []), emptyRule()])}>{t("rules.add")}</Button>
           <Button variant="primary" loading={save.isPending} onClick={() => save.mutate({ rules: rules ?? [] }, { onSuccess: () => toast({ title: t("rules.saved") }) })}>{t("settings.save")}</Button>
         </div>
-      </div>
+      </ExpandRow>
     </Card>
   );
 }

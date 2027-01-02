@@ -216,6 +216,15 @@ svg.icon {
   flex-direction: column;
   gap: var(--group-between);
 }
+/* Settings (2027-01-02): one step larger, no boxes, rows a step in from their group's name. */
+.settings-body { --set-row: var(--type-size-lg); --set-row-line: var(--type-line-lg); --set-note: var(--type-size-md); --set-note-line: var(--type-line-md); }
+.settings-body > * { --type-size-md: var(--set-row); --type-line-md: var(--set-row-line); --type-size-sm: var(--set-note); --type-line-sm: var(--set-note-line); }
+.settings-body .group-box { display: flex; flex-direction: column; gap: var(--space-2); padding: 0; background: none; border: 0; border-radius: 0; }
+.settings-body .group-box > :not(header) { margin-left: var(--space-5); }
+.settings-body .group-box h2 { font-size: var(--set-row); line-height: var(--set-row-line); font-weight: 500; }
+.settings-body [data-testid="setting-row"] { min-height: var(--space-7); padding-block: var(--space-2); }
+.settings-body [data-testid="setting-row"] + [data-testid="setting-row"] { border-top: 1px solid theme(colors.line.subtle); }
+
 .group-box {
   display: grid;
   grid-template-columns: var(--group-columns);

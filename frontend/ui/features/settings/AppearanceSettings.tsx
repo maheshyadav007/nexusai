@@ -89,7 +89,7 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
   </div>;
   return (
     <div className="flex flex-col gap-5" aria-busy={settings.isPending}>
-      <Card title={t("settings.appearance.look")} description={t("settings.appearance.description")}>
+      <Card title={t("settings.appearance.look")}>
         <SettingRow label={t("settings.theme")} wide>
           <TileGroup
             label={t("settings.theme")}
@@ -104,15 +104,15 @@ export function AppearanceSettings({ brief = false }: { brief?: boolean }) {
         <SettingRow label={t("settings.accent")} wide>
           <TileGroup shape="swatch" label={t("settings.accent")} value={settings.data?.accent} onChange={(accent) => update.mutate({ accent })} tiles={ACCENTS.map((accent) => ({ value: accent.value, label: accent.label, preview: <AccentPreview accent={accent.value} theme={current} /> }))} />
         </SettingRow>
-        <SettingRow label={t("appearance.islandWords", { agent: lead })} description={t("appearance.islandWords.note", { agent: lead })}>
+        <SettingRow label={t("appearance.islandWords", { agent: lead })}>
           <div className="flex justify-end">
             <Switch label={t("appearance.islandWords", { agent: lead })} hideLabel checked={settings.data?.island_words ?? true} onChange={(island_words) => update.mutate({ island_words })} />
           </div>
         </SettingRow>
       </Card>
-      <Card title={t("settings.font")} description={t("settings.font.description")}>
+      <Card title={t("settings.font")}>
         <TileGroup label={t("settings.font")} value={settings.data?.font} onChange={(font) => update.mutate({ font })} tiles={PAIRS.map((pair) => ({ value: pair, label: t(`settings.font.${pair}`), detail: t(`settings.font.${pair}.detail`), preview: <FontPreview pair={pair} /> }))} />
-        <SettingRow label={t("settings.letterFont")} description={t("settings.letterFont.description")}>
+        <SettingRow label={t("settings.letterFont")}>
           <Select label={t("settings.letterFont")} value={settings.data?.letter_font} options={LETTERS} onChange={(letter) => update.mutate({ letter_font: letter as LetterFont })} />
         </SettingRow>
       </Card>

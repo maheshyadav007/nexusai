@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import type { Messenger, RoomPostyRules } from "@/ui/client/contracts.generated";
+import type { Messenger } from "@/ui/client/contracts.generated";
 import { useLeadName } from "@/ui/client/home";
 import { useMessenger, useRetrySend, useSetMessenger, useSetRoom } from "@/ui/client/messages";
 import { Button } from "@/ui/primitives/Button";
@@ -11,6 +10,9 @@ import { ErrorState } from "@/ui/primitives/ErrorState";
 import { Popover } from "@/ui/primitives/Popover";
 import { replyOptions } from "@/ui/client/messages";
 import { Segmented } from "@/ui/primitives/Segmented";
+import { ExpandRow } from "@/ui/primitives/ExpandRow";
+import { SettingRow } from "@/ui/primitives/SettingRow";
+import { Card } from "@/ui/primitives/Card";
 import { Pressable } from "@/ui/primitives/Pressable";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { StatusDot } from "@/ui/primitives/StatusDot";
@@ -29,25 +31,47 @@ export function MessengerSettings() {
   return <Sheet messenger={found} />;
 }
 
+const WHEN = ["messaged", "tagged", "posty"] as const;
+
+/** When Posty sends into a chat, for chats with no choice of their own: one saved value, shown here
+ *  and under Permissions. */
+function PostyRules({ messenger }: { messenger: Messenger }) {
+  const agent = useLeadName();
+  const set = useSetMessenger();
+  return WHEN.map((field) => (
+    <SettingRow key={field} label={t(`rooms.posty.${field}`, { agent })}>
+      <Segmented label={t(`rooms.posty.${field}`, { agent })} hideLabel value={messenger.defaults[field]} options={replyOptions()} onChange={(value) => set.mutate({ source: messenger.source, defaults: { ...messenger.defaults, [field]: value } })} />
+    </SettingRow>
+  ));
+}
+
+/** Sending messages, among what Posty may do: a row like the others that opens to the three. */
+export function MessagesPermission({ name }: { name: string }) {
+  const agent = useLeadName();
+  const messenger = useMessenger().data?.messenger;
+  if (!messenger) return null;
+  const options = replyOptions();
+  const said = WHEN.map((field) => t(`permissions.messages.${field}`, { agent, level: options.find((option) => option.value === messenger.defaults[field])?.label ?? "" })).join(" · ");
+  return (
+    <ExpandRow variant="plain" testid="permission-section" label={t("permissions.section.open", { name })} title={name} meta={said}>
+      <PostyRules messenger={messenger} />
+    </ExpandRow>
+  );
+}
+
 function Sheet({ messenger }: { messenger: Messenger }) {
   const agent = useLeadName();
   const set = useSetMessenger();
   const retry = useRetrySend();
-  const busy = set.isPending;
-  const save = (change: { send?: boolean; posty_tag?: boolean; posty_words?: string[]; defaults?: RoomPostyRules }) => set.mutate({ source: messenger.source, ...change });
-  const rules = messenger.defaults;
-  const rule = (change: Partial<RoomPostyRules>) => save({ defaults: { ...rules, ...change } });
+  const save = (change: { posty_tag?: boolean; posty_words?: string[] }) => set.mutate({ source: messenger.source, ...change });
   const broken = messenger.state === "error";
   return (
-    <section aria-label={t("messenger.title")} className="flex flex-col gap-6 rounded-lg bg-surface-raised p-7 shadow-raised">
-      <header className="group flex flex-wrap items-end gap-x-4 gap-y-1">
-        <h2 className="font-serif text-display leading-none text-ink-primary">{t("messenger.title")}</h2>
-        <p className="flex items-center gap-2 pb-1 text-md text-ink-secondary">
-          <StatusDot tone={broken ? "failed" : messenger.state === "live" ? "ok" : "idle"} />
-          <span className={broken ? "text-status-danger" : ""}>{t(broken ? "messenger.state.error" : messenger.state === "live" ? "messenger.state.live" : "messenger.state.starting")}</span>
-          <span className="text-ink-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-within:opacity-100">{t("messenger.meta", { who: messenger.person_id, rooms: messenger.rooms })}</span>
-        </p>
-      </header>
+    <div className="flex flex-col gap-5">
+      <p className="flex items-center gap-2 text-md text-ink-secondary">
+        <StatusDot tone={broken ? "failed" : messenger.state === "live" ? "ok" : "idle"} />
+        <span className={broken ? "text-status-danger" : ""}>{t(broken ? "messenger.state.error" : messenger.state === "live" ? "messenger.state.live" : "messenger.state.starting")}</span>
+        <span className="text-ink-muted">{t("messenger.meta", { who: messenger.person_id, rooms: messenger.rooms })}</span>
+      </p>
 
       {messenger.failed.length ? (
         <ul aria-label={t("messenger.failed", { count: messenger.failed.length })} className="flex flex-col gap-1 rounded-lg bg-status-danger/10 p-2">
@@ -61,55 +85,20 @@ function Sheet({ messenger }: { messenger: Messenger }) {
         </ul>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <Label>{t("messenger.posty.label", { agent })}</Label>
-        <Group>
-          {WHEN.map(({ field, aside }) => (
-            <Row key={field} label={t(`rooms.posty.${field}`, { agent })} aside={aside ? t(aside) : undefined}>
-              <Segmented label={t(`rooms.posty.${field}`, { agent })} hideLabel value={rules[field]} options={replyOptions()} onChange={(value) => rule({ [field]: value })} />
-            </Row>
-          ))}
-        </Group>
-        <Group>
-          <Row label={t("messenger.words", { agent })}>
-            <span className="w-1/2 rounded-md border border-line-subtle bg-surface-page">
-              <ChipInput label={t("messenger.words", { agent })} values={messenger.posty_words} onChange={(posty_words) => save({ posty_words })} placeholder={t("messenger.words.add")} more={t("messenger.words.add")} />
-            </span>
-          </Row>
-          <Row label={t("messenger.tag", { agent })}>
-            <Switch hideLabel label={t("messenger.tag", { agent })} checked={messenger.posty_tag} disabled={busy} onChange={(posty_tag) => save({ posty_tag })} />
-          </Row>
-        </Group>
-        <Group>
-          <OwnRooms messenger={messenger} />
-        </Group>
-      </div>
-    </section>
-  );
-}
-
-const WHEN = [
-  { field: "messaged", aside: "messenger.dms" },
-  { field: "tagged", aside: "messenger.groups" },
-  { field: "posty", aside: undefined },
-] as const;
-
-function Label({ children }: { children: ReactNode }) {
-  return <p className="mt-2 px-2 text-sm text-ink-muted first:mt-0">{children}</p>;
-}
-
-function Group({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col divide-y divide-line-subtle rounded-lg bg-surface-sunken px-1">{children}</div>;
-}
-
-function Row({ label, aside, children }: { label: string; aside?: string | undefined; children: ReactNode }) {
-  return (
-    <div className="flex min-h-control items-center gap-3 px-3 py-3">
-      <span className="min-w-0 flex-1 text-md text-ink-primary">
-        {label}
-        {aside ? <span className="text-ink-muted"> {aside}</span> : null}
-      </span>
-      {children}
+      <Card title={t("messenger.posty.label", { agent })}>
+        <PostyRules messenger={messenger} />
+      </Card>
+      <Card title={t("messenger.title")} hideTitle>
+        <SettingRow label={t("messenger.words", { agent })} wide>
+          <span className="w-full rounded-md border border-line-subtle bg-surface-raised">
+            <ChipInput label={t("messenger.words", { agent })} values={messenger.posty_words} onChange={(posty_words) => save({ posty_words })} placeholder={t("messenger.words.add")} more={t("messenger.words.add")} />
+          </span>
+        </SettingRow>
+        <SettingRow label={t("messenger.tag", { agent })}>
+          <Switch hideLabel label={t("messenger.tag", { agent })} checked={messenger.posty_tag} disabled={set.isPending} onChange={(posty_tag) => save({ posty_tag })} />
+        </SettingRow>
+        <OwnRooms messenger={messenger} />
+      </Card>
     </div>
   );
 }
@@ -119,7 +108,7 @@ function OwnRooms({ messenger }: { messenger: Messenger }) {
   const setRoom = useSetRoom();
   const count = messenger.custom_rooms.length;
   const row = (
-    <span className="flex min-h-control w-full items-center gap-3 px-3 py-3 text-left">
+    <span className="flex min-h-control w-full items-center gap-3 border-t border-line-subtle py-3 text-left">
       <span className="min-w-0 flex-1 text-md text-ink-primary">{t("messenger.ownRooms")}</span>
       <span className="text-md tabular-nums text-ink-secondary">{count}</span>
     </span>

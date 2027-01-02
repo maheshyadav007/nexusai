@@ -54,7 +54,7 @@ export function PreferencesSettings() {
 export function KeyboardSettings() {
   return (
     <Card title={t("keyboard.title")}>
-      <SettingRow label={t("shortcuts.show")} description={t("shortcuts.show.hint")}>
+      <SettingRow label={t("shortcuts.show")}>
         <Button variant="quiet" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}>
           {t("shortcuts.show")} <Kbd>?</Kbd>
         </Button>

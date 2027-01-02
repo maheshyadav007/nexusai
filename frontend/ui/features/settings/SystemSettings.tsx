@@ -31,36 +31,19 @@ const gigabytes = (bytes: number) => new Intl.NumberFormat(undefined, { style: "
 // Below a gigabyte, in megabytes, so a new Home doesn't read "0 GB".
 const used = (bytes: number) => (bytes < 1024 ** 3 ? new Intl.NumberFormat(undefined, { style: "unit", unit: "megabyte", maximumFractionDigits: 0 }).format(bytes / 1024 ** 2) : new Intl.NumberFormat(undefined, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 }).format(bytes / 1024 ** 3));
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-3 text-md">
-      <dt className="text-ink-secondary">{label}</dt>
-      <dd className="min-w-0 break-all text-right tabular-nums text-ink-primary">{value}</dd>
-    </div>
-  );
-}
-
 export function HomeSettings() {
   const home = useHomeStatus();
   const exporting = useExportData();
   const diagnostics = useDiagnostics();
+  const size = diagnostics.data ? t("settings.home.size", { used: used(diagnostics.data.used_bytes ?? 0), free: gigabytes(diagnostics.data.free_bytes) }) : "";
   return (
-    <Card title={t("settings.section.home")} description={t("settings.home.description")}>
-      <dl className="flex flex-col gap-2">
-        <Row label={t("home.location")} value={home.data?.path ?? ""} />
-        {diagnostics.data ? <Row label={t("settings.home.used")} value={used(diagnostics.data.used_bytes ?? 0)} /> : null}
-        {diagnostics.data ? <Row label={t("settings.home.free")} value={gigabytes(diagnostics.data.free_bytes)} /> : null}
-      </dl>
-      <section aria-label={t("export.title")} className="mt-5 flex flex-col gap-3 border-t border-line-subtle pt-4">
-        <h3 className="text-md font-medium text-ink-primary">{t("export.title")}</h3>
-        <p className="text-md text-ink-secondary">{t("export.what")}</p>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button loading={exporting.isPending} onClick={() => exporting.mutate()}>{t("export.start")}</Button>
-          {exporting.data ? <span data-testid="export-folder" className="min-w-0 break-all text-sm text-ink-muted">{t("export.into", { folder: exporting.data.folder })}</span> : null}
-        </div>
-      </section>
-      <section aria-label={t("recovery.title")} className="mt-5 flex flex-col gap-3 border-t border-line-subtle pt-4">
-        <h3 className="text-md font-medium text-ink-primary">{t("recovery.title")}</h3>
+    <Card title={t("settings.home.data")}>
+      <SettingRow label={t("home.location")} description={[home.data?.path, size].filter(Boolean).join(" · ")}>{null}</SettingRow>
+      <SettingRow label={t("export.title")} {...(exporting.data ? { description: t("export.into", { folder: exporting.data.folder }) } : {})}>
+        <Button loading={exporting.isPending} onClick={() => exporting.mutate()}>{t("export.start")}</Button>
+      </SettingRow>
+      <section aria-label={t("recovery.title")} className="flex flex-col gap-3 border-t border-line-subtle py-3">
+        <h3 className="text-md text-ink-primary">{t("recovery.title")}</h3>
         <RecoverySettings />
       </section>
     </Card>
@@ -91,37 +74,30 @@ export function NetworkSettings() {
   const diagnostics = useDiagnostics();
   const check = useNetworkCheck();
   const copy = (report: string) => void copyText(report).then(() => toast({ title: t("settings.network.copied") }));
+  const about = diagnostics.data ? [diagnostics.data.proxy ?? t("settings.network.noProxy"), diagnostics.data.platform, `${t("settings.network.failed")} ${diagnostics.data.failed_events}`].join(" · ") : "";
   return (
-    <Card title={t("settings.section.network")} description={t("settings.network.description")}>
-      <div className="flex flex-col items-start gap-4">
-        {diagnostics.isPending ? <Skeleton /> : null}
-        {diagnostics.isError ? <ErrorState title={t("settings.network.error")} onRetry={() => void diagnostics.refetch()} /> : null}
-        {diagnostics.data ? (
-          <dl className="flex w-full flex-col gap-2">
-            <Row label={t("settings.network.proxy")} value={diagnostics.data.proxy ?? t("settings.network.noProxy")} />
-            <Row label={t("settings.network.system")} value={diagnostics.data.platform} />
-            <Row label={t("settings.network.failed")} value={String(diagnostics.data.failed_events)} />
-          </dl>
-        ) : null}
-        <div className="flex flex-wrap gap-3">
-          <Button loading={check.isPending} onClick={() => check.mutate()}>
-            {t("settings.network.check")}
-          </Button>
-          {diagnostics.data ? <Button onClick={() => copy(diagnostics.data.report)}>{t("settings.network.copy")}</Button> : null}
-        </div>
-        {check.isError ? <ErrorState title={t("settings.network.checkError")} /> : null}
-        {check.data ? (
-          <ul data-testid="network-results" className="flex w-full flex-col gap-2">
-            {check.data.checks.map((item) => (
-              <li key={item.name} className="flex items-center gap-2 text-md text-ink-secondary">
-                <StatusDot tone={item.ok ? "done" : "failed"} />
-                <span className="text-ink-primary">{item.name}</span>
-                <span className="min-w-0 truncate text-sm text-ink-muted">{item.ok ? item.host : item.detail}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+    <Card title={t("settings.network.troubleshoot")}>
+      {diagnostics.isError ? <ErrorState title={t("settings.network.error")} onRetry={() => void diagnostics.refetch()} /> : null}
+      <SettingRow label={t("settings.section.network")} description={about}>
+        <Button loading={check.isPending} onClick={() => check.mutate()}>{t("settings.network.check")}</Button>
+      </SettingRow>
+      {check.isError ? <ErrorState title={t("settings.network.checkError")} /> : null}
+      {check.data ? (
+        <ul data-testid="network-results" className="flex w-full flex-col gap-2 py-2">
+          {check.data.checks.map((item) => (
+            <li key={item.name} className="flex items-center gap-2 text-md text-ink-secondary">
+              <StatusDot tone={item.ok ? "done" : "failed"} />
+              <span className="text-ink-primary">{item.name}</span>
+              <span className="min-w-0 truncate text-sm text-ink-muted">{item.ok ? item.host : item.detail}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {diagnostics.data ? (
+        <SettingRow label={t("settings.network.report")}>
+          <Button onClick={() => copy(diagnostics.data.report)}>{t("settings.network.copy")}</Button>
+        </SettingRow>
+      ) : null}
     </Card>
   );
 }
@@ -151,7 +127,8 @@ export function ResetSettings() {
     );
   };
   return (
-    <Card title={t("reset.title")} description={t("reset.description")}>
+    <Card title={t("reset.title")} hideTitle>
+      <SettingRow label={t("reset.title")} description={t("reset.description")}>
       <Dialog
         title={t("reset.dialog")}
         open={open}
@@ -188,6 +165,7 @@ export function ResetSettings() {
           </div>
         </form>
       </Dialog>
+      </SettingRow>
     </Card>
   );
 }
@@ -220,14 +198,11 @@ export function AboutSettings() {
     }
   };
   return (
-    <Card title={t("settings.section.about")}>
-      <dl className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-4">
-          <dt className="text-md text-ink-secondary">{t("settings.about.version")}</dt>
-          <dd><Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{installed || diagnostics.data?.version || ""}</Pressable></dd>
-        </div>
-      </dl>
-    <DesktopUpdates />
+    <Card title={t("settings.section.about")} hideTitle>
+      <SettingRow label={t("settings.about.version")}>
+        <Pressable data-testid="about-version" onClick={tap} className="focus-ring rounded-sm px-1 text-md tabular-nums text-ink-primary">{installed || diagnostics.data?.version || ""}</Pressable>
+      </SettingRow>
+      <DesktopUpdates />
     </Card>
   );
 }
