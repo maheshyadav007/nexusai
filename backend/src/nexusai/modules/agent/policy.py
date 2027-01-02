@@ -300,6 +300,7 @@ TOOL_ENTRIES = (
         "import_pst", MAIL, "Import a PST archive", "Bring an archive's old mail in.", "data"
     ),
     ToolEntry("list_pst_imports", MAIL, "See PST imports", "How each import is going.", "read"),
+    ToolEntry("make_picture", FILES, "Make pictures", "Draw a picture from words.", "write"),
     ToolEntry("web_search", DATA, "Search the web", "Look things up on the web.", "read"),
     ToolEntry("news_search", DATA, "Search the news", "Recent news from the web.", "read"),
     ToolEntry("web_fetch", DATA, "Read web pages", "Open a page a search found.", "read"),

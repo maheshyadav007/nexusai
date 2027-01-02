@@ -1574,6 +1574,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 
 ## 93. Today: two halves, no "last successful brief" line, better dividing lines (asked 2026-12-28)
 
+**Done 2027-01-02:** halves one above the other, short lines that don't meet, the stale line removed (a failed attempt still says so). Row NY-32.
+
 **What:** three changes to the Today page, for later:
 1. No "Last successful brief. A newer brief is not available yet." line at the top.
 2. The page in two halves, with the divider at the half: the brief in the first, the tasks and Through the day in the second.
@@ -1585,6 +1587,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Done when:** the divider stays at the half whatever the brief's length, the line is gone, and the person has approved the look.
 
 ## 94. A bigger search window (asked 2026-12-28)
+
+**Done 2027-01-02:** 760px, 10 mail and 8 document results.
 
 **What:** the window Search opens (`features/search/SearchBox.tsx`, `Palette`) can be bigger.
 **Today:** it's as wide as a small dialog, 480px (`w-dialog` in the `palette` shape of `primitives/Dialog.tsx`).
@@ -1604,6 +1608,8 @@ Also: Posty writes people's names without "@" in what it sends, unless asked to 
 **Done when:** in a new chat, "what did the 9 o'clock check find?" is answered from the chat it ran in, with a link to it; a room's chat can't read the others; and scripted tests cover both.
 
 ## 96. Today: drag a to-do between Your day and Posty's day (asked 2026-12-29)
+
+**Done 2027-01-02:** drag both ways, same actions as the menu; a handed task leaves Your day. Row NY-31.
 
 **What:** on the Today page, drag one of the person's to-dos from Your day onto Posty's day to hand it to Posty, and drag one of Posty's tasks onto Your day to take it back.
 **Why:** the person's words: "drag n drop your day todos to postys day … and vice versa".
@@ -1936,6 +1942,8 @@ For the limit for each agent (decided by the person, 2026-12-29): off by default
 **Done when:** tests show that after the brief, a routine or an agent's chat was the newest or last looked at, the button and a restart open a new chat, a refresh never brings back a chat the person can't write in, and the unread ones are one click away.
 
 ## 117. Make pictures in the chat (asked 2027-01-01)
+
+**Built 2027-01-02, tried only on the fake model:** `make_picture` (ChatGPT sign-in), shown in the chat, kept in Documents, changed by a follow-up. Row PC-48. Not checked: that the real ChatGPT sign-in returns a picture here, and what it uses of the allowance.
 
 **What:** "make a picture of …" in a chat gives a picture there, to look at, save and use in a mail or document.
 **Why:** the person's words: "Image generation in chat itself not supported".

@@ -13,6 +13,11 @@ Newest first. Each entry says what changed for the person using the app, in plai
 **Added**
 - Right-click a message to **Reply, Forward, Edit or Delete** it, as yourself.
 - Reply to something Posty sent and it answers, without @posty. It answers as a reply, and stays quiet when a reply isn't meant for it.
+- Today is in two halves: the greeting and the brief above the middle of the page, your day and Posty's below it. The line between them stays put however long the brief is.
+- The lines between the two days no longer run into each other, and the "A newer brief is not available yet" line is gone.
+- You can drag a to-do onto Posty's day to hand it over, and drag one of Posty's tasks back to your day. A task Posty has now stands in Posty's day only.
+- The Search window is bigger and shows more mail and documents, with its own clear button.
+- Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
 
 **Fixed**
 - A tool you switched off can't be reached through a similar one.

@@ -58,6 +58,7 @@ import { Markdown } from "./Markdown";
 import { useAgentCards } from "@/ui/client/work";
 import { Mascot } from "@/ui/primitives/Mascot";
 import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, isFinished, mergeResults, showsItsWork, splitQuote, textOf, timeOf, toBlocks, toolName, type Shown, type ToolPart, type Versions, installedName, approvalCall } from "./parts";
+import { MadePicture } from "./MadePicture";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
 import { useRoomActions } from "./RoomActions";
@@ -298,6 +299,8 @@ function AssistantMessage({ message, session, ownAgent, running, isLast, onFollo
     const name = toolName(part);
     const written = ready.get(approvalCall(part.toolCallId));
     if (written) return <PreparedMessageCard key={block.key} message={written} />;
+    const picture = name === "make_picture" ? /\[doc:(u:\d+)\]/.exec(String(part.output))?.[1] : undefined;
+    if (picture) return <MadePicture key={block.key} picture={picture} />;
     if (name === "ask_user") return <QuestionPart key={block.key} part={part} session={session} />;
     if (name === "send_mail") return <MailCard key={block.key} part={part} approval={pending.get(part.toolCallId)} />;
     if (name === "record_triage") return <TriageCard key={block.key} part={part} thread={thread} />;

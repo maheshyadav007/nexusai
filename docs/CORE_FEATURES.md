@@ -170,6 +170,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-28 | An answer by mail finds its task and step by itself, the app closed or open, also when several people are asked at once | ☑️ |
 | NY-29 | Any task can change hands midway: Do it for me gives it to Posty, I'll do it takes it back, and no step, answer or message is lost. The row says "3 ready" or "Waiting for 2" only while Posty does it, and Undo brings a removed task back whole | ☑️ |
 | NY-30 | On its matter's page, a click on a task's words opens it. One Posty is doing has no circle to press by mistake; right-click has Done, with Undo. Opening a matter again also opens the task that closed it | ☑️ |
+| NY-31 | On Today, a to-do dragged onto Posty's day is Posty's and shows there, and one dragged onto Your day is the person's again; both the same as the right-click menu, with Undo | ☑️ |
+| NY-32 | Today is in two halves: the greeting and the brief above the middle, the two days and Through the day below it, whatever the brief's length; a longer brief scrolls in its half | ☑️ |
 
 ## 10. Posty (chat)
 
@@ -221,6 +223,7 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | PC-45 | Whatever comes back from a session, a message, a question, a result or a stop, stands where it came, with the session's title and the time above it on the curve turned round. Several together each have their own. A question with choices is the usual question card, answered right there, and work that ends with nothing to read says so. A question answered late or in another chat, work you stop, writing in the chat meanwhile and opening the app again lose nothing and show nothing twice | ☑️ |
 | PC-46 | A task's own chat says what set Posty going, such as "Priya Nair replied" with the time, in the same box as a wake-up. The steps count the same in the title and in Posty's plan: what someone answered is done, and the next one is marked while it waits | ☑️ |
 | PC-47 | In a chat, what you type is on the right, and a trigger with no session on the other side (a wake-up, a reply, new mail, a task's start) is one box on the left with its icon, what it was and when inside. A message between two sessions is a rounder box with one line of it, and the other session's name on an arc at its corner: below going out, above coming in. A press opens that session, where the message stands whole. What a chat's own agent writes is plain text, never in a box; sent on, it has the arc under it. How work ended is said by the reply, never where it was sent | ☑️ |
+| PC-48 | A picture asked for in a chat shows there, opens like a document and is kept in Documents; a follow-up can change it. It needs the ChatGPT sign-in; without it, picture making isn't offered | 🟡 |
 
 ## 11. Posty on mail
 

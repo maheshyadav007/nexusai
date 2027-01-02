@@ -1,5 +1,6 @@
 """One interface for every model, whichever company or server runs it."""
 
+import base64
 import json
 import re
 import uuid
@@ -248,6 +249,45 @@ class ChatGptProvider:
 
     def __init__(self, ctx: Context) -> None:
         self.ctx = ctx
+
+    def picture(self, model: str, prompt: str, base: Picture | None) -> tuple[bytes, Usage]:
+        """A picture made from words, or from words and an earlier picture to change."""
+        content: list[dict[str, Any]] = [{"type": "input_text", "text": prompt}]
+        if base:
+            url = f"data:{base.mime};base64,{base.data}"
+            content.insert(0, {"type": "input_image", "image_url": url})
+        body = {
+            "model": model,
+            "instructions": "Make the picture that is asked for.",
+            "input": [{"role": "user", "content": content}],
+            "tools": [{"type": "image_generation"}],
+            "tool_choice": {"type": "image_generation"},
+            "store": False,
+            "stream": True,
+        }
+        made, usage = b"", Usage()
+        try:
+            for event in models.chatgpt_events(self.ctx, body):
+                kind = event.get("type")
+                item = event.get("item", {})
+                if kind == "response.output_item.done" and item.get("type") == (
+                    "image_generation_call"
+                ):
+                    made = base64.b64decode(item.get("result") or "")
+                elif kind == "response.completed":
+                    used = (event.get("response") or {}).get("usage") or {}
+                    usage = Usage(
+                        int(used.get("input_tokens", 0)), int(used.get("output_tokens", 0))
+                    )
+        except SignInRequired as error:
+            raise ModelNotConfigured(str(error)) from error
+        except ChatGptLimited as error:
+            raise ModelRateLimited(str(error)) from error
+        except (ChatGptServerError, ChatGptError) as error:
+            raise ModelUnavailable(str(error)) from error
+        if not made:
+            raise ModelUnavailable("The model answered without a picture.")
+        return made, usage
 
     def stream(self, request: ModelRequest) -> Iterator[Chunk]:
         items = _responses_input(request.messages)
