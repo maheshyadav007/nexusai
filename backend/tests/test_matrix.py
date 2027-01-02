@@ -15,6 +15,7 @@ from nexusai.api.app import create_app
 from nexusai.kernel.config import Config
 from nexusai.modules.agent import module as agent
 from nexusai.modules.messages import matrix, store
+from test_messages import post, wait
 from test_messages import script as script  # the fake model, as a fixture
 
 
@@ -477,7 +478,7 @@ def test_switches_survive_restart_and_opening_a_room_survives_matrix_down(
             reader.http.close()
 
 
-@pytest.mark.parametrize("mode", ["auto", "confirm", "plan"])
+@pytest.mark.parametrize("mode", ["auto", "ask", "off"])
 def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
     config: Config,
     matrix_fixture: Any,
@@ -485,8 +486,8 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
     script: Any,  # noqa: F811
     mode: str,
 ) -> None:
-    """The whole path: @posty in the room → a run in the room's default mode → messages_reply
-    → (approval in Confirm) → Matrix → its echo marks it sent. Plan sends nothing."""
+    """The whole path: @posty in the room → a run → messages_reply → (approval on Ask) → Matrix
+    → its echo marks it sent. Off starts nothing."""
     import re
 
     from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
@@ -511,16 +512,10 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 "/api/commands/messages.messenger.set",
                 json={
                     "source": reader.source,
-                    "send": True,
-                    "defaults": {
-                        "on_posty": True,
-                        "on_me": False,
-                        "direct_mode": mode,
-                        "behalf_mode": "plan",
-                    },
+                    "defaults": {"posty": mode},
                 },
             ).json()["messenger"]
-            assert page["send"] and page["defaults"]["direct_mode"] == mode
+            assert page["defaults"]["posty"] == mode
             database.add(
                 matrix_room,
                 "@mahesh.yadav:nexus.local",
@@ -535,13 +530,24 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
             room = db.fetch_all("SELECT id FROM chat_rooms WHERE source_room_id=?", (matrix_room,))[
                 0
             ]["id"]
+            if mode == "off":
+                wait_for(
+                    lambda: bool(
+                        db.fetch_all(
+                            "SELECT 1 FROM agent_room_decisions WHERE decision = 'not_run'"
+                        )
+                    )
+                )
+                assert not db.fetch_all("SELECT 1 FROM agent_turns")
+                assert not store.outbox(db, reader.source)
+                return
             session = wait_for_value(
                 lambda: db.fetch_all(
                     "SELECT session FROM agent_room_sessions WHERE room=?", (room,)
                 )
             )[0]["session"]
             runtime = agent.current()
-            if mode == "confirm":
+            if mode == "ask":
                 approval = wait_for_value(
                     lambda: client.post("/api/queries/approvals.list", json={}).json()["approvals"]
                 )[0]
@@ -561,11 +567,6 @@ def test_a_mention_in_a_matrix_room_sends_as_the_mode_allows(
                 )
             )
             sent = store.outbox(db, reader.source)
-            if mode == "plan":
-                assert sent == []
-                assert not any("/send/" in path for path in transport.paths)
-                assert client.post("/api/queries/approvals.list", json={}).json()["approvals"] == []
-                return
             wait_for(
                 lambda: any("/send/m.room.message/" + sent[0].id in p for p in transport.paths)
             )
@@ -595,17 +596,12 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
                 db.fetch_all("SELECT COUNT(*) FROM chat_rooms WHERE posty_rules IS NOT NULL")[0][0]
                 == 0
             )
-            own = {"on_posty": False, "on_me": True, "direct_mode": "plan", "behalf_mode": "plan"}
+            own = {"messaged": "auto", "tagged": "off", "posty": "ask"}
             room = client.post(
                 "/api/commands/messages.room.set", json={"id": first, "posty": own}
             ).json()["room"]
             assert room["posty"] == own and room["posty_custom"]
-            changed = {
-                "on_posty": True,
-                "on_me": True,
-                "direct_mode": "confirm",
-                "behalf_mode": "plan",
-            }
+            changed = {"messaged": "ask", "tagged": "auto", "posty": "ask"}
             page = client.post(
                 "/api/commands/messages.messenger.set",
                 json={"source": reader.source, "defaults": changed},
@@ -621,13 +617,10 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
             client.post("/api/commands/messages.room.set", json={"id": second, "posty": changed})
             assert not view(second)["posty_custom"]
             client.post(
-                "/api/commands/messages.room.set", json={"id": first, "reply_where": "source"}
-            )
-            client.post(
                 "/api/commands/messages.room.set",
-                json={"id": first, "reset": ["posty", "reply_where"]},
+                json={"id": first, "reset": ["posty"]},
             )
-            assert view(first)["posty"] == changed and not view(first)["reply_custom"]
+            assert view(first)["posty"] == changed and not view(first)["posty_custom"]
             # A restart keeps the person's choices on the source.
             reader.http.close()
             reader = reader_for(config, matrix_fixture)
@@ -636,7 +629,7 @@ def test_room_defaults_live_in_one_place_and_rooms_keep_only_their_own_choice(
             assert page["defaults"] == changed and page["custom_rooms"] == []
             bad = client.post(
                 "/api/commands/messages.messenger.set",
-                json={"source": reader.source, "defaults": {**changed, "direct_mode": "nope"}},
+                json={"source": reader.source, "defaults": {**changed, "posty": "nope"}},
             )
             assert bad.status_code == 422
         finally:
@@ -737,7 +730,7 @@ def test_room_kind_read_only_rooms_and_profiles_come_from_matrix_state(
             assert (pair.kind, pair.name) == ("direct", "Ana Silva")
             # Bots post in CI notifications, the person can't: read only, a channel.
             ci = room_row_of(db, rooms["developer/ci"])
-            assert (ci.kind, ci.can_send, ci.reply_where) == ("channel", False, "nexusai")
+            assert (ci.kind, ci.can_send) == ("channel", False)
             with pytest.raises(matrix.CommandError) as refused:
                 store.queue_send(ctx, ci.id, "Hello", None)
             assert refused.value.code == "messages.read_only"
@@ -959,4 +952,55 @@ def test_in_a_dm_an_at_name_from_the_mention_list_is_a_mention(
             assert not mentions_me("@PLM team update")  # a team, not the person
             assert not mentions_me("@mahesh can you check?", "group")  # groups: the id only
         finally:
+            reader.http.close()
+
+
+def test_the_person_replies_edits_forwards_and_deletes(config: Config, matrix_fixture: Any) -> None:
+    database, scenarios, _, _ = matrix_fixture
+    with TestClient(create_app(config), base_url="http://127.0.0.1:4100") as client:
+        reader = reader_for(config, matrix_fixture)
+        matrix._readers[reader.source] = reader
+        room = scenarios["rooms"]["identity/checks"]
+        other = database.add(room, "@other:nexus.local", "m.room.message", {"body": "Which day?"})
+
+        def row(event: str) -> Any:
+            return agent.current().db.fetch_all(
+                "SELECT * FROM chat_messages WHERE source_message_id=?", (event,)
+            )[0]
+
+        def mine() -> Any:
+            return agent.current().db.fetch_all(
+                "SELECT * FROM chat_messages WHERE from_me=1 ORDER BY id DESC LIMIT 1"
+            )[0]
+
+        try:
+            reader.sync_once()
+            asked = row(other)
+            post(
+                client,
+                "messages.send",
+                {"room": asked["room"], "text": "Friday", "reply_to": asked["id"]},
+            )
+            wait(lambda: any("/send/m.room.message/" in p for p in matrix_fixture[3].paths), "sent")
+            reader.sync_once()
+            sent = mine()
+            assert sent["reply_to"] == other
+            assert (
+                "@other:nexus.local" in json.loads(sent["raw"])["content"]["m.mentions"]["user_ids"]
+            )
+            post(client, "messages.edit", {"message": sent["id"], "text": "Monday"})
+            reader.sync_once()
+            assert row(sent["source_message_id"])["text"] == "Monday"
+            post(client, "messages.forward", {"message": asked["id"], "room": asked["room"]})
+            wait(
+                lambda: sum("/send/m.room.message/" in p for p in matrix_fixture[3].paths) == 3,
+                "forwarded",
+            )
+            reader.sync_once()
+            assert mine()["text"].startswith("Forwarded from ") and mine()["forwarded"]
+            post(client, "messages.delete", {"message": sent["id"]})
+            reader.sync_once()
+            assert row(sent["source_message_id"])["deleted_at"]
+        finally:
+            matrix._readers.clear()
             reader.http.close()

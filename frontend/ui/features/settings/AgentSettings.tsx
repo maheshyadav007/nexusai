@@ -4,12 +4,13 @@ import { useLeadName } from "@/ui/client/home";
 import { useEffect, useState } from "react";
 import { ApiRequestError } from "@/ui/client/api";
 import type { GuardRule, Permissions, QuietHours, SendCheckSettings, ToolInfo, ToolSection } from "@/ui/client/contracts.generated";
-import { usePermissions, usePermissionModes, useSavePermissions } from "@/ui/client/sessions";
+import { usePermissions, useSavePermissions } from "@/ui/client/sessions";
 import { useAgentName, useGuardRules, useQuietHours, useSaveGuardRules, useSaveQuietHours, useSaveSendChecks, useSchedules, useSendChecks, useSetCap, useSetDefaults, useTestGuard, useToolCatalog, useUsage } from "@/ui/client/work";
 import { useSettings, useUpdateSettings } from "@/ui/client/settings";
 import { desktopApi } from "@/ui/client/desktop";
 import { playChime } from "@/ui/client/sound";
 import { Button } from "@/ui/primitives/Button";
+import { TextLink } from "@/ui/primitives/TextLink";
 import { Card } from "@/ui/primitives/Card";
 import { ExpandRow } from "@/ui/primitives/ExpandRow";
 import { ErrorState } from "@/ui/primitives/ErrorState";
@@ -24,37 +25,40 @@ import { SettingRow } from "@/ui/primitives/SettingRow";
 import { Skeleton } from "@/ui/primitives/Skeleton";
 import { Switch } from "@/ui/primitives/Switch";
 import { useToast } from "@/ui/primitives/Toast";
-import { ChoiceCards } from "@/ui/primitives/TileGroup";
 import { TimeField } from "@/ui/shell/WhenFields";
 import { t, tn, type StringKey } from "@/ui/strings";
 
 type Level = NonNullable<Permissions["command"]>;
 type CheckLevel = NonNullable<SendCheckSettings["newer_reply"]>;
 
+// Off, Ask, Auto: the one order, here and in Messenger.
 const LEVEL_OPTIONS = [
-  { value: "allow", label: t("permissions.allow") },
-  { value: "ask", label: t("permissions.ask") },
   { value: "off", label: t("permissions.off") },
+  { value: "ask", label: t("permissions.ask") },
+  { value: "allow", label: t("permissions.allow") },
 ];
 
-/** Every selector consumes the backend's shared permission-mode catalog. */
+/** The one app-wide choice: tools that change things ask first, or just run. */
 export function AgentPresets() {
   const permissions = usePermissions();
-  const modes = usePermissionModes();
   const save = useSavePermissions();
-  if (permissions.isPending || modes.isPending) return <Skeleton className="h-6 w-full" />;
-  if (permissions.isError || modes.isError) return <ErrorState title={t("permissions.error")} onRetry={() => { void permissions.refetch(); void modes.refetch(); }} />;
+  if (permissions.isPending) return <Skeleton className="h-6 w-full" />;
+  if (permissions.isError) return <ErrorState title={t("permissions.error")} onRetry={() => void permissions.refetch()} />;
   return (
     <fieldset disabled={save.isPending}>
-      <ChoiceCards
-        label={t("permissions.modes")}
-        value={permissions.data.mode ?? modes.data.active}
-        onChange={(id) => {
-          const mode = modes.data.modes.find((item) => item.id === id);
-          if (mode) save.mutate({ ...permissions.data, mode: mode.id, yolo: mode.yolo });
-        }}
-        choices={modes.data.modes.map((mode) => ({ value: mode.id, label: mode.name, description: mode.description }))}
-      />
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 text-md text-ink-secondary">{t(permissions.data.yolo ? "permissions.allow.note" : "permissions.ask.note")}</p>
+        <Segmented
+          label={t("permissions.modes")}
+          hideLabel
+          value={permissions.data.yolo ? "auto" : "ask"}
+          onChange={(id) => save.mutate({ ...permissions.data, yolo: id === "auto" })}
+          options={[
+            { value: "ask", label: t("permissions.ask") },
+            { value: "auto", label: t("permissions.allow") },
+          ]}
+        />
+      </div>
       {save.isError ? <ErrorState title={t("permissions.error")} /> : null}
     </fieldset>
   );
@@ -63,10 +67,11 @@ export function AgentPresets() {
 /** One setting for a section's tools, and each tool inside for the odd one out. Tools with their own
  * safer default (trash, deleting a document) keep theirs unless set one by one. */
 function PermissionSection({ section, tools, value, update }: { section: ToolSection; tools: readonly ToolInfo[]; value: Permissions; update: (changes: Partial<Permissions>) => void }) {
-  const settable = tools.filter((tool) => !tool.own_default);
+  // Messages have no setting here: each chat's own decides.
+  const settable = tools.filter((tool) => !tool.own_default && tool.name !== "messages_reply");
   const levels = new Set(settable.map((tool) => tool.level));
   const common = levels.size === 1 ? (settable[0]?.level as Level) : undefined;
-  const differ = common ? tools.filter((tool) => tool.level !== common).length : 0;
+  const differ = common ? tools.filter((tool) => tool.level !== common && tool.name !== "messages_reply").length : 0;
   const meta = differ ? `${section.note} ${tn("permissions.section.differs", differ)}` : section.note;
   return (
     <ExpandRow
@@ -79,7 +84,11 @@ function PermissionSection({ section, tools, value, update }: { section: ToolSec
     >
       {tools.map((tool) => (
         <SettingRow key={tool.name} label={tool.label} description={tool.description}>
-          <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          {tool.name === "messages_reply" ? (
+            <TextLink href="/settings?section=messenger">{t("permissions.perChat")}</TextLink>
+          ) : (
+            <Select label={tool.label} value={tool.level} options={LEVEL_OPTIONS} onChange={(level) => update({ tools: { ...value.tools, [tool.name]: level as Level } })} />
+          )}
         </SettingRow>
       ))}
     </ExpandRow>
@@ -119,14 +128,12 @@ export function PermissionsSettings() {
   const value = permissions.data;
   const update = (changes: Partial<Permissions>) => save.mutate({ ...value, ...changes });
   const sections = (catalog.data.sections ?? []).filter((section) => catalog.data.tools.some((tool) => tool.section === section.name));
-  const custom = value.mode === "custom";
   return (
     <div className="flex flex-col gap-5">
       <Card title={t("permissions.modes")} description={t("permissions.modes.note", { agent: lead })}>
         <AgentPresets />
       </Card>
-      <p className="text-sm text-ink-muted">{t("permissions.custom.note")}</p>
-      <fieldset disabled={!custom || save.isPending} className={custom ? "flex flex-col gap-5" : "flex flex-col gap-5 opacity-60"}>
+      <fieldset disabled={save.isPending} className="flex flex-col gap-5">
       <Card title={t("permissions.title")} description={t("permissions.description")}>
         <div className="flex flex-col">
           {sections.map((section) => (

@@ -82,7 +82,6 @@ from nexusai.contracts.agent import (
     GetMattersWeek,
     GetModelCall,
     GetPartVersions,
-    GetPermissionModes,
     GetPermissions,
     GetPluginFiles,
     GetQuietHours,
@@ -155,7 +154,6 @@ from nexusai.contracts.agent import (
     PartVersions,
     PausePipeline,
     PauseTeamTask,
-    PermissionModes,
     Permissions,
     PinSession,
     PipelineList,
@@ -272,6 +270,7 @@ from nexusai.contracts.mail import (
     MailStatus,
 )
 from nexusai.contracts.messages import (
+    AskBeforeSending,
     ListRoomSessions,
     OpenRoomSession,
     RoomSession,
@@ -536,6 +535,8 @@ agent_module = Module(
         session_lines.ASKING_MIGRATION,
         session_lines.REOPENED_MIGRATION,
         wait_checks.MIGRATION,
+        policy.KEEP_AUTO_MIGRATION,
+        policy.SEND_ROW_MIGRATION,
     ],
 )
 _runtime: runtime.SessionRuntime | None = None
@@ -709,12 +710,20 @@ def matter_follows_reminder(event: AppEvent, ctx: Context) -> None:
 def posty_tag(event: AppEvent, ctx: Context) -> None:
     """A tag decided at ingest: Posty answers in the room's chat when the room allows it."""
     rooms.on_tagged(ctx, current(), event.payload)
+    # A DM waits for a quiet moment: the clock has to know when that is.
+    if _scheduler:
+        _scheduler.poke()
 
 
 @agent_module.query("messages.roomSessions")
 def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
     """Each room's chat, and whether an agent is working in it, for the rooms' rows."""
+    return _room_sessions(ctx)
+
+
+def _room_sessions(ctx: Context) -> RoomSessionList:
     runtime = current()
+    always = {row["kind"] for row in ctx.bus.db.fetch_all("SELECT kind FROM session_allowances")}
     return RoomSessionList(
         items=[
             RoomSession(
@@ -722,6 +731,7 @@ def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
                 session=row["session"],
                 running=runtime.active_turn(row["session"]) is not None,
                 status=row["status"],
+                always=policy.send_kind(row["room"]) in always,
             )
             for row in ctx.bus.db.fetch_all(
                 "SELECT r.room, r.session, s.status FROM agent_room_sessions r"
@@ -734,6 +744,16 @@ def room_sessions(query: ListRoomSessions, ctx: Context) -> RoomSessionList:
 @agent_module.command("messages.roomSession")
 def room_session(command: OpenRoomSession, ctx: Context) -> RoomSession:
     return rooms.open_session(ctx, current(), command.id)
+
+
+@agent_module.command("messages.askAgain")
+def ask_before_sending(command: AskBeforeSending, ctx: Context) -> RoomSessionList:
+    with ctx.bus.unit_of_work() as work:
+        work.tx.execute(
+            "DELETE FROM session_allowances WHERE kind = ?", (policy.send_kind(command.id),)
+        )
+        work.emit("messages.changed", {}, source="agent", trace_id=ctx.trace_id)
+    return _room_sessions(ctx)
 
 
 @agent_module.on("team.changed", "agent.team_changed")
@@ -1470,14 +1490,6 @@ def decide_approvals(command: DecideApprovals, ctx: Context) -> AgentDone:
 def get_permissions(query: GetPermissions, ctx: Context) -> Permissions:
     saved = policy.load_permissions(ctx.bus.db)
     return saved.model_copy(update={"mode": policy.active_mode_id(saved)})
-
-
-@agent_module.query("permissions.modes")
-def get_permission_modes(query: GetPermissionModes, ctx: Context) -> PermissionModes:
-    return PermissionModes(
-        modes=list(policy.PERMISSION_MODES),
-        active=policy.active_mode_id(policy.load_permissions(ctx.bus.db)),
-    )
 
 
 @agent_module.command("permissions.save")

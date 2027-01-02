@@ -36,7 +36,7 @@ from task_worlds import (
 from test_agent_sessions import new_session, start_turn
 from test_agent_work import app_config, client, connect, fake, wait  # noqa: F401 - fixtures
 from test_delete_chat import ask, do
-from test_messages import TELEGRAM
+from test_messages import TELEGRAM, db
 from test_posty_tasks import budget, remind_now, script, states  # noqa: F401 - fixtures
 from test_wakeup_waits import ANA as ANA_THERE
 from test_wakeup_waits import JIN, room, say, switch  # noqa: F401 - fixtures
@@ -256,7 +256,10 @@ def test_someone_in_a_room_nothing_can_be_sent_to_is_reached_by_mail(
     """Knowing the rooms, Posty names one for whoever it finds there."""
     connect(client, fake)
     know(client, fake, ANA)
-    do(client, "messages.room.set", id=room, reply_where="nexusai")
+    with db().transaction() as tx:
+        tx.execute(
+            "UPDATE chat_rooms SET meta = json_set(meta, '$.matrix_can_send', json('false'))"
+        )
     found = set_up(client, script, {
         "title": "Ask Ana", "done_when": "A yes", "people": [{"name": "Ana", "room": room}],
         "steps": [{"text": "Ana's yes", "person": "Ana"}],

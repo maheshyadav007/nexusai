@@ -96,7 +96,7 @@ def test_what_it_found_isnt_sent_to_anyone_without_a_yes_in_ask(
 ) -> None:
     with started(app_config) as client:
         kept_mail()
-        do(client, "permissions.save", mode="custom")
+        do(client, "permissions.save", yolo=False)
         session = post(client, "session.create")["id"]
         letter = {"to": ["kim@example.com"], "subject": "Offer", "body": SECRET}
         script.say("Posty", [give("1", "@mail", "Find the offer")], [TextChunk("On it.")])

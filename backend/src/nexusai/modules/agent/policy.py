@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from nexusai.contracts.agent import PermissionMode, Permissions
+from nexusai.contracts.messages import RoomPostyRules
 from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.home import AGENT_READABLE, AGENT_WRITABLE
 from nexusai.kernel.module import CommandError
@@ -16,6 +17,33 @@ MIGRATION = Migration(
 CREATE TABLE tool_permissions (id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL);
 CREATE TABLE session_allowances (session TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (session, kind));
 """,
+)
+# The default became Ask (2027-01-02). Someone already using the app who never chose was on Auto,
+# and stays there. A new Home has neither, so nothing is saved.
+KEEP_AUTO_MIGRATION = Migration(
+    "agent_policy_002",
+    """
+INSERT OR IGNORE INTO tool_permissions (id, value)
+SELECT 1, '{"yolo": true}'
+WHERE EXISTS (SELECT 1 FROM onboarding WHERE completed = 1) OR EXISTS (SELECT 1 FROM agent_turns);
+""",
+)
+# Sending into a chat goes by that chat's own setting only (2027-01-02). Someone who had the "Send
+# messages" row on Ask or Off, or chose to be asked before sending, mustn't start sending by itself.
+# Runs after the messages module's own migrations, so the chats' settings are already Off/Ask/Auto.
+_ASKED_BEFORE_SENDING = """EXISTS (SELECT 1 FROM tool_permissions WHERE
+  json_extract(value, '$.tools.messages_reply') IN ('ask', 'off')
+  OR json_extract(value, '$.send') = 'off' OR json_extract(value, '$.mode') IN ('confirm', 'plan'))"""
+SEND_ROW_MIGRATION = Migration(
+    "agent_policy_003",
+    f"""
+UPDATE chat_rooms SET posty_rules = replace(posty_rules, '"auto"', '"ask"')
+WHERE posty_rules IS NOT NULL AND {_ASKED_BEFORE_SENDING};
+UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults', json(replace(
+  coalesce(json_extract(manifest, '$.settings.posty_defaults'), '{RoomPostyRules().model_dump_json()}'),
+  '"auto"', '"ask"')))
+WHERE {_ASKED_BEFORE_SENDING};
+""",  # noqa: S608
 )
 Verdict = Literal["allow", "ask", "deny"]
 Action = Literal["read", "write", "command", "send", "data"]
@@ -31,7 +59,7 @@ def load_permissions(db: Database) -> Permissions:
     rows = db.fetch_all("SELECT value FROM tool_permissions")
     if not rows:
         return Permissions()
-    saved = json.loads(rows[0]["value"])
+    saved = upgraded(json.loads(rows[0]["value"]))
     # A setting saved for a tool before it was renamed holds for its new name.
     from nexusai.modules.agent.tool_errors import RENAMED
 
@@ -40,41 +68,56 @@ def load_permissions(db: Database) -> Permissions:
     return Permissions.model_validate(saved)
 
 
-# The only preset definitions. Tool Permissions, room selectors and the runtime read this catalog.
+def upgraded(saved: dict[str, Any]) -> dict[str, Any]:
+    """A setting saved while there were modes (Auto, Plan, Confirm, Custom), as Ask or Auto."""
+    if "mode" not in saved:
+        # Rows from before the switch existed ran as it was then: on.
+        saved.setdefault("yolo", True)
+        return saved
+    mode = saved.pop("mode")
+    saved["yolo"] = mode == "auto" or (mode is None and saved.get("yolo", True))
+    if mode in ("confirm", "plan"):
+        # Changing tools ask. What was off stays off.
+        defaults = Permissions()
+        for group in ("write", "command", "data", "send"):
+            if saved.get(group, getattr(defaults, group)) != "off":
+                saved[group] = "ask"
+        saved["tools"] = {
+            name: "ask" if level != "off" and action_of(name) != "read" else level
+            for name, level in (saved.get("tools") or {}).items()
+        }
+    return saved
+
+
+# What a run may do. "auto" and "ask" are the person's own switch; the other two are never picked:
+# a task that only prepares, and one that began asking before each change.
 PERMISSION_MODES = (
     PermissionMode(
         id="auto",
-        name="Auto / YOLO",
-        description="Carry out requests without confirmation for enabled tools, including sending and full computer access.",
-        instructions="Carry out the person's request using enabled tools. Auto / YOLO is selected.",
+        instructions="Carry out the person's request using enabled tools. Auto is selected.",
         yolo=True,
     ),
     PermissionMode(
+        id="ask", instructions="Follow the person's configured tool and folder permissions."
+    ),
+    PermissionMode(
         id="plan",
-        name="Plan",
-        description="Read, research, propose findings, and suggest tasks and reminders. Messages are kept ready for you to send. No changes, commands or action delegation.",
         instructions="Read, research, propose findings, and suggest tasks and reminders only. Do not change data, run commands or delegate actions.",
         read_only=True,
         levels={"write": "off", "command": "off", "data": "off", "send": "off"},
     ),
     PermissionMode(
         id="confirm",
-        name="Confirm actions",
-        description="Read and research freely. Ask before each change, command or send.",
-        instructions="Read and research; request confirmation before making changes or running commands.",
+        instructions="Follow the person's configured tool permissions. Call the tool you need: the app asks them itself.",
         confirm_actions=True,
         levels={"write": "ask", "command": "ask", "data": "ask", "send": "ask"},
-    ),
-    PermissionMode(
-        id="custom",
-        name="Custom",
-        description="Use the granular tool, folder and approval settings configured below.",
-        instructions="Follow the person's configured tool and folder permissions.",
     ),
 )
 
 
 def permission_mode(mode_id: str) -> PermissionMode:
+    # Stored turns from before Ask and Auto call it "custom".
+    mode_id = "ask" if mode_id == "custom" else mode_id
     for mode in PERMISSION_MODES:
         if mode.id == mode_id:
             return mode
@@ -82,12 +125,14 @@ def permission_mode(mode_id: str) -> PermissionMode:
 
 
 def active_mode_id(permissions: Permissions) -> str:
-    return permissions.mode or ("auto" if permissions.yolo else "custom")
+    return "auto" if permissions.yolo else "ask"
 
 
 def mode_for_context(db: Database, context: dict[str, Any]) -> PermissionMode:
     if snapshot := context.get("permission_preset"):
-        return PermissionMode.model_validate(snapshot)
+        # A run saved before the update carries a name and description too.
+        known = {k: v for k, v in snapshot.items() if k in PermissionMode.model_fields}
+        return PermissionMode.model_validate(known)
     # Read old room turns without inventing a second definition or changing their behavior.
     mode_id = context.get("permission_mode") or context.get("room_mode")
     return permission_mode(mode_id or active_mode_id(load_permissions(db)))
@@ -141,7 +186,6 @@ def permissions_for_mode(permissions: Permissions, mode: PermissionMode) -> Perm
 
 
 def save_permissions(db: Database, permissions: Permissions) -> None:
-    permission_mode(active_mode_id(permissions))
     with db.transaction() as tx:
         tx.execute(
             "INSERT INTO tool_permissions (id, value) VALUES (1, ?)"
@@ -151,11 +195,26 @@ def save_permissions(db: Database, permissions: Permissions) -> None:
 
 
 def allowed_for_session(db: Database, session: str, kind: str) -> bool:
-    return bool(
-        db.fetch_all(
+    """ "Always allow" holds for its session, and for the helper agents it hands work to."""
+    for _ in range(10):
+        if db.fetch_all(
             "SELECT 1 FROM session_allowances WHERE session = ? AND kind = ?", (session, kind)
+        ):
+            return True
+        giver = db.fetch_all(
+            "SELECT assigner_session FROM team_tasks WHERE owner_session = ? AND subagent = 1"
+            " ORDER BY id DESC LIMIT 1",
+            (session,),
         )
-    )
+        if not giver or not giver[0]["assigner_session"]:
+            return False
+        session = str(giver[0]["assigner_session"])
+    return False
+
+
+def send_kind(room: int) -> str:
+    """What "Always allow" remembers for a send: into that chat, and no other."""
+    return f"messages_reply:room:{room}"
 
 
 def allow_for_session(db: Database, session: str, kind: str) -> None:
@@ -429,6 +488,7 @@ UNLISTED_ACTIONS: dict[str, Action] = {
     "messages_thread": "read",
     "messages_search": "read",
     # The agents' own jobs, and suggestions that wait for the person's yes.
+    "stay_silent": "read",
     "update_brief": "data",
     "record_triage": "data",
     "record_groups": "data",
@@ -478,6 +538,8 @@ def changes_something(tool: str) -> bool:
 
 def tool_level(permissions: Permissions, entry: ToolEntry) -> Literal["off", "ask", "allow"]:
     """What this tool is set to: its own setting, its default, or its group's."""
+    if entry.name == "messages_reply":
+        return "ask"  # Each chat's own setting decides (Settings › Messenger), not this one.
     chosen = permissions.tools.get(entry.name) or entry.default
     if chosen:
         return chosen
@@ -485,16 +547,35 @@ def tool_level(permissions: Permissions, entry: ToolEntry) -> Literal["off", "as
     return group
 
 
-def can_remember(tool: str, untrusted: bool) -> bool:
-    """Whether "for this session" can hold. Mail in a session could be what's asking, so a session
-    that read mail can only be granted changes to the person's own data, which are easily undone.
-    Commands, files and anything that runs later still ask every time."""
+def can_remember(tool: str, untrusted: bool, kind: str = "", room: int | None = None) -> bool:
+    """Whether "Always allow" will hold, for the card and the run alike. Mail in a session could be
+    what's asking, so a session that read mail can only be granted changes to the person's own
+    data, which are easily undone. Sending into the chat it is in is the exception: that chat's
+    words are others' from the start. Commands, files and anything that runs later ask again."""
+    if tool.startswith(CONNECTOR_PREFIX):
+        return True
+    if room is not None and kind == send_kind(room):
+        return True
     entry = TOOLS_BY_NAME.get(tool)
     if entry is None:
         return False
     if not untrusted:
         return True
     return entry.action == "data" and entry.default is None
+
+
+# A second tool that does what a listed one does follows that one's switch.
+TWINS = {
+    "draft_reply": "save_draft",
+    "draft_forward": "save_draft",
+    "propose_task": "create_tasks",
+    "propose_reminder": "create_reminders",
+}
+
+
+def switched_off(permissions: Permissions, tool: str) -> bool:
+    entry = TOOLS_BY_NAME.get(TWINS.get(tool, tool))
+    return entry is not None and tool_level(permissions, entry) == "off"
 
 
 # Decided 2026-11-26: changes to the person's own data that are small and easy to put back don't
@@ -526,7 +607,7 @@ CONNECTOR_DEFAULT: Literal["off", "ask", "allow"] = "allow"
 SECTIONS: tuple[tuple[str, str], ...] = (
     ("Reading", "Search and read mail, documents, tasks and memory."),
     ("Mail", "File, mark and draft. Trash asks."),
-    ("Sending", "Emails and messenger replies that leave."),
+    ("Sending", "Emails that leave. Messages go by each chat."),
     ("Tasks", "Add, change and tick."),
     ("Folders and rules", "Folders, and the rules that file mail."),
     ("Documents and memory", "Tags, notes, panels and your prompts. Deleting a document asks."),

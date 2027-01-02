@@ -715,6 +715,11 @@ def create_matrix_app(db: MatrixDB, root: Path = DEFAULT_ROOT) -> FastAPI:
             )
         return {"event_id": identifier}
 
+    @app.put("/_matrix/client/v3/rooms/{room}/redact/{event_id}/{txn}")
+    async def redact(request: Request, room: str, event_id: str, txn: str) -> Any:
+        user = access(request, room)
+        return {"event_id": db.add(room, user, "m.room.redaction", {"redacts": event_id})}
+
     @app.post("/_matrix/client/v3/rooms/{room}/receipt/m.read/{event_id}")
     async def receipt(request: Request, room: str, event_id: str) -> Any:
         user = access(request, room)

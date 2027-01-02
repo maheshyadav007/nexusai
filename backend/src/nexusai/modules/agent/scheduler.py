@@ -16,7 +16,7 @@ from tzlocal import get_localzone_name
 from nexusai.contracts.agent import Schedule, ScheduleRow
 from nexusai.kernel.database import Migration
 from nexusai.kernel.module import CommandError, Context
-from nexusai.modules.agent import channel, checks
+from nexusai.modules.agent import channel, checks, rooms
 from nexusai.modules.planner import habits
 from nexusai.modules.planner import module as planner
 
@@ -354,6 +354,7 @@ class Scheduler:
             planner.next_reminder_due(self.ctx),
             habits.next_due(self.ctx),
             checks.next_due(self.ctx),
+            rooms.next_due(self.ctx.bus.db),
         ]
         moments = []
         for value in candidates:
@@ -409,12 +410,19 @@ class Scheduler:
             )
         jobs.append(("schedules", self._run_due))
         jobs.append(("checks", lambda instant: checks.run_due(self.ctx, instant)))
+        jobs.append(("rooms", self._run_rooms))
         for name, job in jobs:
             try:
                 job(now)
             except Exception:
                 # One broken reminder must not stop all scheduled agents.
                 log.exception("scheduler_job_failed", job=name)
+
+    def _run_rooms(self, now: datetime) -> None:
+        """Chat messages that waited for their sender to be quiet."""
+        from nexusai.modules.agent import module
+
+        rooms.run_quiet(self.ctx, module.current())
 
     def _overdue(self, now: datetime) -> None:
         """Kept tasks whose date has passed. Uses no model, and tells the person once for each

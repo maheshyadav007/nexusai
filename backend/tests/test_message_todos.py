@@ -12,7 +12,7 @@ import fake_messages as fake
 import test_messages as message_tests
 from nexusai.contracts.mail import MailProfile
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import matters, tools
+from nexusai.modules.agent import matters
 from nexusai.modules.agent import module as agent
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from nexusai.modules.mail import accounts
@@ -29,7 +29,7 @@ def room_of(client: TestClient, **rules: Any) -> int:
     install(client)
     post(client, "messages.ingest", fake.batch(KNOX, [fake.room("plm", "PLM core")], []))
     room = int(rooms(client)["plm"]["id"])
-    post(client, "messages.room.set", {"id": room, "posty": {"on_me": True, **rules}})
+    post(client, "messages.room.set", {"id": room, "posty": {**rules}})
     return room
 
 
@@ -176,15 +176,9 @@ def test_two_mentions_waiting_make_two_each_for_its_own_message(
         ] == ["done", "done"]
 
 
-def test_plan_mode_suggests_and_changes_nothing_else(settings: Config, script: Script) -> None:
-    path = settings.home / "artifacts" / "made.txt"
+def test_a_mention_suggests_to_dos_and_makes_none_itself(settings: Config, script: Script) -> None:
     script.reply = calls(
         ("create_tasks", {"tasks": [{"title": "Made directly"}]}),
-        ("create_reminders", {"reminders": [{"title": "Made", "when": "2031-05-01T09:00"}]}),
-        ("write_file", {"path": str(path), "content": "x"}),
-        ("messages_reply", {"room": 1, "text": "On it"}),
-        ("write_memory", {"text": "Ana is the boss", "kind": "fact"}),
-        ("team_assign", {"agent": "mail", "objective": "Do it"}),
         ("propose_task", {"title": "Send the budget"}),
     )
     with app(settings) as client:
@@ -193,24 +187,7 @@ def test_plan_mode_suggests_and_changes_nothing_else(settings: Config, script: S
         wait(lambda: turns() and idle(), "the run")
         tasks, reminders = todos(client)
         assert [t["title"] for t in tasks] == ["Send the budget"] and not reminders
-        assert not path.exists()
-        for table in ("chat_outbox", "team_tasks"):
-            assert not db().fetch_all(f"SELECT 1 FROM {table}")
-        offered = {t.name for t in script.requests[0].tools}
-        from nexusai.modules.agent import policy
-
-        assert {n for n in offered if policy.changes_something(n)} <= {
-            "propose_task",
-            "propose_reminder",
-            "ask_user",
-            "find_tools",
-        }
-        # The mode says so too, since the model reads it.
-        plan = policy.permission_mode("plan")
-        assert "suggest tasks and reminders" in plan.description
-        assert "suggest tasks and reminders" in script.requests[0].instructions
-        # Everywhere else Posty makes the task itself, as before.
-        assert tools.withheld_for("session") >= policy.SUGGESTING
+        assert "create_tasks" not in {t.name for t in script.requests[0].tools}
 
 
 def test_a_preparation_that_fails_leaves_the_suggestion_and_retry_adds_no_second(
@@ -276,6 +253,8 @@ def test_a_mention_run_reads_its_own_room_and_no_other_that_is_off(
         )
         post(client, "messages.ingest", other)
         hr = rooms(client)["hr"]["id"]
+        off_here = {"messaged": "off", "tagged": "off", "posty": "off"}
+        post(client, "messages.room.set", {"id": hr, "posty": off_here})
         script.reply = calls(
             ("messages_recent", {"room": plm}),
             ("messages_recent", {"room": hr}),
@@ -284,7 +263,7 @@ def test_a_mention_run_reads_its_own_room_and_no_other_that_is_off(
         hears(client, said("a", "plm", fake.ANA, "@Mahesh the budget?", ago(minutes=1)))
         wait(lambda: turns() and idle(), "the run")
         own, off, search = (m.text for m in script.requests[-1].messages if m.role == "tool")
-        assert "the budget?" in own and "AI is off in HR" in off
+        assert "the budget?" in own and "Posty is off in HR" in off
         assert "secret" not in off + search
 
 
@@ -346,6 +325,8 @@ def test_a_wakeup_set_in_a_room_carries_on_there_and_a_mention_cant_set_one(
     look = ("wake_me", {"purpose": "See if Ana answered", "minutes": 60, "person_asked": True})
     script.reply = calls(look)
     with app(settings) as client:
+        # On Auto: on Ask a chat that read others' words asks before it sets a wake-up.
+        post(client, "permissions.save", {"yolo": True})
         room = room_of(client)
         hears(client, said("m1", "plm", fake.ANA, "@Mahesh can you check this?", ago(minutes=3)))
         wait(lambda: len(turns()) == 1 and idle(), "the mention's run")
@@ -359,7 +340,11 @@ def test_a_wakeup_set_in_a_room_carries_on_there_and_a_mention_cant_set_one(
             ("person", turns()[1]["session"])
         ]
         # AI off stops what runs by itself; this goes back to what the person asked for.
-        post(client, "messages.room.set", {"id": room, "ai_level": "off"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": room, "posty": {"messaged": "off", "tagged": "off", "posty": "off"}},
+        )
         script.reply = calls(("messages_recent", {"room": room}), then="Nothing yet.")
         post(client, "wakeups.runNow", {"id": found[0]["id"]})
         wait(lambda: len(turns()) == 3 and idle(), "the wake-up")
@@ -367,7 +352,7 @@ def test_a_wakeup_set_in_a_room_carries_on_there_and_a_mention_cant_set_one(
         assert (last["origin"], last["session"]) == ("wakeup", turns()[1]["session"])
         assert f"Message room {room}: PLM core" in str(script.requests[-1].messages)
         results = [m.text for m in script.requests[-1].messages if m.role == "tool"]
-        assert "AI is off" not in results[-1] and "check back" in results[-1]
+        assert "Posty is off" not in results[-1] and "check back" in results[-1]
 
 
 def test_who_asked_can_be_corrected_cleared_and_left_alone(

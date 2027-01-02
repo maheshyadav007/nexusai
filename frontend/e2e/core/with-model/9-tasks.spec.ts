@@ -56,7 +56,7 @@ test.beforeAll(async ({ request }) => {
   await signIn(request);
   await post(request, "/api/commands/mail.sort.skip");
   await post(request, "/api/commands/onboarding.dismissChecklist");
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   await post(request, CONTROL, { subject: "The other Priya", sender: `${priya.name} <priya@example.com>`, body: "Hello from the other office." });
 });
 
@@ -342,7 +342,7 @@ test("PC-43 A step that needs your OK waits for you with what it found, everywhe
 });
 
 test("PC-43 when a task asks before a change, Answer in the chat it came from opens it, and Approve lets it go on", async ({ page, request }) => {
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   const title = "Order the printer paper";
   await page.goto("/agent/sessions/new?view=full");
   await ask(page, `We're out of paper. use tool propose_task ${JSON.stringify({ title, done_when: "You said the order is right", steps: [{ text: "Count what's left" }, { text: "Confirm the order with you", needs: "ok" }] })}`);
@@ -361,7 +361,7 @@ test("PC-43 when a task asks before a change, Answer in the chat it came from op
   const approval = page.getByTestId("approval");
   await expect(approval).toContainText("echo from-the-agent");
   expect((await taskOf(request, title)).steps.map((one) => one.state)).toEqual(["done", "pending"]);
-  await approval.getByRole("button", { name: "Approve once" }).click();
+  await approval.getByRole("button", { name: "Allow once" }).click();
   await expect(page.getByRole("log")).toContainText("5 reams are in the basket.", { timeout: 20_000 });
   // Then the step's own yes is asked for, and Confirm finishes it.
   await page.getByTestId("work-back").click();
@@ -430,7 +430,7 @@ test("PC-44 A wake-up on its own is enough for something short, and waits under 
 
 test("PC-46 A task's own chat says what set Posty going, and its steps count the same everywhere", async ({ page, request }) => {
   const title = "Refund for the cancelled trip";
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   const steps = [{ text: "Ask for the refund status", person: priya.name }, { text: "Ask who to escalate to", person: priya.name }, { text: "Check the refund came" }];
   await ask(page, `Follow up the refund with ${priya.name} (${priya.address}). use tool propose_task ${JSON.stringify({ title, done_when: "The refund came", people: [{ name: priya.name }], steps, messages: [{ person: priya.name, subject: title, text: "Hi Priya, where is the refund?" }] })}`);
   await card(page, title).getByRole("button", { name: "Start and send 1" }).click();
@@ -456,7 +456,7 @@ test("PC-46 A task's own chat says what set Posty going, and its steps count the
 test("NY-30 On its matter, a task opens from its words, and is marked done from its circle or menu, with Undo", async ({ page, request }) => {
   const subject = "Trip refund papers";
   const title = "Chase the trip refund";
-  await setPreset(request, "confirm");
+  await setPreset(request, "ask");
   await judged(request, { subject }, { status: "waiting_on_you", importance: "high" });
   const matter = async () => ((await post(request, "/api/queries/matters.brief")).needs_you as { id: number; title: string }[]).find((one) => one.title.includes(subject))?.id;
   await expect.poll(matter, { timeout: 20_000 }).toBeTruthy();

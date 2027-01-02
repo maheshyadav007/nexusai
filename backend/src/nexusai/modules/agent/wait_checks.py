@@ -225,7 +225,9 @@ def fits(ctx: Context, wait: WaitFor, item: Item) -> bool | None:
         if me is None or not mentions.named_in(item.text, item.address, me):
             return False
     described = bool(wait.words or wait.subject)
-    if wait.sender and not _is_from(item, wait.sender):
+    # A direct message has one other person in it, however the messenger writes their name.
+    direct = item.on == "message" and store.get_room(db, item.room or 0)["kind"] == "direct"
+    if wait.sender and not direct and not _is_from(item, wait.sender):
         # Named, and it's from someone else. What's described can still come from them.
         return None if described or not _is_someone(ctx, item, wait.sender) else False
     return None if described else True
