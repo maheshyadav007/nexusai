@@ -1230,8 +1230,6 @@ def get_wakeup(query: WakeUpId, ctx: Context) -> WakeUp:
 
 @agent_module.command("wakeups.save")
 def save_wakeup(command: SaveWakeUp, ctx: Context) -> AgentDone:
-    if command.when is not None and command.waits_for is not None:
-        raise CommandError("wakeup.when", "Give a time or what to wait for, not both.", 422)
     wakeups.change(
         ctx,
         command.id,

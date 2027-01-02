@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/ui/strings";
 import { useSettings } from "./settings";
 
 const DATE_ORDER: Readonly<Record<string, string>> = { "day-month": "en-GB", "month-day": "en-US", iso: "sv-SE" };
@@ -162,3 +163,11 @@ export function useDateTime(timezone?: string | null): (value: string) => string
     return Number.isNaN(date.getTime()) ? value : formatter.format(date);
   };
 }
+
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+/** What starts a wake-up: its time, what it waits for, or both, whichever comes first. `when` is its
+ *  time already in words, empty without one. */
+export const startWords = (when: string, waits: string) => (when && waits ? t("wakeup.either", { when, what: lowerFirst(waits) }) : when || waits);
+/** For a row that shows the time apart: "or mail from Ana". */
+export const orWords = (waits: string) => t("wakeup.or", { what: lowerFirst(waits) });

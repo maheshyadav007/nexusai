@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import type { RoutineRow, RoutineRunRow, ScheduleList, ScheduleRow, WakeUp } from "@/ui/client/contracts.generated";
 import { isoDay } from "@/ui/client/clock";
-import { useDateOnly, useRunTime, useTimeOnly } from "@/ui/client/format";
+import { orWords, useDateOnly, useRunTime, useTimeOnly } from "@/ui/client/format";
 import { useUnreadAnswers } from "@/ui/client/sessions";
 import { useSaveSchedule, useSetRoutineEnabled } from "@/ui/client/work";
 import { ContextMenu } from "@/ui/primitives/ContextMenu";
@@ -107,7 +107,8 @@ export function RoutineList({ now, needs, next, routines, wakeups, finished, pre
       key: `wakeup-${wakeup.id}`,
       testid: "wakeup",
       name: wakeup.task_title || wakeup.title,
-      ...(wakeup.chat ? { starts: wakeup.chat } : {}),
+      // Its time has a place of its own, so what else starts it goes with its chat.
+      ...(wakeup.chat || (wakeup.due && wakeup.waits_text) ? { starts: [wakeup.due && wakeup.waits_text ? orWords(wakeup.waits_text) : "", wakeup.chat].filter(Boolean).join(" · ") } : {}),
       place: when ? at(partOfDay(when), runTime(when), over ? "past" : nextKey === `wakeup-${wakeup.id}` ? "next" : "ahead") : { all: wakeup.waits_text ?? "" },
       done: over,
       end: <span className="text-ink-muted">{t(over ? (wakeup.status === "failed" ? "routines.state.failed" : "routines.state.done") : running ? "routines.state.running" : "routines.once.word")}</span>,

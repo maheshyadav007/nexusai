@@ -64,7 +64,8 @@ export function dayView({ routines, wakeups, schedules, checks, marks, now }: { 
     const row = { ...plain, of: { wakeup }, key: `wakeup-${wakeup.id}`, name: wakeup.task_title || wakeup.title, session: wakeup.session };
     if (wakeup.status === "missed" || wakeup.status === "failed") view.needs.push({ ...row, at: wakeup.due, state: wakeup.status, reason: wakeup.error ?? "" });
     else if (wakeup.status === "running" || wakeup.status === "queued") view.today.push({ ...row, at: wakeup.due ?? new Date(now).toISOString(), state: wakeup.status });
-    else if (wakeup.waits_for) view.waiting.push({ ...row, state: "waiting", waits: wakeup.waits_text ?? "", icon: wakeup.waits_for.on === "mail" ? "fromEmail" : "chat" });
+    // With a time as well, it has its place in the day.
+    else if (wakeup.waits_for && !wakeup.due) view.waiting.push({ ...row, state: "waiting", waits: wakeup.waits_text ?? "", icon: wakeup.waits_for.on === "mail" ? "fromEmail" : "chat" });
     else if (wakeup.status === "waiting" && wakeup.due) plan({ ...row, at: wakeup.due, state: "upcoming" });
   }
   for (const prep of preps(schedules)) {

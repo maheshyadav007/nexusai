@@ -4,6 +4,9 @@ Newest first. Each entry says what changed for the person using the app, in plai
 
 ## 2027-01-02
 
+**New**
+- One wake-up can wait for a time and for a mail or message, such as "remind me Friday at 3, or as soon as Ana answers". It runs once, at whichever comes first, and shows both.
+
 **Fixed**
 - A message Posty sends has an empty line under its "via … Posty" line.
 - Something you type to Posty in private, like "hi", is no longer sent into the chat by itself. It sends at once only when you ask it to.

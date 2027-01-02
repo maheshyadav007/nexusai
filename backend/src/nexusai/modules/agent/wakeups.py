@@ -1,9 +1,10 @@
 """Wake-ups: routines that run once, in the chat they were set in: "do this at 2:30", "when Ravi's
-budget comes, carry on here" (WAKEUPS_AND_TODOS_PLAN §4-§6).
+budget comes, carry on here", or both, whichever is first (WAKEUPS_AND_TODOS_PLAN §4-§6).
 
 One is a `routines` row with use = 'wakeup' and the `schedules` row that times it, always written
-together. One that waits for a mail or a message says so in `waits_for`; its clock stays off, and
-it never ends by itself. `routines.status` says only waiting, missed or cancelled; once it has come due, its row in
+together. One that waits for a mail or a message says so in `waits_for`, and never ends by itself.
+With a time as well, whichever is first queues its one run, and the other is then settled: a queued
+run ends the wait, and what came stops the clock. `routines.status` says only waiting, missed or cancelled; once it has come due, its row in
 `trigger_runs` says the rest, so a run held for the model or cut off by a restart needs no undoing.
 """
 
@@ -48,7 +49,7 @@ TITLE_LENGTH = 60
 _ROWS = """
 SELECT r.id, r.session, r.outcome AS purpose, s.title, r.set_by, r.set_in_turn, r.created, r.status AS state,
   r.updated, r.waits_for, r.arrived, r.task, k.title AS task_title, k.status AS task_status, s.id AS schedule,
-  CASE WHEN r.waits_for IS NULL THEN s.date || 'T' || s.time || ':00+00:00' END AS due, t.status AS run, t.started,
+  s.date || 'T' || s.time || ':00+00:00' AS due, t.status AS run, t.started,
   t.time AS came_due, t.manual, t.error, t.turn, t.id AS run_id, t.seen, c.title AS chat
 FROM routines r JOIN schedules s ON CAST(s.id AS TEXT) = r.ref
 LEFT JOIN agent_sessions c ON c.id = r.session
@@ -97,6 +98,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         id=row["id"],
         waits_for=wait,
         waits_text=waits.describe(db, wait) if wait is not None else "",
+        came=row["arrived"] is not None,
         session=row["session"],
         title=_title(row),
         purpose=row["purpose"],
@@ -105,7 +107,7 @@ def _view(db: Database, row: Any) -> WakeUp:
         set_at=row["created"],
         set_in_turn=row["set_in_turn"],
         status=status,
-        late=_after(row["started"], row["due"]) >= LATE,
+        late=row["arrived"] is None and _after(row["started"], row["due"]) >= LATE,
         error=row["error"] if status == "failed" else None,
         turn=row["turn"],
         ran=row["started"],
@@ -440,6 +442,8 @@ def undo(ctx: Context, identifier: int) -> None:
         schedule = _row(db, identifier)["schedule"]
         with ctx.bus.unit_of_work() as work:
             _set_state(work.tx, identifier, "waiting")
+            # What came to the cancelled run didn't come to this one.
+            work.tx.execute("UPDATE routines SET arrived = NULL WHERE id = ?", (identifier,))
             work.tx.execute(
                 "UPDATE schedules SET enabled = ?, next_run = ? WHERE id = ?",
                 (int(found.due is not None), found.due, schedule),
@@ -606,6 +610,7 @@ def arrived(ctx: Context, identifier: int, key: str, what: dict[str, Any]) -> bo
         work.tx.execute(
             "UPDATE routines SET arrived = ? WHERE id = ?", (json.dumps(what), identifier)
         )
+        _stop_clock(work.tx, row["schedule"])
         # One thing that came can answer several waits, and a run's event is unique.
         _queue(work.tx, f"{key}:{identifier}", row["schedule"], manual=False)
         _changed(ctx, work, identifier, row["session"])
@@ -640,7 +645,8 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
             on_task = tasks.find(ctx, row["task"]) if row["task"] is not None else None
             # A task catches up on what it missed, however long the app was closed.
             most = timedelta(hours=ctx.config.wakeups.missed_after_hours)
-            if not row["manual"] and row["task"] is None and late >= most:
+            # Only the clock can be missed: what came is still news.
+            if not (row["manual"] or row["arrived"]) and row["task"] is None and late >= most:
                 with ctx.bus.unit_of_work() as work:
                     _set_state(work.tx, identifier, "missed")
                     _settle_waiting(work.tx, schedule, "skipped", "Missed: the time had passed.")
@@ -811,14 +817,33 @@ def note(db: Database, identifier: int, template: str) -> str:
         purpose=row["purpose"],
     )
     wait = _wait(row)
+    at = clock.local(row["due"]) if row["due"] else ""
     if wait is not None:
         what = waits.describe(db, wait)
+        if at:
+            said += f"\n\nIt was set for {at} or for something to come, whichever was first."
         if row["arrived"]:
             return f"{said}\n\nIt waited for this, and it came: {what}. It's given below as data."
-        return f"{said}\n\nIt was waiting for this: {what}. It hasn't come; the person ran it now."
+        if row["manual"] or not at:
+            return (
+                f"{said}\n\nIt was waiting for this: {what}. It hasn't come; the person ran it now."
+            )
+        # It may have come while the app was closed, before the mail or messages were fetched.
+        said += (
+            f" The time came first. It was also waiting for this: {what}. That hasn't been seen"
+            " to come, so look before saying it didn't."
+        )
     if _after(row["started"], row["due"]) < LATE:
         return said
-    due = clock.local(row["due"])
     # Only when the clock itself was late; a busy chat or a Run now is just late.
     closed = not row["manual"] and _after(row["came_due"], row["due"]) >= LATE
-    return f"{said}\n\nIt was due at {due}{'; the app was closed' if closed else ''}."
+    return f"{said}\n\nIt was due at {at}{'; the app was closed' if closed else ''}."
+
+
+def starts(one: WakeUp) -> str:
+    """When it starts, in words: its time, what it waits for, or whichever of the two is first."""
+    if one.due is None:
+        return one.waits_text
+    if not one.waits_text:
+        return clock.local(one.due)
+    return f"{clock.local(one.due)} or {one.waits_text[0].lower()}{one.waits_text[1:]}, whichever is first"
