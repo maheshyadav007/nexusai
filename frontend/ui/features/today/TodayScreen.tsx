@@ -24,6 +24,7 @@ import { Button } from "@/ui/primitives/Button";
 import { Checkbox } from "@/ui/primitives/Checkbox";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { ErrorState } from "@/ui/primitives/ErrorState";
+import { ScrollHalf } from "@/ui/primitives/ScrollHalf";
 import { Textarea } from "@/ui/primitives/Input";
 import { Presence, Reveal, Rise } from "@/ui/primitives/Motion";
 import { WaxSeal } from "@/ui/primitives/WaxSeal";
@@ -497,15 +498,31 @@ export function TodayScreen() {
   const data = today.data;
   const noMail = mail.data?.state === "off" && !data?.needs_you.length && !data?.waiting.length;
   const sealedAt = data?.prep_updated ?? data?.prep_at;
+  const head = (
+    <>
+      {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
+      <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
+        <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
+        {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
+        {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(sealedAt ? isoDay(new Date(sealedAt)) : dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
+      </header>
+      <SetupWelcome />
+    </>
+  );
   const letter = (
     <div data-testid="today-prep" className="flex flex-col gap-7">
-      {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
+      {/* The first half of the page: the greeting and the brief. A longer brief scrolls inside it,
+          so the tasks always start at the middle. */}
+      <ScrollHalf data-testid="today-first-half">
+      {developer ? null : head}
+      {data?.prep_freshness && data.prep_freshness !== "fresh" && data.prep_freshness !== "stale" && data.prep_freshness !== "none" ? <p role="status" className="text-center text-sm text-ink-secondary">{t(`today.brief.freshness.${data.prep_freshness}`)}</p> : null}
       {today.isError ? <ErrorState title={t("today.error")} onRetry={() => void today.refetch()} /> : null}
       {today.isPending ? <Skeleton className="h-6 w-full" /> : null}
       {data && noMail && !setup.lines.length ? <EmptyState icon="today" title={t("today.empty.title")} description={t("today.empty.description")} action={<TextLink href="/connectors?connector=email">{t("mail.noAccount.action")}</TextLink>} /> : null}
       {/* A brief from before briefs had lines is shown as it was written. */}
       {data?.prep_text && data.prep_session && !sections ? <div className="font-letter"><Markdown text={data.prep_text} sources={data.prep_sources ?? []} size="lead" /></div> : null}
       {ready ? <NeedsYou needs={needs} artifact={data?.prep_artifact} sources={data?.prep_sources ?? []} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
+      </ScrollHalf>
       {ready ? <TwoDays agent={lead ?? ""} now={now} due={todos.today} finished={todos.done} next={todos.next} todos={todoActions} onOpenTodo={openTodo} view={day.view} nextRoutine={day.nextToday} routineItems={routineItems} onOpenRoutine={openRoutine} /> : null}
       <ThroughTheDay today={dayNow} />
       {data ? <LetterEnd data={data} /> : null}
@@ -515,13 +532,7 @@ export function TodayScreen() {
     // No header row here: the greeting is the page's name, and the left bar says Today (2026-12-28).
     <section data-page aria-label={t("nav.today")} className="page-frame">
       <PageBody><div className="px-6 pb-7 pt-6"><div className="mx-auto flex w-full max-w-page flex-col gap-7">
-        {/* The seal keeps its corner; the greeting is centred between two of its widths, so they never touch. */}
-        <header className="relative flex min-h-seal flex-col items-center justify-center gap-1 px-seal text-center max-sm:px-header">
-          <h1 className="font-serif text-display text-ink-primary">{greeting}</h1>
-          {ready && (!noMail || count) ? <p data-testid="today-count" className="font-letter text-lg text-ink-secondary">{countWords(count, needs.length > 0)}</p> : null}
-          {lead ? <div className="absolute right-0 top-0"><WaxSeal from={t("today.brief.stamp", { agent: lead })} day={date(sealedAt ? isoDay(new Date(sealedAt)) : dayNow)} time={sealedAt ? time(sealedAt) : ""} note={sealedAt ? t("today.brief.seal.updated") : ""} /></div> : null}
-        </header>
-        <SetupWelcome />
+        {developer ? head : null}
         {/* Week is kept for developer options while its use is judged (2026-11-29). */}
         {developer ? (
           <Tabs

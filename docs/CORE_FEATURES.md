@@ -170,6 +170,8 @@ A row moves up only by its check passing (☑️) and then your say-so (✅).
 | NY-28 | An answer by mail finds its task and step by itself, the app closed or open, also when several people are asked at once | ☑️ |
 | NY-29 | Any task can change hands midway: Do it for me gives it to Posty, I'll do it takes it back, and no step, answer or message is lost. The row says "3 ready" or "Waiting for 2" only while Posty does it, and Undo brings a removed task back whole | ☑️ |
 | NY-30 | On its matter's page, a click on a task's words opens it. One Posty is doing has no circle to press by mistake; right-click has Done, with Undo. Opening a matter again also opens the task that closed it | ☑️ |
+| NY-31 | On Today, a to-do dragged onto Posty's day is Posty's and shows there, and one dragged onto Your day is the person's again; both the same as the right-click menu, with Undo | ☑️ |
+| NY-32 | Today is in two halves: the greeting and the brief above the middle, the two days and Through the day below it, whatever the brief's length; a longer brief scrolls in its half | ☑️ |
 
 ## 10. Posty (chat)
 
