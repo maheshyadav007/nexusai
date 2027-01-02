@@ -185,10 +185,10 @@ export async function signIn(request: APIRequestContext) {
 /** Every request the fake model has had, as text. */
 export const sentToModel = async (request: APIRequestContext) => ((await (await request.get(`${MODEL}/__sent`)).json()) as unknown[]).map((body) => JSON.stringify(body));
 
-/** What Posty may do: a preset, and in Custom each tool's own level. */
-export async function setPreset(request: APIRequestContext, mode: "auto" | "plan" | "confirm" | "custom", tools: Record<string, "allow" | "ask" | "off"> = {}) {
+/** What Posty may do: Ask or Auto, and each tool's own level. */
+export async function setPreset(request: APIRequestContext, mode: "auto" | "ask", tools: Record<string, "allow" | "ask" | "off"> = {}) {
   const now = await post(request, "/api/queries/permissions.get");
-  await post(request, "/api/commands/permissions.save", { ...now, mode, yolo: mode === "auto", tools: { ...now.tools, ...tools } });
+  await post(request, "/api/commands/permissions.save", { ...now, yolo: mode === "auto", tools: { ...now.tools, ...tools } });
 }
 
 /** A new chat on its own page, with this said in it. */
@@ -198,7 +198,7 @@ export async function ask(page: Page, text: string) {
   await page.getByRole("textbox", { name: "Message the agent" }).fill(text);
   // A new chat says Done until its first message is taken, so leaving before that would lose it.
   const taken = page.waitForResponse((response) => response.url().endsWith("/api/sessions/chat"));
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await taken;
 }
 

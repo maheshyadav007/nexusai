@@ -310,7 +310,7 @@ def test_tags_are_decided_by_the_room_level_and_recorded(settings: Config, scrip
         post(client, "messages.ingest", fake.batch(KNOX, [fake.room("quiet", "Quiet")], []))
         post(client, "messages.ingest", fake.batch(KNOX, [fake.room("busy", "Busy")], []))
         quiet, busy = rooms_by_name(client, "Quiet"), rooms_by_name(client, "Busy")
-        post(client, "messages.room.set", {"id": busy, "ai_level": "works_for_me"})
+        post(client, "messages.room.set", {"id": quiet, "posty": {"tagged": "off"}})
         post(
             client,
             "messages.ingest",
@@ -341,10 +341,10 @@ def test_tags_are_decided_by_the_room_level_and_recorded(settings: Config, scrip
         assert [(r["id"], r["tag"], r["decision"]) for r in decided] == [
             # The person's own @ runs even at "off": asking by hand always works (2026-12-07).
             ("q1", "mentions_posty", "run"),
-            # Others naming the person: the AI would act by itself, which "off" stops.
-            ("q2", "mentions_me", "not_assigned"),
-            ("w1", "mentions_me", "assigned"),
-            ("w2", "mentions_my_team", "assigned"),
+            # Others naming the person: off in Quiet, on by default in Busy.
+            ("q2", "mentions_me", "not_run"),
+            ("w1", "mentions_me", "run"),
+            ("w2", "mentions_my_team", "noted"),
         ]
         assert not any("AI is off there" in n["title"] for n in notifications(client))
         assert quiet != busy
@@ -385,7 +385,11 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
             ),
         )
         plm = rooms_by_name(client, "PLM")
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         post(
             client,
             "messages.ingest",
@@ -426,7 +430,11 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
         assert session not in {s["id"] for s in listed}
         # Switched off, the person asking still gets the room read (2026-12-07): "off" stops
         # only what the AI does by itself.
-        post(client, "messages.room.set", {"id": plm, "ai_level": "off"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "off"}},
+        )
         script.reply = lambda request: (
             [TextChunk("done")]
             if request.messages[-1].role == "tool"
@@ -441,7 +449,7 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
         assert agent_rooms.readable(db(), plm, by_person=True) is None
         # Work that starts by itself (the Mail agent here) can't read it.
         assert not agent_rooms.by_hand(db(), mail_agent.SESSION_ID)
-        assert "AI is off in PLM" in (agent_rooms.readable(db(), plm) or "")
+        assert "Posty is off in PLM" in (agent_rooms.readable(db(), plm) or "")
         assert "PLM" not in agent_rooms.rooms_text(db())
         # A subagent's run goes back to the person's ask; a routine's run doesn't.
         asked = db().fetch_all(
@@ -455,6 +463,21 @@ def test_a_tag_in_the_source_starts_posty_in_the_room_and_it_reads_the_room(
             )
         assert agent_rooms.by_hand(db(), "child")
         assert not agent_rooms.by_hand(db(), "routine")
+
+
+def ask_first(client: TestClient, source_room_id: str) -> None:
+    """A bot room whose own asks wait for a yes before Posty sends."""
+    post(
+        client,
+        "messages.ingest",
+        fake.batch(TELEGRAM, [fake.room(source_room_id, "Posty", "bot")], []),
+    )
+    room = rooms(client)[source_room_id]["id"]
+    post(
+        client,
+        "messages.room.set",
+        {"id": room, "posty": {"messaged": "off", "tagged": "off", "posty": "ask"}},
+    )
 
 
 def test_posty_replies_into_a_room_that_can_send_after_approval(
@@ -472,13 +495,12 @@ def test_posty_replies_into_a_room_that_can_send_after_approval(
     with app(settings) as client:
         install(client)
         # The person's chat with Posty's bot: talking there is asking it.
+        ask_first(client, "dm-bot")
         post(
             client,
             "messages.ingest",
             fake.batch(
-                TELEGRAM,
-                [fake.room("dm-bot", "Posty", "bot")],
-                [fake.message("b1", "dm-bot", fake.ME, "summarize my day", 0)],
+                TELEGRAM, [], [fake.message("b1", "dm-bot", fake.ME, "summarize my day", 0)]
             ),
         )
         approval = wait(lambda: post(client, "approvals.list")["approvals"], "the approval")[0]
@@ -526,13 +548,12 @@ def test_the_approval_shows_the_whole_reply_however_long(settings: Config, scrip
     script.reply = reply
     with app(settings) as client:
         install(client)
+        ask_first(client, "dm-bot")
         post(
             client,
             "messages.ingest",
             fake.batch(
-                TELEGRAM,
-                [fake.room("dm-bot", "Posty", "bot")],
-                [fake.message("b1", "dm-bot", fake.ME, "summarize my day", 0)],
+                TELEGRAM, [], [fake.message("b1", "dm-bot", fake.ME, "summarize my day", 0)]
             ),
         )
         approval = wait(lambda: post(client, "approvals.list")["approvals"], "the approval")[0]
@@ -557,7 +578,11 @@ def test_a_source_without_send_never_sends(settings: Config, script: Script) -> 
         install(client)
         post(client, "messages.ingest", fake.batch(KNOX, [fake.room("k", "Knox room")], []))
         room = rooms_by_name(client, "Knox room")
-        post(client, "messages.room.set", {"id": room, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": room, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         post(
             client,
             "messages.ingest",
@@ -659,47 +684,17 @@ def test_typing_in_a_rooms_chat_makes_it_untrusted_before_the_run(
             ),
         )
         plm = rooms_by_name(client, "PLM")
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         session = post(client, "messages.roomSession", {"id": plm})["session"]
         with client.stream(
             "POST", "/api/sessions/chat", json={"id": session, "text": "anything urgent?"}
         ) as response:
             list(response.iter_lines())
         assert seen == [1]
-
-
-def test_posty_doesnt_send_into_a_room_set_to_be_answered_here(
-    settings: Config, script: Script
-) -> None:
-    told: list[str] = []
-
-    def reply(request: ModelRequest) -> list[Any]:
-        if request.messages[-1].role == "tool":
-            told.append(request.messages[-1].text)
-            return [TextChunk("Here it is.")]
-        room = int(
-            re.search(r"Message room (\d+)", "\n".join(m.text for m in request.messages)).group(1)
-        )  # type: ignore[union-attr]
-        return [ToolCall("s", "messages_reply", {"room": room, "text": "hi"})]
-
-    script.reply = reply
-    with app(settings) as client:
-        install(client)
-        post(
-            client,
-            "messages.ingest",
-            fake.batch(TELEGRAM, [fake.room("dm-bot", "Posty", "bot")], []),
-        )
-        room = rooms(client)["dm-bot"]["id"]
-        post(client, "messages.room.set", {"id": room, "reply_where": "nexusai"})
-        post(
-            client,
-            "messages.ingest",
-            fake.batch(TELEGRAM, [], [fake.message("b1", "dm-bot", fake.ME, "say hi", 0)]),
-        )
-        wait(lambda: told, "the refusal")
-        assert "to be answered here" in told[0]
-        assert not post(client, "approvals.list")["approvals"]
 
 
 def test_a_plugin_cant_take_another_sources_id_and_its_source_follows_its_switch(
@@ -751,7 +746,11 @@ def test_posty_messages_in_a_group_start_with_the_via_posty_line(
         install(client)
         post(client, "messages.ingest", fake.batch(TELEGRAM, [fake.room("g", "PLM group")], []))
         room = rooms_by_name(client, "PLM group")
-        post(client, "messages.room.set", {"id": room, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": room, "posty": {"messaged": "off", "tagged": "off", "posty": "ask"}},
+        )
         post(
             client,
             "messages.ingest",

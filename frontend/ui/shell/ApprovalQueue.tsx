@@ -5,6 +5,7 @@ import { groupApprovals, useApprovals, useDecideApproval, useDecideApprovals } f
 import type { ToolApproval } from "@/ui/client/contracts.generated";
 import { Icon } from "@/ui/icons";
 import { Button } from "@/ui/primitives/Button";
+import { SplitButton } from "@/ui/primitives/SplitButton";
 import { EmptyState } from "@/ui/primitives/EmptyState";
 import { Popover } from "@/ui/primitives/Popover";
 import { AttentionCount } from "@/ui/primitives/AttentionCount";
@@ -21,14 +22,13 @@ export function ApprovalDetails({ approval }: { approval: ToolApproval }) {
       <ApprovalPreviewView approval={approval} />
       <p className="text-sm text-ink-muted">{t(approval.undoable ? "approvals.undoable" : "approvals.notUndoable")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
-          {t("approvals.once")}
-        </Button>
         {approval.can_remember ? (
-          <Button disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "session" })}>
-            {t("approvals.session")}
+          <SplitButton choices={[t("approvals.once"), t("approvals.session")]} more={t("approvals.other")} loading={decide.isPending} onPress={(always) => decide.mutate({ id: approval.id, choice: always ? "session" : "once" })} />
+        ) : (
+          <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "once" })}>
+            {t("approvals.once")}
           </Button>
-        ) : null}
+        )}
         <Button variant="danger" disabled={decide.isPending} onClick={() => decide.mutate({ id: approval.id, choice: "deny" })}>
           {t("approvals.deny")}
         </Button>
@@ -46,14 +46,13 @@ function GroupDecision({ group }: { group: readonly ToolApproval[] }) {
       <p className="text-md font-medium text-ink-primary">{tn("approvals.group", group.length, { label: first?.tool_label ?? "" })}</p>
       <p className="text-sm text-ink-secondary">{first?.reason}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ allow: ids })}>
-          {t("approvals.allowCount", { count: ids.length })}
-        </Button>
         {first?.can_remember ? (
-          <Button disabled={decide.isPending} onClick={() => decide.mutate({ allow: ids, remember: true })}>
-            {t("approvals.session")}
+          <SplitButton choices={[t("approvals.allowCount", { count: ids.length }), t("approvals.session")]} more={t("approvals.other")} loading={decide.isPending} onPress={(remember) => decide.mutate({ allow: ids, ...(remember ? { remember } : {}) })} />
+        ) : (
+          <Button variant="primary" loading={decide.isPending} onClick={() => decide.mutate({ allow: ids })}>
+            {t("approvals.allowCount", { count: ids.length })}
           </Button>
-        ) : null}
+        )}
         <Button variant="quiet" disabled={decide.isPending} onClick={() => decide.mutate({ deny: ids })}>
           {t("approvals.denyAll")}
         </Button>

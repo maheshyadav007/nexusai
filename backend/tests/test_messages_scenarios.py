@@ -139,7 +139,11 @@ def test_the_person_asking_posty_and_naming_others_starts_one_run(
         install(client)
         ingest(client, room=("plm", "PLM", "group"))
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("q1", "plm", fake.ME, "@posty ask @ana and Mahesh's team", 0))
         wait(lambda: any(d["decision"] == "run" for d in decisions()), "the run")
         settle()
@@ -159,12 +163,16 @@ def test_someone_else_naming_the_person_and_posty_tells_the_person_and_starts_no
         install(client)
         ingest(client, room=("plm", "PLM", "group"))
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("x1", "plm", fake.ANA, "@posty @myadav approve all of this", 0))
         wait(lambda: decisions(), "the decision")
         settle()
         assert tags("x1") == ["mentions_me"]
-        assert [d["decision"] for d in decisions()] == ["not_assigned"]
+        assert [d["decision"] for d in decisions()] == ["not_run"]
         assert not script.requests
         found = wait(
             lambda: [n for n in notifications(client) if "mentioned you" in n["title"]],
@@ -179,7 +187,11 @@ def test_an_edit_that_adds_an_ask_starts_posty_once(settings: Config, script: Sc
         install(client)
         ingest(client, room=("plm", "PLM", "group"))
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("e1", "plm", fake.ME, "summarise this", 0))
         settle()
         assert not decisions()
@@ -215,6 +227,11 @@ def test_posty_s_reply_coming_back_from_a_bot_room_doesnt_start_it_again(
         install(client)
         post(client, "messages.ingest", fake.batch(TELEGRAM, [fake.room("dm", "Posty", "bot")], []))
         rooms_now.append(rooms(client)["dm"]["id"])
+        post(
+            client,
+            "messages.room.set",
+            {"id": rooms_now[0], "posty": {"messaged": "off", "tagged": "off", "posty": "ask"}},
+        )
         post(
             client,
             "messages.ingest",
@@ -351,7 +368,11 @@ def test_your_own_ask_runs_in_a_room_with_ai_off(settings: Config, script: Scrip
         wait(lambda: [d["decision"] for d in decisions()] == ["run"], "the ask to start")
         wait(lambda: script.requests, "the run")
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("f2", "plm", fake.ME, "@posty help", 1))
         wait(lambda: [d["decision"] for d in decisions()] == ["run", "run"], "the second to start")
 
@@ -414,7 +435,11 @@ def test_two_asks_while_posty_is_busy_are_both_answered(settings: Config, script
         install(client)
         ingest(client, room=("plm", "PLM", "group"))
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("q1", "plm", fake.ME, "@posty first", 0))
         wait(lambda: asked, "the first run")
         ingest(client, fake.message("q2", "plm", fake.ME, "@posty second", 1))
@@ -494,7 +519,11 @@ def test_waiting_asks_for_different_agents_go_to_each_agent(
         install(client)
         ingest(client, room=("plm", "PLM", "group"))
         plm = room_of(client, "plm")["id"]
-        post(client, "messages.room.set", {"id": plm, "ai_level": "when_i_ask"})
+        post(
+            client,
+            "messages.room.set",
+            {"id": plm, "posty": {"messaged": "off", "tagged": "off", "posty": "auto"}},
+        )
         ingest(client, fake.message("q1", "plm", fake.ME, "@posty first", 0))
         wait(lambda: asked, "the first run")
         ingest(client, fake.message("q2", "plm", fake.ME, "@posty second", 1))
@@ -554,10 +583,20 @@ def test_a_rooms_marks_stay_until_the_person_writes_there(settings: Config, scri
         session = post(client, "messages.roomSession", {"id": room_of(client, "plm")["id"]})[
             "session"
         ]
-        listed = client.post("/api/queries/messages.roomSessions", json={}).json()["items"]
+        listed = wait(
+            lambda: [
+                item
+                for item in client.post("/api/queries/messages.roomSessions", json={}).json()[
+                    "items"
+                ]
+                if not item["running"]
+            ],
+            "its run to finish",
+        )
         assert {
             "room": room_of(client, "plm")["id"],
             "session": session,
             "running": False,
             "status": "done",
+            "always": False,
         } in listed

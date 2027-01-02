@@ -382,19 +382,19 @@ def test_ten_in_a_row_without_the_person_is_the_most(client: TestClient, script:
 
 
 @pytest.mark.parametrize(
-    ("then", "now", "runs_in"),
+    ("then", "auto_now", "runs_in"),
     [
-        ("confirm", "auto", "confirm"),
-        ("auto", "confirm", "confirm"),
-        ("auto", "plan", "plan"),
-        ("custom", "auto", "custom"),
+        ("confirm", True, "confirm"),
+        ("plan", True, "plan"),
+        ("auto", False, "ask"),
+        ("ask", True, "ask"),
     ],
 )
 def test_it_never_runs_above_the_mode_it_was_set_in(
     client: TestClient,  # noqa: F811
     script: Script,  # noqa: F811
     then: str,
-    now: str,
+    auto_now: bool,
     runs_in: str,
 ) -> None:
     session = new_session(client)
@@ -408,20 +408,10 @@ def test_it_never_runs_above_the_mode_it_was_set_in(
     ctx = module.current().ctx
     later = datetime.now(UTC).replace(second=0, microsecond=0) + timedelta(days=1)
     found = wakeups.add(ctx, session, "Tidy my tasks", later, True)
-    policy.save_permissions(db(), Permissions(mode=now))
+    policy.save_permissions(db(), Permissions(yolo=auto_now))
     do(client, "wakeups.runNow", id=found.id)
     wait(lambda: state(client, session) == "done", "it to run")
-    assert f"PERMISSION MODE: {policy.permission_mode(runs_in).name}." in (
-        script.requests[-1].instructions
-    )
-
-
-def test_plan_mode_cant_set_one(client: TestClient, script: Script) -> None:  # noqa: F811
-    policy.save_permissions(db(), Permissions(mode="plan"))
-    session = new_session(client)
-    script.replies = [call(), [TextChunk("I can't here.")]]
-    stream_parts(client, session, "Check later")
-    assert listed(client, session) == []
+    assert f"PERMISSION MODE: {runs_in.capitalize()}." in (script.requests[-1].instructions)
 
 
 def test_an_archived_chat_carries_on_in_a_new_one(client: TestClient, script: Script) -> None:  # noqa: F811

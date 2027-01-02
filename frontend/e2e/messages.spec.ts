@@ -5,7 +5,7 @@ const at = "2026-12-15T09:00:00Z";
 const rooms = [
   { id: 1, name: "Product & design", last_text: "Can we review the launch plan?", unread: 2, pinned: true, marks: ["mentions_me"] },
   { id: 2, name: "Engineering", last_text: "The build is ready for review", unread: 0, pinned: false, marks: [] },
-].map((room) => ({ source: "knox", source_name: "Knox", source_room_id: `r${room.id}`, kind: "group", messages: 1, tagged: 0, last_at: at, ai_level: "when_i_ask", reply_where: "nexusai", can_send: false, ...room }));
+].map((room) => ({ source: "knox", source_name: "Knox", source_room_id: `r${room.id}`, kind: "group", messages: 1, tagged: 0, last_at: at, can_send: false, ...room }));
 
 async function messenger(page: Page, kind: "done" | "question" | "failed" = "done") {
   const errors: string[] = [];
@@ -23,7 +23,7 @@ async function messenger(page: Page, kind: "done" | "question" | "failed" = "don
     window.EventSource = ConnectedEvents as unknown as typeof EventSource;
   });
   let pinned = true;
-  let postyRules = { on_posty: true, on_me: false, direct_mode: "auto", behalf_mode: "plan" };
+  let postyRules = { messaged: "off", tagged: "ask", posty: "auto" };
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const input = route.request().postDataJSON() ?? {};
@@ -33,7 +33,6 @@ async function messenger(page: Page, kind: "done" | "question" | "failed" = "don
     if (path === "/api/health") return route.fulfill({ json: { latest_seq: 0 } });
     const room = { ...rooms.find((row) => row.id === (input.id ?? 1)), pinned, posty: postyRules };
     const data: Record<string, unknown> = {
-      "permissions.modes": { active: "auto", modes: [{ id: "auto", name: "Auto / YOLO" }, { id: "plan", name: "Plan" }, { id: "confirm", name: "Confirm actions" }, { id: "custom", name: "Custom" }] },
       "settings.get": { theme: "nexus-light", density: "comfortable", text_size: "default", accent: "default", font: "inter", letter_font: "newsreader" },
       "models.status": { connected: false }, "models.providers": { providers: [] },
       "agents.cards": { cards: [{ id: "session", name: "Posty", handle: "posty" }] },
@@ -146,24 +145,18 @@ test("right click controls apply to the room and human message", async ({ page }
 });
 
 
-test("room Posty settings allow independent triggers and persist their modes", async ({ page }) => {
+test("a chat's right-click menu holds its own Off, Ask or Auto", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 840 });
   const errors = await messenger(page);
   await expect(page.getByRole("button", { name: "Unpin room", exact: true })).toHaveCount(0);
   const row = page.getByTestId("messages-room").filter({ hasText: "Product & design" });
   await row.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Posty", exact: true }).hover();
-  await expect(page.getByRole("menuitemcheckbox", { name: "On @Posty", exact: true })).toBeChecked();
+  const choice = (title: string, name: string) => page.getByRole("group", { name: title }).getByRole("menuitemradio", { name, exact: true });
+  await expect(choice("When someone tags you", "Ask")).toBeChecked();
+  await expect(choice("When you tag Posty", "Auto")).toBeChecked();
   const save = page.waitForRequest(r => r.url().endsWith("messages.room.set"));
-  await page.getByRole("menuitemcheckbox", { name: "On @you", exact: true }).click();
-  expect((await save).postDataJSON()).toMatchObject({ posty: { on_posty: true, on_me: true, direct_mode: "auto", behalf_mode: "plan" } });
-  await expect(page.getByRole("menuitemcheckbox", { name: "On @you", exact: true })).toBeChecked();
-  await page.getByRole("menuitem", { name: "On your behalf", exact: true }).hover();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Plan", exact: true })).toBeChecked();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Confirm actions", exact: true })).toBeVisible();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Custom", exact: true })).toBeVisible();
-  const modeSave = page.waitForRequest(r => r.url().endsWith("messages.room.set"));
-  await page.getByRole("menuitemcheckbox", { name: "Auto / YOLO", exact: true }).click();
-  expect((await modeSave).postDataJSON()).toMatchObject({ posty: { on_posty: true, on_me: true, behalf_mode: "auto" } });
+  await choice("When someone tags you", "Auto").click();
+  expect((await save).postDataJSON()).toMatchObject({ posty: { messaged: "off", tagged: "auto", posty: "auto" } });
+  await expect(choice("When someone tags you", "Auto")).toBeChecked();
   expect(errors).toEqual([]);
 });

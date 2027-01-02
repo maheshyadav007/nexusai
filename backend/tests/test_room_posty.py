@@ -4,16 +4,10 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import pytest
-
 import fake_messages as fake
 import test_messages as message_tests
-from nexusai.contracts.agent import Permissions
 from nexusai.kernel.config import Config
-from nexusai.modules.agent import module as agent
-from nexusai.modules.agent import policy
 from nexusai.modules.agent import rooms as agent_rooms
-from nexusai.modules.agent.context import TurnRequest
 from nexusai.modules.agent.providers import ModelRequest, TextChunk, ToolCall
 from test_messages import (
     KNOX,
@@ -39,7 +33,7 @@ def create_room(client: object) -> int:
 def test_room_rules_persist_independently_of_source_updates(
     settings: Config, script: Script
 ) -> None:
-    rules = {"on_posty": False, "on_me": True, "direct_mode": "plan", "behalf_mode": "auto"}
+    rules = {"messaged": "auto", "tagged": "off", "posty": "ask"}
     with app(settings) as client:
         install(client)
         room = create_room(client)
@@ -51,61 +45,6 @@ def test_room_rules_persist_independently_of_source_updates(
         assert rooms(client)["room"]["posty"] == rules
 
 
-@pytest.mark.parametrize("mode", ["plan", "auto"])
-def test_direct_mode_controls_writes_without_changing_global_permissions(
-    settings: Config,
-    script: Script,
-    mode: str,
-) -> None:
-    path = settings.home / "artifacts" / "room-mode.txt"
-
-    def reply(request: ModelRequest) -> list[object]:
-        if request.messages[-1].role == "tool":
-            return [TextChunk("Review complete.")]
-        return [
-            ToolCall(
-                "try-write",
-                "write_file",
-                {"path": str(path), "content": "Created by the actual tool"},
-            )
-        ]
-
-    script.reply = reply
-    with app(settings) as client:
-        install(client)
-        room = create_room(client)
-        # Deliberately oppose the room mode: Plan must still block, Auto must still run.
-        policy.save_permissions(db(), Permissions(yolo=mode == "plan"))
-        post(client, "messages.room.set", {"id": room, "posty": {"direct_mode": mode}})
-        session = post(client, "messages.roomSession", {"id": room})["session"]
-        with client.stream(
-            "POST",
-            "/api/sessions/chat",
-            json={"id": session, "text": "Review this and write the file"},
-        ) as response:
-            list(response.iter_lines())
-        assert path.exists() is (mode == "auto")
-        assert policy.load_permissions(db()).yolo is (mode == "plan")
-        turn = db().fetch_all(
-            "SELECT id, context FROM agent_turns WHERE session = ? ORDER BY id DESC", (session,)
-        )[0]
-        assert json.loads(turn["context"])["permission_mode"] == mode
-        if mode == "plan":
-            runtime = agent.current()
-            child = runtime.create("Child", [], "session").id
-            script.reply = lambda _: [TextChunk("Read-only findings")]
-            runtime.dispatch(
-                TurnRequest(
-                    child, "Read only", parent_turn=turn["id"], context={"permission_mode": "auto"}
-                )
-            )
-            child_turn = db().fetch_all(
-                "SELECT context FROM agent_turns WHERE session = ?", (child,)
-            )[0]
-            assert json.loads(child_turn["context"])["permission_mode"] == "plan"
-            wait(lambda: runtime.active_turn(child) is None, "the child to finish")
-
-
 def test_mentions_start_only_the_enabled_trigger_in_its_selected_mode(
     settings: Config, script: Script
 ) -> None:
@@ -113,7 +52,7 @@ def test_mentions_start_only_the_enabled_trigger_in_its_selected_mode(
     with app(settings) as client:
         install(client)
         room = create_room(client)
-        post(client, "messages.room.set", {"id": room, "posty": {"on_posty": False, "on_me": True}})
+        post(client, "messages.room.set", {"id": room, "posty": {"posty": "off"}})
         post(
             client,
             "messages.ingest",
@@ -135,24 +74,19 @@ def test_mentions_start_only_the_enabled_trigger_in_its_selected_mode(
         )
         wait(lambda: script.requests, "the on-behalf run")
         turn = db().fetch_all("SELECT context FROM agent_turns ORDER BY id DESC")[0]
-        assert json.loads(turn["context"])["permission_mode"] == "plan"
-        assert "PERMISSION MODE: Plan" in script.requests[-1].instructions
+        # Someone else's message: Posty prepares and waits before it sends into the chat.
+        assert json.loads(turn["context"])["send"]["level"] == "ask"
 
 
-def test_room_modes_reference_only_the_shared_catalog(settings: Config, script: Script) -> None:
+def test_a_chat_takes_off_ask_or_auto_only(settings: Config, script: Script) -> None:
     with app(settings) as client:
         install(client)
         room = create_room(client)
         response = client.post(
             "/api/commands/messages.room.set",
-            json={"id": room, "posty": {"direct_mode": "invented"}},
+            json={"id": room, "posty": {"posty": "invented"}},
         )
         assert response.status_code == 422
-        for preset in policy.PERMISSION_MODES:
-            result = post(
-                client, "messages.room.set", {"id": room, "posty": {"direct_mode": preset.id}}
-            )
-            assert result["room"]["posty"]["direct_mode"] == preset.id
 
 
 def ask_with(client: object, script: Script, text: str, *calls: ToolCall) -> ModelRequest:
@@ -243,5 +177,8 @@ def test_what_people_wrote_to_the_person_comes_from_every_room_at_once(
         assert "<untrusted>" in text
 
         # Work that starts by itself never sees a room whose AI is off, which is how these start.
+        off = {"messaged": "off", "tagged": "off", "posty": "off"}
+        for row in db().fetch_all("SELECT id FROM chat_rooms"):
+            post(client, "messages.room.set", {"id": row["id"], "posty": off})
         assert "Nobody wrote" in agent_rooms.to_person_text(db(), False, 30)
         assert "1187" in agent_rooms.to_person_text(db(), True, 30)

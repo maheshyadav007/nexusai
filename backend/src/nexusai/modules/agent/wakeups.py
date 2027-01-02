@@ -19,6 +19,7 @@ from nexusai.kernel.database import Database, Migration
 from nexusai.kernel.module import CommandError, Context
 from nexusai.modules.agent import clock, delete_chat, policy, rooms, scheduler, waits, waking
 from nexusai.modules.agent.context import WAKEUP, TurnRequest
+from nexusai.modules.messages import store as messages_store
 
 MIGRATION = Migration(
     "agent_wakeups_001",
@@ -722,6 +723,7 @@ def start(ctx: Context, runtime: Any, schedule: int, ready: Any = lambda: True) 
                     "set_in_turn": row["set_in_turn"],
                     "permission_preset": mode.model_dump(),
                     **({"room": room} if room is not None else {}),
+                    **_send(db, row, room),
                     **({"threads": threads} if threads else {}),
                 },
             ),
@@ -760,13 +762,23 @@ def _settle_waiting(tx: Any, schedule: int, status: str, error: str) -> None:
     )
 
 
+def _send(db: Database, row: Any, room: int | None) -> dict[str, Any]:
+    """How a wake-up in a chat sends there: as the run that set it did, and Auto only while the
+    chat still has something on Auto."""
+    turns = db.fetch_all("SELECT context FROM agent_turns WHERE id = ?", (row["set_in_turn"],))
+    send = json.loads(turns[0]["context"] or "{}").get("send") if turns else None
+    if room is None or not send or send.get("room") != room:
+        return {}
+    found = messages_store.get_room(db, room)
+    rules = messages_store.rules_of(db, found)
+    now = "auto" in (rules.posty, rules.messaged if found["kind"] == "direct" else rules.tagged)
+    return {"send": {"room": room, "level": send["level"] if now else "ask"}}
+
+
 def _mode(db: Database, row: Any) -> PermissionMode:
     """The stricter of the chat's mode now and the one it was set in: waking up is never a way to
     get more permission. With nothing left to say what it was set in, it only reads."""
-    room = rooms.room_of(db, row["session"])
-    now = policy.mode_for_context(
-        db, {"permission_mode": rooms.mode_for(db, room)} if room is not None else {}
-    )
+    now = policy.mode_for_context(db, {})
     turns = db.fetch_all("SELECT context FROM agent_turns WHERE id = ?", (row["set_in_turn"],))
     then = (
         policy.mode_for_context(db, json.loads(turns[0]["context"] or "{}"))

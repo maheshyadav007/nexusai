@@ -40,10 +40,14 @@ MessageKind = Literal[
 MessageFormat = Literal["plain", "html", "markdown"]
 # Who may read a room: nobody but the person (off), an agent when the person asks there, or
 # Posty working for them when they're tagged (later, C7).
-AiLevel = Literal["off", "when_i_ask", "works_for_me"]
+# What Posty does when something wakes it in a chat: nothing, prepare and wait, or send.
+Reply = Literal["off", "ask", "auto"]
 ReplyWhere = Literal["nexusai", "source"]
 Install = Literal["company", "personal"]
-Tag = Literal["from_me", "mentions_posty", "mentions_me", "mentions_my_team", "mentions_all"]
+# to_me: a one-to-one message to the person that doesn't name them.
+Tag = Literal[
+    "from_me", "mentions_posty", "mentions_me", "to_me", "mentions_my_team", "mentions_all"
+]
 # Why a message only gets its tags, starting nothing and notifying nobody: it came with its
 # source's first import, or it was sent too long ago.
 Held = Literal["first_import", "old"]
@@ -263,10 +267,12 @@ class ListMessageSources(BaseModel):
 class RoomPostyRules(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    on_posty: bool = True
-    on_me: bool = False
-    direct_mode: str = Field(default="auto", min_length=1, max_length=64)
-    behalf_mode: str = Field(default="plan", min_length=1, max_length=64)
+    # In a one-to-one chat: when the other person writes.
+    messaged: Reply = "off"
+    # In a group: when someone mentions the person, or replies to them.
+    tagged: Reply = "ask"
+    # Anywhere: when the person calls Posty, or replies to what it sent for them.
+    posty: Reply = "auto"
 
 
 class RoomRow(BaseModel):
@@ -285,15 +291,12 @@ class RoomRow(BaseModel):
     last_at: str | None
     last_text: str | None
     pinned: bool
-    ai_level: AiLevel
-    # What starts Posty here: the room's own choice, else its messenger's defaults. None: this
-    # source uses the AI level instead.
-    posty: RoomPostyRules | None = None
+    # What starts Posty here: the room's own choice, else its messenger's defaults.
+    posty: RoomPostyRules
     posty_custom: bool = False
-    reply_where: ReplyWhere
-    # The room set where answers go itself, instead of following its messenger.
-    reply_custom: bool = False
     can_send: bool
+    # The person can edit and delete what they wrote here (Matrix).
+    can_change: bool = False
     # The messenger can send but this room won't let the person post (Matrix power levels).
     read_only: bool = False
     # A DM: the other person's id, so their card can open this room.
@@ -374,11 +377,45 @@ class SetRoom(BaseModel):
 
     id: int
     pinned: bool | None = None
-    ai_level: AiLevel | None = None
     posty: RoomPostyRules | None = None
-    reply_where: ReplyWhere | None = None
     # Back to following the messenger's defaults.
-    reset: list[Literal["posty", "reply_where"]] = Field(default_factory=list)
+    reset: list[Literal["posty"]] = Field(default_factory=list)
+
+
+class SendToRoom(BaseModel):
+    """The person's own words into a chat, typed by them: no approval, they are theirs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    room: int
+    text: str = Field(min_length=1, max_length=4000)
+    # The message this answers.
+    reply_to: int | None = None
+
+
+class ForwardMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+    room: int
+    line: str = Field(default="", max_length=2000)
+
+
+class EditMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class DeleteMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: int
+
+
+class MessageDone(BaseModel):
+    ok: bool = True
 
 
 class SearchMessages(BaseModel):
@@ -408,6 +445,8 @@ class OutgoingMessage(BaseModel):
     source_room_id: str
     text: str
     reply_to: str | None = None
+    # Who first wrote it, when the person forwarded a message.
+    forwarded_from: str | None = None
     created: str
     status: Literal["waiting", "sent", "failed"] = "waiting"
 
@@ -438,6 +477,16 @@ class RoomSession(BaseModel):
     # An agent is working in the room's chat right now.
     running: bool = False
     status: SessionStatus | None = None
+    # "Always allow" was chosen here: Posty sends into this chat without asking.
+    always: bool = False
+
+
+class AskBeforeSending(BaseModel):
+    """Takes "Always allow" back for one chat."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
 
 
 class ListRoomSessions(BaseModel):
@@ -462,7 +511,6 @@ class MessageTagged(BaseModel):
     room: int
     message: int
     tag: Tag
-    ai_level: AiLevel
     room_kind: RoomKind
     source: str
     sender: str
@@ -507,7 +555,6 @@ class Messenger(BaseModel):
     state: str
     error: str | None = None
     rooms: int
-    send: bool
     posty_tag: bool
     # Words at the start of the person's own message that call their Posty.
     posty_words: list[str]
@@ -530,7 +577,6 @@ class SetMessenger(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source: str
-    send: bool | None = None
     posty_tag: bool | None = None
     posty_words: list[Annotated[str, Field(min_length=2, max_length=40)]] | None = Field(
         default=None, max_length=10

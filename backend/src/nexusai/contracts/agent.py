@@ -380,7 +380,7 @@ class GetPermissions(BaseModel):
 
 
 # YOLO is on unless the person turns it off (2026-12-01).
-YOLO_DEFAULT = True
+YOLO_DEFAULT = False
 
 
 class Permissions(BaseModel):
@@ -400,35 +400,21 @@ class Permissions(BaseModel):
     folders: list[str] = Field(default_factory=list, max_length=100)
     writable_folders: list[str] = Field(default_factory=list, max_length=100)
     full_computer_access: bool = False
-    # One switch, on by default (2026-12-01, the person's call): every tool runs without asking,
-    # with full computer access, even after a chat read mail, sending included (2026-12-07). What's
-    # turned off stays off. Turned off, each tool or section asks or runs as set.
+    # Auto, everywhere: every tool runs without asking, with full computer access, even after a
+    # chat read mail, sending included (2026-12-07). What's turned off stays off. Off, which is
+    # Ask, each tool asks or runs as set.
     yolo: bool = YOLO_DEFAULT
-    # Selected shared preset. None migrates the earlier YOLO switch on read.
-    mode: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class PermissionMode(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    name: str
-    description: str
     instructions: str
     read_only: bool = False
     confirm_actions: bool = False
     yolo: bool = False
-    # Empty: use the person's existing granular settings.
     levels: dict[str, Literal["allow", "ask", "off"]] = Field(default_factory=dict)
-
-
-class GetPermissionModes(BaseModel):
-    pass
-
-
-class PermissionModes(BaseModel):
-    modes: list[PermissionMode]
-    active: str
 
 
 class ToolInfo(BaseModel):

@@ -196,7 +196,7 @@ const askIn = async (request: APIRequestContext, name: string, words: string, to
   await matrixSay(request, room, "ana.kim", "Hello.");
   let id = 0;
   await expect.poll(async () => (id = ((await post(request, "/api/queries/messages.rooms", { active: 200 })).rooms as { id: number; source_room_id: string }[]).find((row) => row.source_room_id === room)?.id ?? 0), { timeout: 15_000 }).toBeGreaterThan(0);
-  await post(request, "/api/commands/messages.room.set", { id, posty: { on_posty: true, on_me: true, direct_mode: "auto", behalf_mode: "plan" } });
+  await post(request, "/api/commands/messages.room.set", { id, posty: { messaged: "off", tagged: "ask", posty: "auto" } });
   await matrixSay(request, room, "ana.kim", { msgtype: "m.text", body: `Mahesh, ${words} use tool ${tool} ${JSON.stringify(args)}`, "m.mentions": { user_ids: [matrixUser("mahesh.yadav")] } });
   await expect.poll(async () => [...(await planner(request, "tasks")), ...(await planner(request, "reminders"))].some((item) => item.title === args.title), { timeout: 20_000 }).toBe(true);
   return room;

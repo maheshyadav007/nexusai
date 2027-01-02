@@ -33,11 +33,11 @@ from test_messages import TELEGRAM
 from test_posty_tasks import script  # noqa: F401 - fixture
 from test_wakeup_waits import room, switch  # noqa: F401 - fixtures
 
-MODES = [("plan", False), ("confirm", False), ("custom", False), ("auto", True)]
+MODES = [("ask", False), ("auto", True)]
 
 
 def permissions(client: TestClient, mode: str) -> None:
-    do(client, "permissions.save", mode=mode, yolo=mode == "auto")
+    do(client, "permissions.save", yolo=mode == "auto")
 
 
 @pytest.mark.parametrize(("mode", "at_once"), MODES)
@@ -50,7 +50,7 @@ def test_one_mail_in_a_chat(
     session = new_session(client)
     mail = script.call("send_mail", to=["ravi@example.com"], subject="Hi", body="Lunch?")
     said = say_all(client, script, session, "Mail Ravi about lunch", [mail], [TextChunk("Ok.")])
-    assert ("send now" in said) is at_once and ("keep the message ready" in said) is not at_once
+    assert ("sends now" in said) is at_once and ("keeps the message ready" in said) is not at_once
     assert len(fake.sent) == at_once and not approvals(client)
     kept = ask(client, "tasks.prepared", session=session)["messages"]
     assert [(m["message"]["to_name"], m["message"]["state"]) for m in kept] == [
@@ -74,11 +74,13 @@ def test_one_mail_in_a_chat(
     assert "To Ravi Kumar" in said and "was sent" in said
 
 
-@pytest.mark.parametrize(("mode", "at_once"), MODES)
+@pytest.mark.parametrize("mode", ["ask", "auto"])  # Approvals has no say in a Messenger send
+@pytest.mark.parametrize(("level", "at_once"), [("ask", False), ("auto", True)])
 def test_one_message_in_a_room(
-    client: TestClient, script: Posty, room: int, mode: str, at_once: bool
+    client: TestClient, script: Posty, room: int, mode: str, level: str, at_once: bool
 ) -> None:
-    switch(client, room, "when_i_ask")
+    rules = {"messaged": "off", "tagged": "ask", "posty": level}
+    do(client, "messages.room.set", id=room, posty=rules)
     permissions(client, mode)
     session = new_session(client)
     reply = script.call("messages_reply", room=room, text="The plan is in Documents")
@@ -97,7 +99,7 @@ def test_one_message_in_a_room(
 
 def test_sending_turned_off_stays_off(client: TestClient, script: Posty, fake: FakeMail) -> None:
     connect(client, fake)
-    do(client, "permissions.save", mode="custom", send="off")
+    do(client, "permissions.save", send="off")
     mail = script.call("send_mail", to=["ravi@example.com"], subject="Hi", body="Lunch?")
     say_all(client, script, new_session(client), "Mail Ravi", [mail], [TextChunk("Off.")])
     assert not fake.sent and not ask(client, "tasks.prepared")["messages"]
@@ -123,7 +125,7 @@ ONE: dict[str, Any] = {
 
 @pytest.mark.parametrize(
     ("mode", "sending"),
-    [("plan", "prepare"), ("confirm", "ask"), ("custom", "ask"), ("auto", "auto")],
+    [("ask", "ask"), ("auto", "auto")],
 )
 def test_a_task_starts_from_the_chats_mode_and_keeps_its_own(
     client: TestClient, script: Posty, fake: FakeMail, mode: str, sending: str
@@ -199,7 +201,6 @@ def test_only_preparing_changes_nothing_else(
 ) -> None:
     connect(client, fake)
     know(client, fake, RAVI)
-    permissions(client, "plan")
 
     def play(run: Run) -> list[Any]:
         if run.called:
@@ -211,6 +212,9 @@ def test_only_preparing_changes_nothing_else(
 
     script.plays[ONE["title"]] = play
     found = set_up(client, script, ONE)
+    # A task set up in the old Plan mode keeps only preparing.
+    with db().transaction() as tx:
+        tx.execute("UPDATE tasks SET sending = 'prepare' WHERE id = ?", (found["id"],))
     start(client, found["id"])
     assert task(client, found["id"])["ready"] == 1 and not fake.sent
     assert len(ask(client, "tasks.list")["tasks"]) == 1

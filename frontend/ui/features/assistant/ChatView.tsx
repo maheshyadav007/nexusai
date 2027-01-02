@@ -61,6 +61,7 @@ import { factsOf, failureOf, roomReplyNeedsAttention, followUpsOf, sourcesOf, is
 import { MadePicture } from "./MadePicture";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { inkFor, splitMentions } from "./people";
+import { useRoomActions } from "./RoomActions";
 import { askAbout, NewLine, placeRoomMessages, type OpenAt, RoomBar, roomAsChat, startedInRoom, useRoomLines } from "./RoomMessages";
 import { Trigger } from "./Trigger";
 import { PastWakeUp, WaitingWakeUps, WakeUpMarker } from "./WakeUps";
@@ -642,6 +643,7 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
   }, [anchored]);
 
   const submit = (text: string) => {
+    if (roomActions.submit(text)) return;
     const words = text.trim();
     if (!words) return;
     if (asking) {
@@ -701,14 +703,18 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
       editor.current?.setSelectionRange(quoted.length, quoted.length);
     });
   };
+  const roomActions = useRoomActions({
+    room: room ? roomLines.view.data?.room : undefined,
+    setText,
+    focus: () => requestAnimationFrame(() => editor.current?.focus()),
+    ask: askRoom,
+    agent: agentName,
+  });
   const roomBubbles = (list: readonly ShownMessage[] | undefined) =>
     (list ?? []).map((message, index, all) => (
       <Fragment key={`room-${message.id}`}>
         {message.id === roomLines.firstNew ? <NewLine /> : null}
-        <ContextMenu items={message.deleted ? [] : [
-          { id: "copy", label: t("menu.copy"), icon: "copy", onSelect: () => void copyText(message.text) },
-          { id: "ask", label: t("rooms.askAbout", { agent: agentName }), icon: "chat", onSelect: () => askRoom(message) },
-        ]}>
+        <ContextMenu items={roomActions.menu(message)}>
         <div data-testid="room-message" data-room-message={message.id} aria-current={message.id === at?.message || undefined} data-mine={message.from_me || undefined} className={`flex flex-col ${message.id === at?.message ? "rounded-lg bg-selected" : ""}`}>
           <UserMessage
             message={roomAsChat(message, message.reply_to ? bySourceId.get(message.reply_to) : undefined)}
@@ -844,10 +850,12 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
           ) : null}
         </Presence>
       </div>
-      <div className="flex flex-col gap-2 p-3">
+      <div className="flex flex-col gap-2 p-3" onKeyDown={(event) => { if (event.key === "Escape" && roomActions.writing) roomActions.stop(); }}>
+        {roomActions.dialogs}
         {chat.error ? <ErrorState title={t("sessions.failed")} description={chat.error.message} /> : null}
           {outOfView.length ? <WaitingWakeUps wakeups={waitingWakeUps} /> : null}
           <QueuedMessages session={id} agent={agentName} />
+          {roomActions.strip}
           <DraftComposer
             chat={id}
             onSubmit={submit}
@@ -856,13 +864,13 @@ export function ChatView({ id, initial, active, footer, full = false, autoFocus 
             stopping={stop.isPending}
             disabled={deciding && !asking}
             attaching={takesThings ? attaching : undefined}
-            placeholder={asking || deciding || room || asks || managed ? t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : "work.message", { agent: agentName }) : askPlaceholder(agentName)}
+            placeholder={roomActions.placeholder ?? (asking || deciding || room || asks || managed ? t(asking ? "chat.placeholder.answer" : deciding ? "chat.placeholder.decide" : room ? "rooms.placeholder" : asks ? "work.answer" : "work.message", { agent: agentName }) : askPlaceholder(agentName))}
             label={t("sessions.prompt")}
             inputRef={editor}
             // Where the chat is all there is (quick ask), the cursor is in its box at once.
             autoFocus={autoFocus}
             {...(!managed ? { onAction: screenAction } : {})}
-            trailing={!managed ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
+            trailing={!managed && !roomActions.strip ? <ModelPicker value={{ model: session.data?.session.model ?? null, effort: session.data?.session.effort ?? null }} onChange={(choice) => setModel.mutate({ id, ...choice })} /> : null}
           />
 
           {footer}

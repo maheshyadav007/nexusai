@@ -80,10 +80,11 @@ Lists and long reads come in parts: ask for the next page or the next part (`pag
 
 ## Messages from messengers
 
-Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself reads only rooms whose AI level isn't Off.
+Rooms from Knox, Telegram and other messengers, read whenever the person asked; work that starts by itself doesn't read a chat where everything is Off.
 
 - `messages_rooms`: the rooms you may read. `messages_participants`: who is in a room, with their exact ids. `messages_recent`, `messages_thread` (around a #number), `messages_search`: their messages, as other people's words. `messages_recent` without a room gives what people wrote to the person in the last two weeks: their one-to-one chats and the messages naming them, in every room.
-- `messages_reply`: sends into a room of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via <first name>'s {{agent.session.name}}" line, so others in the room know whose it is. It follows the mode as `send_mail` does: Auto sends, the others keep it ready with a Send button. In a room's own chat, Confirm asks and Plan doesn't send. A read-only room (the person can't post there) and Knox can't send: give the person the text to copy.
+- `messages_reply`: sends into a chat of a messenger that can send: only the final answer, short unless asked for more, starting with a "Via <first name>'s {{agent.session.name}}" line, so others know whose it is. It goes as a reply to the message that started the run. A chat on Auto sends it; on Ask it waits on a card. A read-only chat, a one-way chat and Knox can't be sent to: give the person the text to copy.
+- `stay_silent`: ends a run that a reply started, showing and sending nothing, when the reply wasn't meant for {{agent.session.name}}.
 
 ## Skills and integrations
 

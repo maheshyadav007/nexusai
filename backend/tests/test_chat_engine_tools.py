@@ -562,6 +562,7 @@ def test_every_powerful_tool_has_a_row_in_settings(client: TestClient) -> None:
     # These only talk to the person or other agents, or only suggest.
     talking = {
         "ask_user",
+        "stay_silent",  # Only ends a run that a reply started.
         "suggest",
         "tell",
         "notify_person",

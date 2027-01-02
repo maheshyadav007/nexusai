@@ -5,15 +5,25 @@ Newest first. Each entry says what changed for the person using the app, in plai
 ## 2027-01-02
 
 **Changed**
+- Approvals are now **Ask** or **Auto**, in one place in Settings. New installs start on Ask. If you already use the app, what you had stays.
+- Every approval card has one button that says **Allow once** or **Always allow**. Always allow now holds, also after a restart, and in Messenger it means that chat only. "Ask before sending again" in the chat's menu takes it back.
+- The "Send Posty's answers to rooms" switch is gone: each chat's Off, Ask or Auto decides. If you had it off, chats that would have been Auto are on Ask.
+- Each Messenger chat has **Off, Ask or Auto** for when someone messages you, when someone tags you, and when you tag Posty. Right-click a chat to change it. Direct messages start Off and tags in groups start on Ask, so Posty now wakes when someone tags you in a group.
+- Sending into a chat now goes by that chat's setting alone, wherever you ask from: a chat on Auto sends what you ask for at once. If you had set "Send messages" to Ask or Off, your chats ask first.
+
+**Added**
+- Right-click a message to **Reply, Forward, Edit or Delete** it, as yourself.
+- Reply to something Posty sent and it answers, without @posty. It answers as a reply, and stays quiet when a reply isn't meant for it.
 - Today is in two halves: the greeting and the brief above the middle of the page, your day and Posty's below it. The line between them stays put however long the brief is.
 - The lines between the two days no longer run into each other, and the "A newer brief is not available yet" line is gone.
 - You can drag a to-do onto Posty's day to hand it over, and drag one of Posty's tasks back to your day. A task Posty has now stands in Posty's day only.
 - The Search window is bigger and shows more mail and documents, with its own clear button.
-
-**Added**
 - Ask Posty to make a picture. It shows in the chat, opens like a document and is kept in Documents, and you can ask for changes. It needs the ChatGPT sign-in.
 
 **Fixed**
+- A tool you switched off can't be reached through a similar one.
+- Posty no longer says sending is off when its message went out.
+- A wake-up waiting for a direct message no longer depends on how the name is written.
 - "A chat finished" no longer pops up each time a run is held for a limit or an unreachable model. You get one note saying why work is waiting, and a chat you typed in that fails tells you too.
 - A server error is tried again after 5, 15 and 45 seconds, so a short outage passes by itself.
 - The hidden limit of 10 million tokens a day for each agent is off. It's now beside the daily limit in Back office › Usage.
