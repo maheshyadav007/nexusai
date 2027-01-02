@@ -43,17 +43,19 @@ def email_bytes(case: Scenario) -> list[bytes]:
 
 
 def messenger_batch(case: Scenario, *, first_import: bool = True) -> dict[str, Any]:
+    # The second Priya is there only where the case is about her, or every name is a clash.
+    people = [ME, PRIYA, OTHER] if "Priya Das" in case.model_dump_json() else [ME, PRIYA]
     return {
         "source": SOURCE,
         "batch_id": f"fixture-{case.family}-{case.seed}",
         "first_import": first_import,
-        "people": [ME, PRIYA, OTHER],
+        "people": people,
         "rooms": [
             {
                 "source_room_id": "project",
                 "name": "Workbench project",
                 "kind": "group",
-                "members": [ME, PRIYA, OTHER],
+                "members": people,
             }
         ],
         "messages": [

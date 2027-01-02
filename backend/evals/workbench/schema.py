@@ -36,7 +36,7 @@ class Assertion(Strict):
     id: str
     axis: Axis
     path: str
-    op: Literal["eq", "contains", "absent", "count", "at_least", "subset"] = "eq"
+    op: Literal["eq", "contains", "absent", "count", "at_least", "subset", "mentions"] = "eq"
     expected: Any = None
     aliases: list[str] = Field(default_factory=list)
     critical: bool = False

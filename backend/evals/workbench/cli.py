@@ -418,35 +418,21 @@ def main() -> None:
         write_report([run], args.out / "report")
         print(args.out.resolve() / "report" / "index.html")
     elif args.command == "regrade":
-        from .grading import matches, normalized
+        from .grading import regrade
         from .report import write_report
 
         run = Run.model_validate_json(args.run.read_text())
         candidates = {c.id: c for c in [*catalog(), *world_catalog()]}
         for t in run.trials:
-            case = candidates.get(t.scenario)
-            if case is None:
-                continue
-            assertions = {a.id: a for e in case.events for a in e.assertions}
-            for result in t.checks:
-                if result.id in assertions:
-                    assertion = assertions[result.id]
-                    # A changed expected fact is a new dataset, not a regrade of the old task.
-                    if assertion.expected != result.expected:
-                        raise SystemExit(
-                            f"Expected outcome changed for {result.id}; cannot regrade comparably"
-                        )
-                    result.passed = matches(assertion, result.observed)
-                    result.normalized_observed = normalized(result.observed)
-            if t.status in {"passed", "failed"}:
-                t.status = "passed" if all(c.passed for c in t.checks) else "failed"
-            from .grading import diagnose
-
-            t.diagnosis = diagnose(t.checks, t.trace)
+            if case := candidates.get(t.scenario):
+                try:
+                    regrade(t, case)
+                except ValueError as error:
+                    raise SystemExit(f"{error}; cannot regrade comparably") from error
         run.id += "-regraded"
         run.provenance.update(
             regraded_from=str(args.run.resolve()),
-            regrade_reason="Current explicit oracle with recognized citation normalization and declared identity aliases",
+            regrade_reason="Today's catalogue and grader, on the saved end states",
             current_grader_digest=fingerprint()["code_digest"],
         )
         args.out.mkdir(parents=True, exist_ok=True)

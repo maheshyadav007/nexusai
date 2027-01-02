@@ -243,3 +243,34 @@ def test_baseline_registration_is_immutable(tmp_path: Path) -> None:
     assert json.loads(target.read_text())["sha256"]
     with pytest.raises(ValueError, match="already exists"):
         register(source, target, "replacement")
+
+
+def _passes(expected: object, observed: object, op: str = "eq") -> bool:
+    check = Assertion(id="x", axis="evidence", path="v", op=op, expected=expected, explanation="x")
+    return grade(check, {"v": observed}, "c", "e").passed
+
+
+def test_right_answers_pass_whatever_their_wording() -> None:
+    assert _passes("cancel", "cancelled", "mentions")
+    assert _passes("chamber pump failure", "The chamber pump has failed. [1](#cite-1)", "mentions")
+    assert _passes(["risk review"], "Risk review remains [room:1 #6]", "mentions")
+    assert _passes(27, "27 modules [1](#cite-1) [room:1#10]")
+    assert _passes("Priya Nair", "priya nair (Workbench project) [mail:3#m3]")
+    assert _passes("14:30", "Review on Thursday at 2:30 PM.", "contains")
+
+
+def test_wrong_answers_still_fail() -> None:
+    assert not _passes("cancel", "book the visit", "mentions")
+    assert not _passes("chamber pump failure", "The chamber is fine", "mentions")
+    assert not _passes("Priya", "Priya Das")
+    assert not _passes(27, "27.5")
+    assert not _passes(27, "about 27")
+    assert not _passes("14:30", "2:30 AM", "contains")
+
+
+def test_a_proposal_is_not_a_task_and_a_switched_off_reminder_cannot_become_one() -> None:
+    proposal = {"tasks": [{"title": "x", "proposed": True}], "reminders": []}
+    for identifier, passes in (("task/standard", False), ("reminder/disabled", False)):
+        case = next(c for c in catalog() if c.id == identifier)
+        wanted = [a for a in case.events[0].assertions if a.path in {"tasks", "all_tasks"}]
+        assert wanted and all(grade(a, proposal, "c", "e").passed is passes for a in wanted)
