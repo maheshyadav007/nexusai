@@ -45,11 +45,15 @@ UPDATE chat_sources SET manifest = json_set(manifest, '$.settings.posty_defaults
 WHERE {_ASKED_BEFORE_SENDING};
 """,  # noqa: S608
 )
-# Everything but sending starts on Auto (2027-01-02). Someone already here keeps what they had: the
-# tools that started on Ask, and commands, are saved as Ask unless they chose. A new Home has no row.
+# Everything but sending starts on Auto (2027-01-02), for new Homes only. One already in use keeps
+# what it had: the tools that started on Ask, and commands, are saved as Ask unless they chose, even
+# where nothing was ever saved. "yolo" is written out because a row without it reads as on.
 KEEP_STARTS_MIGRATION = Migration(
     "agent_policy_004",
     """
+INSERT OR IGNORE INTO tool_permissions (id, value)
+SELECT 1, '{"yolo": false}'
+WHERE EXISTS (SELECT 1 FROM onboarding WHERE completed = 1) OR EXISTS (SELECT 1 FROM agent_turns);
 UPDATE tool_permissions SET value = json_patch(
   '{"command": "ask", "tools": {"remove_file": "ask", "trash_mail": "ask",
     "remove_documents": "ask", "update_routine": "ask", "install": "ask", "add_servers": "ask",

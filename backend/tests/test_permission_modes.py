@@ -169,8 +169,34 @@ def test_the_new_starting_values_leave_saved_choices_alone(
         assert levels == kept
 
 
+def test_a_home_in_use_that_saved_nothing_keeps_asking(settings: Config, script: Script) -> None:
+    with app(settings), db().transaction() as tx:
+        tx.execute("DELETE FROM onboarding")
+        tx.execute("INSERT INTO onboarding (id, step, completed) VALUES (1, NULL, 1)")
+        tx.execute("DELETE FROM migrations WHERE id = 'agent_policy_004'")
+    with app(settings):
+        found = policy.load_permissions(db())
+        assert (found.yolo, found.command) == (False, "ask")
+        asks = {
+            entry.name
+            for entry in policy.TOOL_ENTRIES
+            if entry.name != "run_command" and policy.tool_level(found, entry) == "ask"
+        }
+        assert asks >= {
+            "remove_file",
+            "trash_mail",
+            "remove_documents",
+            "update_routine",
+            "install",
+            "add_servers",
+            "uninstall",
+            "remove_routines",
+        }
+
+
 def test_a_new_home_starts_on_auto_but_for_sending(settings: Config, script: Script) -> None:
     with app(settings):
+        assert not db().fetch_all("SELECT 1 FROM tool_permissions")
         found = policy.load_permissions(db())
         asks = {
             entry.name
