@@ -499,23 +499,24 @@ test("MG-27 Always allow holds for that chat until you ask to be asked again", a
   await messenger(request, { send: true });
   const { id, source } = await ownRoom(request, "Trusted chat", { posty: { ...DEFAULTS, posty: "ask" } });
   const send = (words: string) => matrixSay(request, source, ME, `@posty ${tool("messages_reply", { room: id, text: words })}`);
-  const sent = async (words: string) => (await inRoom(request, source)).some((body) => body.endsWith(words) && body.startsWith("Via"));
+  // Counted, not matched by words: the fake model repeats the first tool request it's shown.
+  const sent = async () => (await inRoom(request, source)).filter((body) => body.startsWith("Via")).length;
   await send("One.");
   await open(page, id);
   const card = page.getByTestId("approval").first();
   await card.getByRole("button", { name: "Other choice" }).click({ timeout: 20_000 });
   await page.getByRole("menuitem", { name: "Always allow" }).click();
   await card.getByRole("button", { name: "Always allow" }).click();
-  await expect.poll(() => sent("One."), { timeout: 20_000 }).toBe(true);
+  await expect.poll(sent, { timeout: 20_000 }).toBe(1);
   await send("Two.");
-  await expect.poll(() => sent("Two."), { timeout: 20_000 }).toBe(true);
+  await expect.poll(sent, { timeout: 20_000 }).toBe(2);
   await page.goto("/messages");
   await row(page, "Trusted chat").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Ask before sending again" }).click();
   await send("Three.");
   await open(page, id);
   await expect(page.getByTestId("approval").first()).toBeVisible({ timeout: 20_000 });
-  expect(await sent("Three.")).toBe(false);
+  expect(await sent()).toBe(2);
   await shot(page, "MG-27");
   await messenger(request, { send: false });
 });
